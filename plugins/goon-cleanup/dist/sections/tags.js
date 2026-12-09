@@ -22,7 +22,7 @@
   T.loadTags = async function loadTags() {
     const gql = window.Cleanup.gql;
     const d = await gql(`{ findTags(filter: { per_page: -1 }) { tags {
-        id name aliases description scene_count favorite image_path custom_fields
+        id name aliases description scene_count favorite image_path custom_fields created_at
         parents { id } children { id } } } }`);
     // which tags have no image of their own (Stash's own filter; fallback: its default-image address)
     let missing = null;
@@ -36,6 +36,7 @@
       aliases: t.aliases || [],
       description: t.description || "",
       scenes: t.scene_count || 0,
+      created: t.created_at || "",
       favorite: !!t.favorite,
       kept: !!(t.custom_fields && isTrue(t.custom_fields[KEEP_FIELD])),
       parents: (t.parents || []).map((p) => p.id),

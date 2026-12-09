@@ -32,7 +32,7 @@ Everywhere: **Save changes** (and Fill from's **Update performer**) saves and cl
 
 ### Tags › Review
 
-Quick views (Few scenes, Possible duplicates, Unused, Most used, Most O's, Most watched,
+Quick views (Recently added - the default -, Few scenes, Possible duplicates, Unused, Most used, Most O's, Most watched,
 No image, All tags), filters and sort in the sidebar. "Make default" saves the current
 view, the few-scenes number and the Kept filter in Stash's plugin settings; everything else opens fresh.
 O's and plays are added up from your scenes (tags don't store them).

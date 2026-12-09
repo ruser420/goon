@@ -1,7 +1,7 @@
 /*
  * Cleanup - Tags › Review.
  *
- * Sidebar (search, quick views, few-scenes box, filters, sort, Make default) + tag table.
+ * Sidebar (search, quick views - Recently added first and the default -, few-scenes box, filters, sort, Make default) + tag table.
  * Row: ⓘ details (Keep tickbox - a mark only you set -, aliases, description), Modify (side
  * panel, tags-merge.js: merge / rename / aliases) and Delete (with confirm).
  * Kept filter (Any / Only kept / Not kept) is saved with Make default.
@@ -15,6 +15,7 @@
   function h() { return window.Cleanup.React.createElement.apply(null, arguments); }
 
   const VIEWS = [
+    { id: "recent", label: "Recently added", sort: ["created", "desc"] },
     { id: "few", label: "Few scenes", sort: ["scenes", "asc"] },
     { id: "dupes", label: "Possible duplicates", sort: ["group", "asc"] },
     { id: "unused", label: "Unused (0 scenes)", sort: ["name", "asc"] },
@@ -24,10 +25,10 @@
     { id: "noimg", label: "No image", sort: ["scenes", "desc"] },
     { id: "all", label: "All tags", sort: ["name", "asc"] },
   ];
-  const SORTS = [["name", "Name"], ["scenes", "Scenes"], ["os", "O's"], ["plays", "Plays"],
+  const SORTS = [["name", "Name"], ["created", "Added"], ["scenes", "Scenes"], ["os", "O's"], ["plays", "Plays"],
     ["image", "Image"], ["group", "Duplicate group"]];
   const PAGE = 100;
-  const DEFAULT_VIEW = "few";
+  const DEFAULT_VIEW = "recent";
   const DEFAULT_FEW = 3;
   const CFG_VIEW = "tagsReviewView";   // saved by "Make default"
   const CFG_FEW = "tagsReviewFew";
@@ -48,7 +49,7 @@
       case "dupes": return ctx.groupOf.has(t.id);
       case "unused": return t.scenes === 0 && !t.children.length;   // parents with sub-tags aren't unused
       case "noimg": return !t.hasImage;
-      default: return true;   // used, os, watched, all
+      default: return true;   // recent, used, os, watched, all
     }
   }
 
@@ -84,6 +85,7 @@
 
   function sortValue(key, t, totals, groupOf) {
     switch (key) {
+      case "created": return t.created;
       case "scenes": return t.scenes;
       case "os": return totals ? (totals.get(t.id) || { os: 0 }).os : 0;
       case "plays": return totals ? (totals.get(t.id) || { plays: 0 }).plays : 0;
@@ -97,7 +99,8 @@
     const m = dir === "desc" ? -1 : 1;
     return rows.slice().sort((a, b) => {
       if (key !== "name") {
-        const d = sortValue(key, a, totals, groupOf) - sortValue(key, b, totals, groupOf);
+        const va = sortValue(key, a, totals, groupOf), vb = sortValue(key, b, totals, groupOf);
+        const d = typeof va === "string" ? va.localeCompare(vb) : va - vb;
         if (d) return d * m;
         // inside a duplicate group: biggest first
         if (key === "group" && b.scenes !== a.scenes) return b.scenes - a.scenes;
