@@ -426,7 +426,7 @@ def cleanup(folder=None, stash=None, orphan_age=3600):
 # ------------------------------------------------------------------- cli --
 
 def _cli():
-    logging.basicConfig(level=logging.INFO, format="[goon-browser] %(levelname)s: %(message)s")
+    logging.basicConfig(level=logging.INFO, format="[Goon Browser] %(levelname)s: %(message)s")
     p = argparse.ArgumentParser(description="Download a video and add it to Stash")
     p.add_argument("url")
     p.add_argument("--title")

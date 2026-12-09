@@ -484,7 +484,7 @@ def details(url, site_id=None):
 # -------------------------------------------------------------------- cli --
 
 def _cli():
-    logging.basicConfig(level=logging.INFO, format="[goon-browser] %(levelname)s: %(message)s")
+    logging.basicConfig(level=logging.INFO, format="[Goon Browser] %(levelname)s: %(message)s")
     p = argparse.ArgumentParser(description="Goon Browser core - test from the terminal")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("sites")
