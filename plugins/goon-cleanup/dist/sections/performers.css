@@ -1,0 +1,145 @@
+/* Cleanup - Performers section. Every class starts with cu-perf-. Same look as Tags › Review. */
+
+.cleanup-page .cu-perf-layout { display: flex; gap: 1.25rem; align-items: flex-start; }
+.cleanup-page .cu-perf-side { flex: 0 0 280px; position: sticky; top: 4.5rem; max-height: calc(100vh - 5rem); overflow-y: auto;
+  background: rgba(255,255,255,0.04); border-radius: 8px; padding: 1rem; }
+.cleanup-page .cu-perf-main { flex: 1; min-width: 0; }
+.cleanup-page .cu-perf-label { display: block; font-size: 0.8rem; opacity: 0.75; margin: 0.8rem 0 0.25rem; }
+.cleanup-page .cu-perf-pair { display: flex; gap: 0.35rem; }
+.cleanup-page .cu-perf-dirbtn { flex: 0 0 2.4rem; }
+.cleanup-page .cu-perf-seg { display: flex; gap: 0.35rem; }
+.cleanup-page .cu-perf-seg .btn { flex: 1; }
+.cleanup-page .cu-perf-check { display: block; margin: 0.35rem 0 0; font-size: 0.85rem; cursor: pointer; }
+.cleanup-page .cu-perf-genders { display: flex; gap: 0.9rem; font-size: 0.9rem; }
+.cleanup-page .cu-perf-genders label { margin: 0; cursor: pointer; }
+
+/* quick views */
+.cleanup-page .cu-perf-views { display: flex; flex-direction: column; gap: 0.1rem; }
+.cleanup-page .cu-perf-view { display: flex; align-items: center; border-radius: 6px; }
+.cleanup-page .cu-perf-view.active { background: rgba(255,255,255,0.12); }
+.cleanup-page .cu-perf-view:not(.active):hover { background: rgba(255,255,255,0.06); }
+.cleanup-page .cu-perf-view-btn { flex: 1; display: flex; justify-content: space-between; gap: 0.5rem; background: transparent;
+  border: 0; color: inherit; text-align: left; padding: 0.3rem 0.5rem; cursor: pointer; font-size: 0.9rem; }
+.cleanup-page .cu-perf-count { opacity: 0.55; font-size: 0.8rem; }
+.cleanup-page .cu-perf-few { display: flex; align-items: center; gap: 0.2rem; padding-right: 0.35rem; font-size: 0.85rem; opacity: 0.85; }
+.cleanup-page .cu-perf-few input { width: 3.6rem; padding: 0 0.3rem; height: 1.6rem; }
+.cleanup-page .cu-perf-dir { background: transparent; border: 0; color: inherit; padding: 0 0.5rem; cursor: pointer; opacity: 0.85; }
+.cleanup-page .cu-perf-dir:hover { opacity: 1; }
+
+/* list */
+.cleanup-page .cu-perf-summary { opacity: 0.85; margin-bottom: 0.5rem; }
+.cleanup-page .cu-perf-table { color: inherit; }
+.cleanup-page .cu-perf-table th { font-size: 0.8rem; font-weight: 600; opacity: 0.8; white-space: nowrap; border-top: 0; }
+.cleanup-page .cu-perf-table td { vertical-align: middle; border-color: rgba(255,255,255,0.08); }
+.cleanup-page .cu-perf-sortable { cursor: pointer; user-select: none; }
+.cleanup-page .cu-perf-sortable:hover, .cleanup-page .cu-perf-sortable.active { opacity: 1; }
+.cleanup-page .cu-perf-thumbcol { width: 56px; }
+.cleanup-page .cu-perf-thumb { width: 48px; height: 64px; object-fit: cover; object-position: top; border-radius: 4px; display: block;
+  background: rgba(0,0,0,0.3); }
+.cleanup-page .cu-perf-nothumb { display: flex; align-items: center; justify-content: center; opacity: 0.4; }
+.cleanup-page .cu-perf-namecell { min-width: 12rem; }
+.cleanup-page .cu-perf-name { color: inherit; font-weight: 600; }
+.cleanup-page .cu-perf-fav { color: #ffc107; }
+.cleanup-page .cu-perf-info { background: transparent; border: 0; color: inherit; opacity: 0.55; cursor: pointer; padding: 0 0.35rem; }
+.cleanup-page .cu-perf-info:hover, .cleanup-page .cu-perf-info.active { opacity: 1; }
+.cleanup-page .cu-perf-stars { color: #ffc107; white-space: nowrap; }
+.cleanup-page .cu-perf-num { text-align: right; white-space: nowrap; }
+.cleanup-page .cu-perf-center { text-align: center; }
+.cleanup-page .cu-perf-actions { white-space: nowrap; text-align: right; }
+.cleanup-page .cu-perf-muted { opacity: 0.6; }
+.cleanup-page .cu-perf-small { font-size: 0.75rem; }
+.cleanup-page .cu-perf-err { color: #ea868f; }
+.cleanup-page .cu-perf-inforow td { border-top: 0; padding-top: 0; }
+.cleanup-page .cu-perf-infobox { background: rgba(255,255,255,0.05); border-radius: 6px; padding: 0.6rem 0.8rem; font-size: 0.85rem;
+  display: flex; flex-direction: column; gap: 0.25rem; white-space: pre-wrap; word-break: break-word; }
+.cleanup-page .cu-perf-infobox a { color: inherit; text-decoration: underline; text-decoration-color: rgba(255,255,255,0.3); }
+
+@media (max-width: 800px) {
+  .cleanup-page .cu-perf-layout { flex-direction: column; }
+  .cleanup-page .cu-perf-side { position: static; width: 100%; max-height: none; flex: none; }
+}
+
+/* row actions */
+.cleanup-page .cu-perf-actions .btn { margin-left: 0.3rem; padding: 0.1rem 0.5rem; font-size: 0.78rem; }
+
+/* Modify panel (same look as the Tags and Scenes ones) */
+.cu-perf-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 1050; display: flex; justify-content: flex-end; }
+.cu-perf-panel { width: min(520px, 100vw); height: 100%; overflow-y: auto; background: #1f2a32; color: #f5f8fa;
+  padding: 1rem; box-shadow: -6px 0 24px rgba(0,0,0,0.5); }
+.cu-perf-panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 0.5rem; }
+.cu-perf-panel-head h5 { margin: 0; }
+.cu-perf-panel .cu-perf-muted { opacity: 0.6; }
+.cu-perf-panel .cu-perf-label { display: block; font-size: 0.8rem; opacity: 0.75; margin: 0.5rem 0 0.2rem; }
+.cu-perf-panel .cu-perf-check { display: block; font-size: 0.9rem; cursor: pointer; }
+.cu-perf-panel .cu-perf-err { color: #ea868f; font-size: 0.85rem; }
+.cu-perf-panel .cu-perf-warn { color: #ffc107; font-size: 0.85rem; }
+.cu-perf-panel .cu-perf-pair { display: flex; gap: 0.5rem; }
+.cu-perf-col { flex: 1; min-width: 0; }
+.cu-perf-row { display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap; }
+.cu-perf-right { justify-content: flex-end; }
+.cu-perf-box { margin-top: 0.75rem; padding: 0.6rem; border: 1px solid rgba(13,202,240,0.45); border-radius: 6px; }
+.cu-perf-delbox { border-color: rgba(220,53,69,0.6); }
+.cu-perf-delfoot { display: flex; justify-content: flex-end; margin-top: 1rem; }
+.cu-perf-list { font-size: 0.85rem; margin: 0.5rem 0 0; padding-left: 1.2rem; }
+.cu-perf-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.cu-perf-chip { display: inline-flex; align-items: center; border: 1px solid rgba(255,255,255,0.25); border-radius: 12px;
+  font-size: 0.8rem; padding-left: 0.5rem; overflow: hidden; }
+.cu-perf-chip button { background: transparent; border: 0; border-left: 1px solid rgba(255,255,255,0.15); color: inherit;
+  padding: 0 0.4rem; margin-left: 0.4rem; cursor: pointer; opacity: 0.6; }
+.cu-perf-chip button:hover { opacity: 1; background: rgba(255,255,255,0.1); }
+.cu-perf-opt { border-bottom: 1px solid rgba(255,255,255,0.07); }
+.cu-perf-opt-line { display: flex; align-items: center; gap: 0.3rem; }
+.cu-perf-opt-pick { flex: 1; display: flex; justify-content: space-between; gap: 0.5rem; background: transparent; border: 0;
+  color: inherit; text-align: left; padding: 0.4rem 0.35rem; border-radius: 4px; cursor: pointer; }
+.cu-perf-opt-pick:hover { background: rgba(13,110,253,0.3); }
+.cu-perf-opt-count { opacity: 0.6; font-size: 0.8rem; white-space: nowrap; }
+.cu-perf-opt-info { background: transparent; border: 0; color: inherit; opacity: 0.6; cursor: pointer; padding: 0 0.3rem; }
+.cu-perf-opt-info:hover { opacity: 1; }
+.cu-perf-opt-details { font-size: 0.8rem; opacity: 0.85; padding: 0.25rem 0.5rem 0.5rem; }
+.cu-perf-why { font-size: 0.65rem; text-transform: uppercase; border-radius: 3px; padding: 0 0.3rem; margin-left: 0.4rem; }
+.cu-perf-why-alias { background: rgba(13,202,240,0.25); }
+.cu-perf-why-same { background: rgba(255,193,7,0.25); }
+
+/* ethnicity column, rating box */
+.cleanup-page .cu-perf-eth { font-size: 0.85rem; white-space: nowrap; }
+.cu-perf-panel .cu-perf-rating { max-width: 10rem; }
+
+/* Fill from… */
+.cu-perf-fill { margin-top: 0.5rem; }
+.cu-perf-result { display: flex; gap: 0.75rem; width: 100%; text-align: left; background: rgba(255,255,255,0.06); border: 0;
+  border-radius: 6px; color: inherit; padding: 0.5rem; margin-top: 0.5rem; cursor: pointer; }
+.cu-perf-result:hover { background: rgba(13,110,253,0.25); }
+.cu-perf-result img, .cu-perf-result .cu-perf-noimg { width: 72px; height: 100px; object-fit: cover; object-position: top; border-radius: 4px; flex: 0 0 72px; }
+.cu-perf-noimg { display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.3); font-size: 0.7rem; opacity: 0.6; }
+.cu-perf-result-name { font-size: 1.05rem; font-weight: 600; }
+.cu-perf-gsym { color: #e685b5; font-weight: 700; }
+.cu-perf-plan { color: inherit; font-size: 0.8rem; margin: 0.5rem 0; }
+.cu-perf-plan th, .cu-perf-plan td { border-color: rgba(255,255,255,0.08); vertical-align: top; padding: 0.25rem 0.3rem; }
+.cu-perf-plan thead th { opacity: 0.75; }
+.cu-perf-plan tbody th { white-space: nowrap; font-weight: 600; }
+.cu-perf-plan .cu-perf-same { opacity: 0.45; }
+.cu-perf-new { color: #75b798; word-break: break-word; }
+.cu-perf-replace { display: block; margin: 0.15rem 0 0; font-size: 0.75rem; opacity: 0.85; cursor: pointer; }
+.cu-perf-fillimg { width: 56px; height: 76px; object-fit: cover; object-position: top; border-radius: 4px; }
+.cu-perf-tagfix { margin: 0.25rem 0; }
+.cu-perf-tagname { min-width: 8rem; font-weight: 600; }
+.cu-perf-panel .cu-perf-small { font-size: 0.75rem; }
+
+/* clickable stars in Modify */
+.cu-perf-starpick { display: flex; align-items: center; gap: 0.1rem; }
+.cu-perf-star { background: transparent; border: 0; color: rgba(255,255,255,0.35); font-size: 1.5rem; line-height: 1; padding: 0 0.1rem; cursor: pointer; }
+.cu-perf-star.on { color: #ffc107; }
+
+/* Query pop-up */
+.cu-perf-qback { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 1060; display: flex; align-items: center; justify-content: center; }
+.cu-perf-qbox { width: min(360px, 92vw); background: #1f2a32; color: #f5f8fa; border-radius: 8px; padding: 1rem; box-shadow: 0 8px 30px rgba(0,0,0,0.5); }
+.cu-perf-qhead { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 0.6rem; }
+.cu-perf-qrow { display: block; font-size: 1rem; margin: 0.35rem 0; cursor: pointer; }
+.cu-perf-qbox .cu-perf-muted { opacity: 0.6; }
+.cu-perf-qbox .cu-perf-small { font-size: 0.75rem; }
+.cu-perf-qbox .cu-perf-err { color: #ea868f; font-size: 0.85rem; }
+
+/* Query button: same size set or not; set = blue outline + small dim count */
+.cleanup-page .cu-perf-qbtn { min-width: 5rem; }
+.cleanup-page .cu-perf-qcount { display: inline-block; width: 0.7rem; margin-left: 0.2rem; font-size: 0.68rem; opacity: 0.7;
+  vertical-align: super; line-height: 1; text-align: left; }

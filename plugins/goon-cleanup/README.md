@@ -1,0 +1,154 @@
+# Goon Cleanup (Stash plugin)
+
+Review and clean up your library. Opens from the broom **Cleanup** button in Stash's top bar.
+
+Shown in Stash as **Goon Cleanup** (id `goon-cleanup`), installed from the `goon` plugin source.
+
+## Pages
+
+| Category | Pages |
+|---|---|
+| Scenes | Review |
+| Performers | Review, Coverart (placeholder) |
+| Studios | Review, Coverart (placeholder) |
+| Tags | Review, Hierarchy, Coverart |
+
+Addresses look like `http://<your-stash>/cleanup/tags/review`.
+
+## Files
+
+```
+goon-cleanup.yml         plugin definition
+dist/core.js             button, page, category bar, shared helpers
+dist/core.css
+dist/sections/*.js/.css  one file pair per category
+dist/sections/tags-*.js  one file per Tags page (tags.js = shared tag data)
+scripts/backend.py       dispatcher: mode "<section>.<action>"
+scripts/common.py        shared server helpers (log file, Stash GraphQL)
+scripts/sections/*.py    server code per category
+```
+
+## Tags › Review
+
+Quick views (Few scenes, Possible duplicates, Unused, Most used, Most O's, Most watched,
+No image, All tags), filters and sort in the sidebar. "Make default" saves the current
+view, the few-scenes number and the Kept filter in Stash's plugin settings; everything else opens fresh.
+O's and plays are added up from your scenes (tags don't store them).
+
+Row actions:
+- **ⓘ** - details under the row: aliases, description, parents, sub-tags, Keep tickbox.
+- **Delete** - asks first; the tag is removed from its scenes and deleted. Can't be undone.
+- **Modify** - side panel:
+  - Merge into: recommended tags with more scenes (biggest first), then tags with fewer
+    scenes, plus search. Stash merges the tag (scenes move, the tag is deleted) and Cleanup adds
+    its name and aliases as aliases of the target, so Goon Browser downloads keep landing there.
+    Can't be undone.
+  - Name, aliases and description, saved with "Save changes" (closes the panel).
+  - Delete tag (bottom right) - asks first. Can't be undone.
+- **Keep** (inside ⓘ) - your own mark (a "cleanup_keep" custom field on the tag), never set
+  automatically. Kept rows have a light green tint. The Kept filter (Any / Only kept / Not kept,
+  saved with Make default) shows everything, just the kept ones, or just the rest.
+- **Unused** lists tags with 0 scenes, except parent tags that have sub-tags.
+
+## Tags › Hierarchy
+
+- Left: search + Full tree / No parent & no sub-tags / Several parents.
+- Middle: collapsible tree (a tag with two parents shows under both). Expand all / Collapse all.
+- Right: the selected tag's parents and sub-tags (× to remove), + Add parent…, + Add sub-tag…,
+  and Modify… (merge / rename / aliases). Each change asks first and is logged.
+  A tag can't be put under itself or under one of its own sub-tags.
+- Review's ⓘ has "Edit in Hierarchy →" which opens this page on that tag.
+
+## Scenes › Review
+
+Same layout as Tags › Review. Stash does the sorting, filtering and paging.
+- Quick views: Recently added (default), Most O's, Most plays, Largest file, All scenes;
+  ▲/▼ next to the active view reverses it. "Make default" saves view, direction and per page.
+- Filters: length from–to (minutes), rating from–to (stars) or Unrated only, Organized,
+  Studio, Tags, Performers (Any / Has / None), **Has tags** (pick tags; All or Any of them) and
+  **Doesn't have tags** (hides scenes with any of them). Sub-tags aren't included. Sort, per page (100 / 250 / 500 / 1000).
+- Table: preview (plays Stash's preview clip on hover), title or filename + ⓘ (description,
+  performers, tags, studio, date, rating, path, Edit), organized, length, size, O's, plays, added.
+- Row buttons: **Modify** (side panel: title, date, description, studio, performers, tags,
+  organized -> Save changes; play history +1 / −1 / Reset; Delete scene bottom right) and
+  **Delete**. Deleting a scene ALWAYS removes it from Stash and deletes its video file and
+  generated files from disk. Asks first. Can't be undone.
+- **Tick** scenes (or the header box = all shown) -> **Delete selected** (asks first, shows the
+  total size; deletes one by one, a failure skips that scene and is listed).
+- **Query** - adds the scene to the shared search list (see below). "Added ✓" or "Already listed".
+
+## Performers › Review
+
+Same layout as Tags › Review. All performers load at once; plays are added up from scenes.
+- Quick views: Recently added (default), Few scenes (≤ N), Most scenes, Most O's, Most plays,
+  Highest rated, Favorites, All performers; ▲/▼ reverses the active view; Make default saves
+  view, direction and the few-scenes number.
+- Filters: gender F / T / M / N (T = trans male or female, N = not set, intersex, non-binary),
+  age from–to, rating from–to or Unrated only, scenes min–max, country (full names), ethnicity,
+  image, favorites only.
+- Table: image, name (★ favorite) + ⓘ (aliases, birthday, country, disambiguation,
+  description, URLs, tags, Edit), scenes, plays, O's, age, gender, ethnicity, rating;
+  buttons Modify and **Query** (pop-up: Find scenes / Find new scenes / Update performer card,
+  each tick saves to query_me.txt straight away; when set the button gets a blue outline and a
+  small count).
+- **Fill from…** (top of Modify): pick a source (your stash-boxes: StashDB, PornDB, … and performer
+  scrapers: AdultEmpire, Freeones, IAFD, …), search, pick a result. One screen lists every field
+  with a tickbox: new values ticked, empty ones unticked (tick = clear), same ones greyed; check all;
+  aliases / URLs / tags add (or Replace); tags you don't have: Merge… (adds the name as an alias of a
+  tag you pick) or Create; image = their first one; Stash ID for stash-box sources. A replaced
+  name is kept as an alias. "Update performer" saves it all; logged as FILL.
+- **Modify** (side panel): name, aliases, gender, birthday, country and ethnicity (dropdowns of the
+  values in use + "Add new…"; a typed country name is saved as its code), rating (5 clickable
+  stars; click the lit top star again to clear),
+  tags (search, or "+ Create tag"), favorite ->
+  Save changes; **Merge into…** (recommended performers with more scenes first, then fewer,
+  plus search; the old name + aliases become aliases of the one kept; can't be undone);
+  **Delete performer** bottom right (the scenes stay; can't be undone). All logged as PERFORMERS.
+
+## Studios › Review
+
+Same layout as Performers. All studios load at once; plays are added up from scenes.
+- Quick views: Recently added (default), Few scenes (≤ N), Most scenes, Most plays, Most O's,
+  Highest rated, All studios; ▲/▼; Make default. Filters: rating, scenes, parent / sub-studios,
+  image. Table: logo, name + ⓘ, parent, scenes, plays, O's, rating; Modify and Query.
+- **Modify**: **Merge into…** (Stash has no studio merge, so Cleanup moves the scenes, galleries,
+  images, groups and sub-studios to the target, deletes the old studio, then adds its name and
+  aliases as aliases; if a step fails it stops and nothing is deleted); name, aliases, details,
+  parent studio, tags, Stash IDs -> Save changes; Delete studio (the scenes stay).
+- **Query**: Find scenes (70), Find new scenes (71), Update studio card (72) -> `studio | Name | 70`.
+
+## query_me.txt (shared search list for Goon Browser)
+
+`<stash plugins folder>/data/global/query_me.txt` (in the Stash container: `/plugins/data/global/query_me.txt`)
+
+```
+# query_me.txt - one search per line:  TYPE | SEARCH TEXT | IDENTIFIERS
+# KEY (Sort chronologically when adding new identifier)
+# 86 - scene from cleanup review
+
+scene | Jane Doe - Mary Roe -- Example Title | 86
+scene | jane doe example title | 86
+```
+- Search text: performers joined with " - ", then " -- " and the title; or just performers;
+  or just the title; or the filename broken into words (no extension, resolutions, codecs,
+  numbers).
+- Performers: `performer | Name | 60 - 62` (60 performer find scenes, 61 performer find new
+  scenes, 62 performer update performer card). Unticking takes the identifier off; a line with
+  none left is removed. Identifiers on a line stay in number order.
+- Studios: `studio | Name | 70 - 72` (70 studio find scenes, 71 studio find new scenes,
+  72 studio update studio card).
+- One line per TYPE + SEARCH TEXT (case ignored). Adding it again with another identifier adds
+  that identifier to the same line ("86 - 12"). Nothing is ever added automatically - only by
+  the Query buttons.
+- The "#" lines at the top (header + KEY) are yours: Cleanup keeps them exactly as they are and
+  never adds to them. When a new identifier is set up, add its KEY line by hand, once.
+
+Everywhere: **Save changes** (and Fill from's **Update performer**) saves and closes the Modify panel.
+
+## Data
+
+Kept outside the plugin folder, so updates and reinstalls never touch it (container paths):
+
+- Log of every change (tags, scenes, performers, studios): `/plugins/data/goon/goon-cleanup/cleanup_log.txt`
+- Shared search list: `/plugins/data/global/query_me.txt`
+- "Make default" choices: Stash's own plugin settings.

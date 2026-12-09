@@ -1,0 +1,152 @@
+/* Cleanup - Studios section. Every class starts with cu-studio-. Same look as Performers. */
+
+.cleanup-page .cu-studio-layout { display: flex; gap: 1.25rem; align-items: flex-start; }
+.cleanup-page .cu-studio-side { flex: 0 0 280px; position: sticky; top: 4.5rem; max-height: calc(100vh - 5rem); overflow-y: auto;
+  background: rgba(255,255,255,0.04); border-radius: 8px; padding: 1rem; }
+.cleanup-page .cu-studio-main { flex: 1; min-width: 0; }
+.cleanup-page .cu-studio-label { display: block; font-size: 0.8rem; opacity: 0.75; margin: 0.8rem 0 0.25rem; }
+.cleanup-page .cu-studio-pair { display: flex; gap: 0.35rem; }
+.cleanup-page .cu-studio-dirbtn { flex: 0 0 2.4rem; }
+.cleanup-page .cu-studio-seg { display: flex; gap: 0.35rem; }
+.cleanup-page .cu-studio-seg .btn { flex: 1; }
+.cleanup-page .cu-studio-check { display: block; margin: 0.35rem 0 0; font-size: 0.85rem; cursor: pointer; }
+.cleanup-page .cu-studio-genders { display: flex; gap: 0.9rem; font-size: 0.9rem; }
+.cleanup-page .cu-studio-genders label { margin: 0; cursor: pointer; }
+
+/* quick views */
+.cleanup-page .cu-studio-views { display: flex; flex-direction: column; gap: 0.1rem; }
+.cleanup-page .cu-studio-view { display: flex; align-items: center; border-radius: 6px; }
+.cleanup-page .cu-studio-view.active { background: rgba(255,255,255,0.12); }
+.cleanup-page .cu-studio-view:not(.active):hover { background: rgba(255,255,255,0.06); }
+.cleanup-page .cu-studio-view-btn { flex: 1; display: flex; justify-content: space-between; gap: 0.5rem; background: transparent;
+  border: 0; color: inherit; text-align: left; padding: 0.3rem 0.5rem; cursor: pointer; font-size: 0.9rem; }
+.cleanup-page .cu-studio-count { opacity: 0.55; font-size: 0.8rem; }
+.cleanup-page .cu-studio-few { display: flex; align-items: center; gap: 0.2rem; padding-right: 0.35rem; font-size: 0.85rem; opacity: 0.85; }
+.cleanup-page .cu-studio-few input { width: 3.6rem; padding: 0 0.3rem; height: 1.6rem; }
+.cleanup-page .cu-studio-dir { background: transparent; border: 0; color: inherit; padding: 0 0.5rem; cursor: pointer; opacity: 0.85; }
+.cleanup-page .cu-studio-dir:hover { opacity: 1; }
+
+/* list */
+.cleanup-page .cu-studio-summary { opacity: 0.85; margin-bottom: 0.5rem; }
+.cleanup-page .cu-studio-table { color: inherit; }
+.cleanup-page .cu-studio-table th { font-size: 0.8rem; font-weight: 600; opacity: 0.8; white-space: nowrap; border-top: 0; }
+.cleanup-page .cu-studio-table td { vertical-align: middle; border-color: rgba(255,255,255,0.08); }
+.cleanup-page .cu-studio-sortable { cursor: pointer; user-select: none; }
+.cleanup-page .cu-studio-sortable:hover, .cleanup-page .cu-studio-sortable.active { opacity: 1; }
+.cleanup-page .cu-studio-thumbcol { width: 56px; }
+.cleanup-page .cu-studio-thumb { width: 48px; height: 64px; object-fit: cover; object-position: top; border-radius: 4px; display: block;
+  background: rgba(0,0,0,0.3); }
+.cleanup-page .cu-studio-nothumb { display: flex; align-items: center; justify-content: center; opacity: 0.4; }
+.cleanup-page .cu-studio-namecell { min-width: 12rem; }
+.cleanup-page .cu-studio-name { color: inherit; font-weight: 600; }
+.cleanup-page .cu-studio-fav { color: #ffc107; }
+.cleanup-page .cu-studio-info { background: transparent; border: 0; color: inherit; opacity: 0.55; cursor: pointer; padding: 0 0.35rem; }
+.cleanup-page .cu-studio-info:hover, .cleanup-page .cu-studio-info.active { opacity: 1; }
+.cleanup-page .cu-studio-stars { color: #ffc107; white-space: nowrap; }
+.cleanup-page .cu-studio-num { text-align: right; white-space: nowrap; }
+.cleanup-page .cu-studio-center { text-align: center; }
+.cleanup-page .cu-studio-actions { white-space: nowrap; text-align: right; }
+.cleanup-page .cu-studio-muted { opacity: 0.6; }
+.cleanup-page .cu-studio-small { font-size: 0.75rem; }
+.cleanup-page .cu-studio-err { color: #ea868f; }
+.cleanup-page .cu-studio-inforow td { border-top: 0; padding-top: 0; }
+.cleanup-page .cu-studio-infobox { background: rgba(255,255,255,0.05); border-radius: 6px; padding: 0.6rem 0.8rem; font-size: 0.85rem;
+  display: flex; flex-direction: column; gap: 0.25rem; white-space: pre-wrap; word-break: break-word; }
+.cleanup-page .cu-studio-infobox a { color: inherit; text-decoration: underline; text-decoration-color: rgba(255,255,255,0.3); }
+
+@media (max-width: 800px) {
+  .cleanup-page .cu-studio-layout { flex-direction: column; }
+  .cleanup-page .cu-studio-side { position: static; width: 100%; max-height: none; flex: none; }
+}
+
+/* row actions */
+.cleanup-page .cu-studio-actions .btn { margin-left: 0.3rem; padding: 0.1rem 0.5rem; font-size: 0.78rem; }
+
+/* Modify panel (same look as the Tags and Scenes ones) */
+.cu-studio-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 1050; display: flex; justify-content: flex-end; }
+.cu-studio-panel { width: min(520px, 100vw); height: 100%; overflow-y: auto; background: #1f2a32; color: #f5f8fa;
+  padding: 1rem; box-shadow: -6px 0 24px rgba(0,0,0,0.5); }
+.cu-studio-panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 0.5rem; }
+.cu-studio-panel-head h5 { margin: 0; }
+.cu-studio-panel .cu-studio-muted { opacity: 0.6; }
+.cu-studio-panel .cu-studio-label { display: block; font-size: 0.8rem; opacity: 0.75; margin: 0.5rem 0 0.2rem; }
+.cu-studio-panel .cu-studio-check { display: block; font-size: 0.9rem; cursor: pointer; }
+.cu-studio-panel .cu-studio-err { color: #ea868f; font-size: 0.85rem; }
+.cu-studio-panel .cu-studio-warn { color: #ffc107; font-size: 0.85rem; }
+.cu-studio-panel .cu-studio-pair { display: flex; gap: 0.5rem; }
+.cu-studio-col { flex: 1; min-width: 0; }
+.cu-studio-row { display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap; }
+.cu-studio-right { justify-content: flex-end; }
+.cu-studio-box { margin-top: 0.75rem; padding: 0.6rem; border: 1px solid rgba(13,202,240,0.45); border-radius: 6px; }
+.cu-studio-delbox { border-color: rgba(220,53,69,0.6); }
+.cu-studio-delfoot { display: flex; justify-content: flex-end; margin-top: 1rem; }
+.cu-studio-list { font-size: 0.85rem; margin: 0.5rem 0 0; padding-left: 1.2rem; }
+.cu-studio-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.cu-studio-chip { display: inline-flex; align-items: center; border: 1px solid rgba(255,255,255,0.25); border-radius: 12px;
+  font-size: 0.8rem; padding-left: 0.5rem; overflow: hidden; }
+.cu-studio-chip button { background: transparent; border: 0; border-left: 1px solid rgba(255,255,255,0.15); color: inherit;
+  padding: 0 0.4rem; margin-left: 0.4rem; cursor: pointer; opacity: 0.6; }
+.cu-studio-chip button:hover { opacity: 1; background: rgba(255,255,255,0.1); }
+.cu-studio-opt { border-bottom: 1px solid rgba(255,255,255,0.07); }
+.cu-studio-opt-line { display: flex; align-items: center; gap: 0.3rem; }
+.cu-studio-opt-pick { flex: 1; display: flex; justify-content: space-between; gap: 0.5rem; background: transparent; border: 0;
+  color: inherit; text-align: left; padding: 0.4rem 0.35rem; border-radius: 4px; cursor: pointer; }
+.cu-studio-opt-pick:hover { background: rgba(13,110,253,0.3); }
+.cu-studio-opt-count { opacity: 0.6; font-size: 0.8rem; white-space: nowrap; }
+.cu-studio-opt-info { background: transparent; border: 0; color: inherit; opacity: 0.6; cursor: pointer; padding: 0 0.3rem; }
+.cu-studio-opt-info:hover { opacity: 1; }
+.cu-studio-opt-details { font-size: 0.8rem; opacity: 0.85; padding: 0.25rem 0.5rem 0.5rem; }
+.cu-studio-why { font-size: 0.65rem; text-transform: uppercase; border-radius: 3px; padding: 0 0.3rem; margin-left: 0.4rem; }
+.cu-studio-why-alias { background: rgba(13,202,240,0.25); }
+.cu-studio-why-same { background: rgba(255,193,7,0.25); }
+
+/* ethnicity column, rating box */
+.cleanup-page .cu-studio-eth { font-size: 0.85rem; white-space: nowrap; }
+.cu-studio-panel .cu-studio-rating { max-width: 10rem; }
+
+/* Fill from… */
+.cu-studio-fill { margin-top: 0.5rem; }
+.cu-studio-result { display: flex; gap: 0.75rem; width: 100%; text-align: left; background: rgba(255,255,255,0.06); border: 0;
+  border-radius: 6px; color: inherit; padding: 0.5rem; margin-top: 0.5rem; cursor: pointer; }
+.cu-studio-result:hover { background: rgba(13,110,253,0.25); }
+.cu-studio-result img, .cu-studio-result .cu-studio-noimg { width: 72px; height: 100px; object-fit: cover; object-position: top; border-radius: 4px; flex: 0 0 72px; }
+.cu-studio-noimg { display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.3); font-size: 0.7rem; opacity: 0.6; }
+.cu-studio-result-name { font-size: 1.05rem; font-weight: 600; }
+.cu-studio-gsym { color: #e685b5; font-weight: 700; }
+.cu-studio-plan { color: inherit; font-size: 0.8rem; margin: 0.5rem 0; }
+.cu-studio-plan th, .cu-studio-plan td { border-color: rgba(255,255,255,0.08); vertical-align: top; padding: 0.25rem 0.3rem; }
+.cu-studio-plan thead th { opacity: 0.75; }
+.cu-studio-plan tbody th { white-space: nowrap; font-weight: 600; }
+.cu-studio-plan .cu-studio-same { opacity: 0.45; }
+.cu-studio-new { color: #75b798; word-break: break-word; }
+.cu-studio-replace { display: block; margin: 0.15rem 0 0; font-size: 0.75rem; opacity: 0.85; cursor: pointer; }
+.cu-studio-fillimg { width: 56px; height: 76px; object-fit: cover; object-position: top; border-radius: 4px; }
+.cu-studio-tagfix { margin: 0.25rem 0; }
+.cu-studio-tagname { min-width: 8rem; font-weight: 600; }
+.cu-studio-panel .cu-studio-small { font-size: 0.75rem; }
+
+/* clickable stars in Modify */
+.cu-studio-starpick { display: flex; align-items: center; gap: 0.1rem; }
+.cu-studio-star { background: transparent; border: 0; color: rgba(255,255,255,0.35); font-size: 1.5rem; line-height: 1; padding: 0 0.1rem; cursor: pointer; }
+.cu-studio-star.on { color: #ffc107; }
+
+/* Query pop-up */
+.cu-studio-qback { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 1060; display: flex; align-items: center; justify-content: center; }
+.cu-studio-qbox { width: min(360px, 92vw); background: #1f2a32; color: #f5f8fa; border-radius: 8px; padding: 1rem; box-shadow: 0 8px 30px rgba(0,0,0,0.5); }
+.cu-studio-qhead { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 0.6rem; }
+.cu-studio-qrow { display: block; font-size: 1rem; margin: 0.35rem 0; cursor: pointer; }
+.cu-studio-qbox .cu-studio-muted { opacity: 0.6; }
+.cu-studio-qbox .cu-studio-small { font-size: 0.75rem; }
+.cu-studio-qbox .cu-studio-err { color: #ea868f; font-size: 0.85rem; }
+
+/* Query button: same size set or not; set = blue outline + small dim count */
+.cleanup-page .cu-studio-qbtn { min-width: 5rem; }
+.cleanup-page .cu-studio-qcount { display: inline-block; width: 0.7rem; margin-left: 0.2rem; font-size: 0.68rem; opacity: 0.7;
+  vertical-align: super; line-height: 1; text-align: left; }
+
+/* studio logos (wide, not portrait) */
+.cleanup-page .cu-studio-logocol { width: 104px; }
+.cleanup-page .cu-studio-logo { width: 96px; height: 40px; object-fit: contain; background: rgba(255,255,255,0.04); border-radius: 4px; display: block; }
+.cleanup-page .cu-studio-nologo { display: flex; align-items: center; justify-content: center; opacity: 0.4; }
+.cleanup-page .cu-studio-parent { font-size: 0.85rem; white-space: nowrap; }
+.cleanup-page .cu-studio-parent a { color: inherit; }

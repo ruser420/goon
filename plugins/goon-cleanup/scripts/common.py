@@ -1,0 +1,177 @@
+"""
+common.py - shared by every Cleanup section: Stash log lines, job progress,
+the Cleanup log file, and GraphQL calls to Stash.
+"""
+import datetime
+import json
+import os
+import re
+import sys
+import urllib.request
+
+VERSION = "0.10.0"
+# All of Goon Cleanup's own data lives under ONE root, outside the plugin folder, so updates and
+# reinstalls never touch it (paths are inside the Stash container).
+DATA_ROOT = "/plugins/data/goon/goon-cleanup"
+DATA_DIR = DATA_ROOT
+LOG_FILE = os.path.join(DATA_DIR, "cleanup_log.txt")
+# shared search list, read by Goon Browser
+QUERY_FILE = "/plugins/data/global/query_me.txt"
+QUERY_HEADER = "# query_me.txt - one search per line:  TYPE | SEARCH TEXT | IDENTIFIERS"
+QUERY_KEY_TITLE = "# KEY (Sort chronologically when adding new identifier)"
+
+
+def log(level, message):
+    """A line in Stash's log. level: d, i, w or e."""
+    sys.stderr.write(f"\x01{level}\x02[Cleanup] {message}\n")
+    sys.stderr.flush()
+
+
+def progress(fraction):
+    """Progress of a Stash job, 0..1."""
+    sys.stderr.write(f"\x01p\x02{max(0.0, min(1.0, fraction)):.3f}\n")
+    sys.stderr.flush()
+
+
+def write_log(line):
+    """Add a dated line to the Cleanup log (DATA_ROOT/cleanup_log.txt; merges etc. can't be undone)."""
+    os.makedirs(DATA_DIR, exist_ok=True)
+    stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    with open(LOG_FILE, "a", encoding="utf-8") as f:
+        f.write(f"{stamp}  {line}\n")
+
+
+class Context:
+    """What a section gets: the Stash connection and a GraphQL helper."""
+
+    def __init__(self, conn):
+        self.conn = conn or {}
+
+    def _url(self):
+        c = self.conn
+        host = c.get("Host") or "localhost"
+        if host in ("0.0.0.0", "::"):
+            host = "localhost"
+        return f"{c.get('Scheme') or 'http'}://{host}:{c.get('Port') or 9999}/graphql"
+
+    def gql(self, query, variables=None):
+        headers = {"Content-Type": "application/json"}
+        cookie = self.conn.get("SessionCookie") or {}
+        if cookie.get("Name"):
+            headers["Cookie"] = f"{cookie['Name']}={cookie.get('Value', '')}"
+        req = urllib.request.Request(
+            self._url(), headers=headers,
+            data=json.dumps({"query": query, "variables": variables or {}}).encode())
+        with urllib.request.urlopen(req, timeout=60) as r:
+            j = json.load(r)
+        if j.get("errors"):
+            raise RuntimeError("; ".join(e.get("message", "?") for e in j["errors"]))
+        return j.get("data") or {}
+
+
+# ------------------------------------------------------------ query_me.txt --
+#   # query_me.txt - one search per line:  TYPE | SEARCH TEXT | IDENTIFIERS
+#   # KEY (Sort chronologically when adding new identifier)
+#   # 86 - scene from cleanup review
+#
+#   scene | Jane Doe -- Example Title | 86
+# The "#" lines at the top (header + KEY) are the user's: kept exactly as they are, never added to.
+# New identifiers go in the KEY by hand, once. Cleanup only adds / removes the search lines.
+# One line per TYPE + SEARCH TEXT (case ignored); identifiers on a line stay in number order.
+
+
+def _read_query_file(path):
+    head, entries = [], []
+    if not os.path.exists(path):
+        return head, entries
+    with open(path, encoding="utf-8") as f:
+        for raw in f:
+            line = raw.rstrip("\n").strip()
+            if not line:
+                continue
+            if line.startswith("#"):
+                head.append(raw.rstrip("\n"))      # kept exactly
+                continue
+            parts = [p.strip() for p in line.split("|")]
+            if len(parts) >= 2 and parts[0] and parts[1]:
+                ids = [i.strip() for i in (parts[2] if len(parts) > 2 else "").split("-") if i.strip()]
+                entries.append([parts[0], parts[1], ids])
+            else:
+                entries.append([None, line, []])  # a line in another format: kept as it is
+    return head, entries
+
+
+def _clean(kind, text):
+    kind = " ".join(str(kind).replace("|", " ").split()).lower()
+    text = " ".join(str(text).replace("|", " ").split())
+    return kind, text
+
+
+def _write_query_file(path, head, entries):
+    out = list(head) if head else [QUERY_HEADER, QUERY_KEY_TITLE]   # a brand-new file gets the header only
+    out.append("")
+    for k, t, ids in entries:
+        out.append(t if k is None else f"{k} | {t} | {' - '.join(ids)}")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write("\n".join(out) + "\n")
+    os.replace(tmp, path)
+
+
+def _find(entries, kind, text):
+    for e in entries:
+        if e[0] and e[0].lower() == kind and e[1].lower() == text.lower():
+            return e
+    return None
+
+
+def add_query(kind, text, ident, label=None, path=None):
+    """Add one search to query_me.txt (label is ignored - the KEY is kept by hand).
+    -> {"status": "added" | "updated" | "exists", "line": ...}"""
+    path = path or QUERY_FILE
+    kind, text = _clean(kind, text)
+    ident = str(ident).strip()
+    if not kind or not text or not ident.isdigit():
+        raise RuntimeError("Nothing to add to query_me.txt")
+    head, entries = _read_query_file(path)
+    status, hit = "added", _find(entries, kind, text)
+    if hit is None:
+        hit = [kind, text, [ident]]
+        entries.append(hit)
+    elif ident in hit[2]:
+        status = "exists"
+    else:
+        hit[2].append(ident)
+        hit[2].sort(key=lambda i: int(i) if i.isdigit() else 0)
+        status = "updated"
+    if status != "exists":
+        _write_query_file(path, head, entries)
+    return {"status": status, "line": f"{hit[0]} | {hit[1]} | {' - '.join(hit[2])}"}
+
+
+def remove_query(kind, text, ident, path=None):
+    """Take one identifier off a line; a line with none left is removed.
+    -> {"status": "removed" | "line removed" | "missing", "line": ...}"""
+    path = path or QUERY_FILE
+    kind, text = _clean(kind, text)
+    ident = str(ident).strip()
+    head, entries = _read_query_file(path)
+    hit = _find(entries, kind, text)
+    if hit is None or ident not in hit[2]:
+        return {"status": "missing", "line": ""}
+    hit[2].remove(ident)
+    line = f"{hit[0]} | {hit[1]} | {' - '.join(hit[2])}"
+    status = "removed"
+    if not hit[2]:
+        entries.remove(hit)
+        status = "line removed"
+    _write_query_file(path, head, entries)
+    return {"status": status, "line": line}
+
+
+def list_queries(kind, path=None):
+    """{ search text (lowercase): [identifiers] } for one type."""
+    kind = str(kind).strip().lower()
+    _, entries = _read_query_file(path or QUERY_FILE)
+    return {t.lower(): ids for k, t, ids in entries if k and k.lower() == kind}

@@ -1,0 +1,321 @@
+/*
+ * Cleanup - core.
+ *
+ * The "Cleanup" button in Stash's top bar, the /cleanup page, the category bar,
+ * the section registry and helpers shared by every section.
+ *
+ * Sections live in dist/sections/<name>.js and register themselves:
+ *   (window.CleanupQueue = window.CleanupQueue || []).push({
+ *     id: "tags", label: "Tags", order: 40,
+ *     component: optional - page for a section without sub-pages,
+ *     pages: [{ id: "review", label: "Review", component: optional }],
+ *   });
+ * A page or section without a component shows "Under construction".
+ * Load order doesn't matter. Inside components, use window.Cleanup (helpers below).
+ *
+ * Addresses: /cleanup/<section>/<page>  (never under /plugin/ - refresh would 404)
+ */
+(function () {
+  "use strict";
+
+  const PLUGIN_ID = "goon-cleanup";   // the plugin id (folder + <id>.yml) - used for operations and settings
+  const BASE = "/cleanup";
+  const DEFAULT_PATH = "/cleanup/tags/review";
+
+  const api = window.PluginApi;
+  if (!api) {
+    console.error("[Cleanup] PluginApi not found");
+    return;
+  }
+  const React = api.React;
+  const { useState, useEffect } = React;
+  const h = React.createElement;
+
+  // ------------------------------------------------------------ helpers --
+
+  async function gql(query, variables) {
+    const r = await fetch("/graphql", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query, variables: variables || {} }),
+    });
+    const j = await r.json();
+    if (j.errors && j.errors.length) throw new Error(j.errors.map((e) => e.message).join("; "));
+    return j.data;
+  }
+
+  // quick call to scripts/backend.py; mode is "<section>.<action>" (or "ping")
+  async function op(mode, args) {
+    const d = await gql(
+      "mutation($p: ID!, $a: Map) { runPluginOperation(plugin_id: $p, args: $a) }",
+      { p: PLUGIN_ID, a: Object.assign({ mode }, args || {}) }
+    );
+    return d.runPluginOperation;
+  }
+
+  // Cleanup's saved choices (e.g. default views), kept in Stash's own plugin settings.
+  // Only things saved on purpose go here - pages otherwise open fresh every time.
+  async function getConfig() {
+    let d;
+    try {
+      d = await gql("query($i: [ID!]) { configuration { plugins(include: $i) } }", { i: [PLUGIN_ID] });
+    } catch (e) {
+      d = await gql("{ configuration { plugins } }");
+    }
+    const all = (d.configuration && d.configuration.plugins) || {};
+    return Object.assign({}, all[PLUGIN_ID] || {});
+  }
+
+  async function setConfig(patch) {
+    const next = Object.assign(await getConfig(), patch);
+    await gql("mutation($p: ID!, $i: Map!) { configurePlugin(plugin_id: $p, input: $i) }", { p: PLUGIN_ID, i: next });
+    return next;
+  }
+
+  function navigate(path, replace) {
+    if (replace) window.history.replaceState({}, "", path);
+    else window.history.pushState({}, "", path);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }
+
+  // current address; re-renders on navigation
+  function usePath() {
+    const [path, setPath] = useState(window.location.pathname);
+    useEffect(() => {
+      const f = () => setPath(window.location.pathname);
+      window.addEventListener("popstate", f);
+      return () => window.removeEventListener("popstate", f);
+    }, []);
+    return path;
+  }
+
+  // a link that navigates inside Stash (middle-click still opens a new tab)
+  function Link({ to, className, children }) {
+    return h("a", {
+      href: to, className,
+      onClick: (e) => {
+        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        navigate(to);
+      },
+    }, children);
+  }
+
+  // ------------------------------------------------- name search box --
+  // Find a studio / performer / tag by name (most scenes first); optionally create a new tag.
+  //   h(Cleanup.NamePicker, { kind: "tag"|"performer"|"studio", exclude: [ids], onPick({id,name}),
+  //                           placeholder, allowCreate })
+  const KINDS = { studio: ["findStudios", "studios"], performer: ["findPerformers", "performers"], tag: ["findTags", "tags"] };
+  async function searchNames(kind, q) {
+    const [fn, list] = KINDS[kind];
+    const run = (sorted) => gql(`query($q: String!) { ${fn}(filter: { q: $q, per_page: 15${sorted ? ', sort: "scenes_count", direction: DESC' : ""} }) { ${list} { id name scene_count } } }`, { q });
+    let d;
+    try { d = await run(true); } catch (e) { d = await run(false); }
+    return d[fn][list];
+  }
+  async function createTag(name) {
+    const d = await gql("mutation($n: String!) { tagCreate(input: { name: $n }) { id name } }", { n: name });
+    try { await op("tags.log", { line: `NEW     "${name}" (id ${d.tagCreate.id})` }); } catch (e) { /* log is best effort */ }
+    return d.tagCreate;
+  }
+
+  function NamePicker({ kind, exclude, onPick, placeholder, allowCreate }) {
+    const [q, setQ] = useState("");
+    const [list, setList] = useState([]);
+    const [busy, setBusy] = useState(false);
+    const [err, setErr] = useState(null);
+    useEffect(() => {
+      const s = q.trim();
+      if (s.length < 2) { setList([]); return undefined; }
+      let alive = true;
+      const t = setTimeout(() => {
+        searchNames(kind, s).then((r) => { if (alive) setList(r); }).catch(() => { if (alive) setList([]); });
+      }, 250);
+      return () => { alive = false; clearTimeout(t); };
+    }, [q, kind]);
+    const s = q.trim();
+    const exact = list.some((x) => x.name.toLowerCase() === s.toLowerCase());
+    const pick = (x) => { onPick({ id: x.id, name: x.name }); setQ(""); setErr(null); };
+    async function create() {
+      setBusy(true); setErr(null);
+      try { pick(await createTag(s)); } catch (e) { setErr(e.message); }
+      setBusy(false);
+    }
+    const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+    return h("div", { className: "cu-picker" },
+      h("input", { className: "form-control form-control-sm", value: q, placeholder: placeholder || `add a ${kind}…`,
+        onChange: (e) => setQ(e.target.value) }),
+      s.length >= 2 ? h("div", { className: "cu-picklist" },
+        list.filter((x) => !(exclude || []).includes(x.id)).map((x) => h("button", {
+          key: x.id, type: "button", className: "cu-pick", onClick: () => pick(x) },
+          h("span", null, x.name), h("span", { className: "cu-pick-count" }, plural(x.scene_count || 0, "scene")))),
+        allowCreate && kind === "tag" && !exact ? h("button", { type: "button", className: "cu-pick cu-pick-new", disabled: busy, onClick: create },
+          busy ? "Creating…" : `+ Create tag "${s}"`) : null,
+        !list.length && !(allowCreate && kind === "tag") ? h("div", { className: "cu-pick-none" }, "No matches.") : null,
+        err ? h("div", { className: "cu-pick-err" }, err) : null) : null);
+  }
+
+  // ------------------------------------------------------ Query pop-up --
+  // Tickboxes for query_me.txt identifiers; each tick saves straight away.
+  //   h(Cleanup.QueryPopup, { title, items: [{ id, title }], ids: [on ids],
+  //                           onToggle(item, on) -> Promise<new ids>, onChange(ids), onClose })
+  function QueryPopup({ title, items, ids, onToggle, onChange, onClose }) {
+    const [busy, setBusy] = useState(null);
+    const [err, setErr] = useState(null);
+    useEffect(() => {
+      const esc = (e) => { if (e.key === "Escape") onClose(); };
+      window.addEventListener("keydown", esc);
+      return () => window.removeEventListener("keydown", esc);
+    }, [onClose]);
+    async function toggle(item, on) {
+      setBusy(item.id); setErr(null);
+      try { onChange(await onToggle(item, on)); } catch (e) { setErr(e.message); }
+      setBusy(null);
+    }
+    return h("div", { className: "cu-qback", onClick: onClose },
+      h("div", { className: "cu-qbox", onClick: (e) => e.stopPropagation() },
+        h("div", { className: "cu-qhead" }, h("strong", null, title),
+          h("button", { type: "button", className: "btn btn-sm btn-secondary", onClick: onClose }, "Close")),
+        items.map((q) => h("label", { key: q.id, className: "cu-qrow" },
+          h("input", { type: "checkbox", checked: ids.includes(q.id), disabled: !!busy, onChange: (e) => toggle(q, e.target.checked) }),
+          " " + q.title, busy === q.id ? h("span", { className: "cu-qmuted" }, " saving…") : null)),
+        err ? h("div", { className: "cu-qerr" }, err) : null,
+        h("div", { className: "cu-qmuted cu-qsmall" }, "Saved to query_me.txt for Goon Browser.")));
+  }
+
+  function UnderConstruction({ title }) {
+    return h("div", { className: "cu-construction" },
+      h("div", { className: "cu-construction-icon" }, "🚧"),
+      h("h4", null, "Under construction"),
+      title ? h("div", { className: "cu-construction-what" }, title) : null);
+  }
+
+  // one section's crash must not take down the page, the bar or other sections
+  class ErrorBoundary extends React.Component {
+    constructor(props) { super(props); this.state = { error: null }; }
+    static getDerivedStateFromError(error) { return { error }; }
+    componentDidCatch(error) { console.error("[Cleanup]", error); }
+    render() {
+      if (this.state.error) {
+        return h("div", { className: "alert alert-danger cu-error" },
+          h("strong", null, "This page hit an error: "), String(this.state.error.message || this.state.error));
+      }
+      return this.props.children;
+    }
+  }
+
+  // ----------------------------------------------------------- registry --
+
+  // ONE route only: Stash's "/cleanup" route also matches every address below it, and
+  // Stash draws every matching route - extra routes made the page show up several times.
+  const sections = [];
+  const listeners = new Set();
+
+  function registerSection(def) {
+    if (!def || !def.id) return;
+    const i = sections.findIndex((s) => s.id === def.id);
+    if (i >= 0) sections[i] = def; else sections.push(def);
+    sections.sort((a, b) => (a.order || 0) - (b.order || 0));
+    listeners.forEach((f) => f());
+  }
+
+  // ---------------------------------------------------------------- page --
+
+  function NavBar({ sec, pageId }) {
+    const pages = sec ? sec.pages || [] : [];
+    return h("div", { className: "cu-nav" },
+      h("div", { className: "cu-nav-main" },
+        sections.map((s) => h(Link, {
+          key: s.id, to: `${BASE}/${s.id}`,
+          className: "cu-nav-link" + (sec && sec.id === s.id ? " active" : ""),
+        }, s.label))),
+      pages.length ? h("div", { className: "cu-nav-divider" }) : null,
+      pages.length ? h("div", { className: "cu-nav-sub" },
+        pages.map((p) => h(Link, {
+          key: p.id, to: `${BASE}/${sec.id}/${p.id}`,
+          className: "cu-nav-link" + (p.id === pageId ? " active" : ""),
+        }, p.label))) : null);
+  }
+
+  function CleanupPage() {
+    const path = usePath();
+    const [, setTick] = useState(0);
+    useEffect(() => {
+      const f = () => setTick((n) => n + 1);
+      listeners.add(f);
+      return () => listeners.delete(f);
+    }, []);
+
+    const parts = path.replace(/\/+$/, "").split("/").slice(2);   // after "/cleanup"
+    const sec = sections.find((s) => s.id === parts[0]) || null;
+    const pages = sec ? sec.pages || [] : [];
+    const page = sec && parts[1] ? pages.find((p) => p.id === parts[1]) || null : null;
+
+    // /cleanup -> default page; /cleanup/<section> -> its first page
+    let redirect = null;
+    if (!parts.length) redirect = DEFAULT_PATH;
+    else if (sec && pages.length && !parts[1]) redirect = `${BASE}/${sec.id}/${pages[0].id}`;
+    useEffect(() => { if (redirect) navigate(redirect, true); }, [redirect]);
+
+    let body;
+    if (redirect) body = null;
+    else if (!sec || (parts[1] && !page) || parts.length > 2) {
+      body = h("div", { className: "cu-construction" },
+        h("h4", null, "Page not found"),
+        h(Link, { to: DEFAULT_PATH }, "Back to Cleanup"));
+    } else {
+      const Comp = (page ? page.component : sec.component) || UnderConstruction;
+      const title = page ? `${sec.label} › ${page.label}` : sec.label;
+      body = h(ErrorBoundary, { key: path }, h(Comp, { title, path }));
+    }
+
+    return h("div", { className: "cleanup-page container-fluid" },
+      h(NavBar, { sec, pageId: page ? page.id : null }),
+      h("div", { className: "cu-body" }, body));
+  }
+
+  // -------------------------------------------------------------- expose --
+
+  window.Cleanup = {
+    PLUGIN_ID, BASE, React, h,
+    gql, op, getConfig, setConfig, navigate, usePath, Link, UnderConstruction, ErrorBoundary,
+    NamePicker, searchNames, createTag, QueryPopup,
+  };
+
+  api.register.route(BASE, CleanupPage);
+  const queued = Array.isArray(window.CleanupQueue) ? window.CleanupQueue : [];
+  window.CleanupQueue = { push: registerSection };
+  queued.forEach(registerSection);
+
+  // --------------------------------------------------- top-bar button --
+  // Broom + "Cleanup", right after Goon Browser's "Browser" button (first if that's missing).
+  // Re-added / moved back if Stash redraws the bar.
+  function addNavButton() {
+    const bar = document.querySelector(".navbar-buttons");
+    if (!bar) return;
+    const browser = document.getElementById("goon-browser-nav") || document.getElementById("site-browser-nav");
+    const after = browser && browser.parentNode === bar ? browser : null;
+    let b = document.getElementById("cleanup-nav");
+    if (b) {
+      if (after && after.nextSibling !== b) bar.insertBefore(b, after.nextSibling);
+      return;
+    }
+    b = document.createElement("button");
+    b.id = "cleanup-nav";
+    b.type = "button";
+    b.className = "btn nav-link d-flex align-items-center";
+    b.title = "Cleanup";
+    b.innerHTML =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+      'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px">' +
+      '<path d="M21 3l-8.5 8.5"/>' +
+      '<path d="M10.5 9.5l4 4-2 2c-1 3.5-4 6-8.5 6.5.5-4.5 3-7.5 6.5-8.5z"/>' +
+      '<path d="M7 17.5l2-2"/><path d="M9.5 19.5l1.5-1.5"/></svg>' +
+      "<span>Cleanup</span>";
+    b.addEventListener("click", () => navigate(DEFAULT_PATH));
+    bar.insertBefore(b, after ? after.nextSibling : bar.firstChild);
+  }
+  addNavButton();
+  new MutationObserver(addNavButton).observe(document.body, { childList: true, subtree: true });
+})();

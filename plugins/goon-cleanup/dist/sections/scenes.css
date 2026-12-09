@@ -1,0 +1,106 @@
+/* Cleanup - Scenes section. Every class starts with cu-scenes-. Same look as Tags › Review. */
+
+.cleanup-page .cu-scenes-layout { display: flex; gap: 1.25rem; align-items: flex-start; }
+.cleanup-page .cu-scenes-side { flex: 0 0 280px; position: sticky; top: 4.5rem; max-height: calc(100vh - 5rem); overflow-y: auto;
+  background: rgba(255,255,255,0.04); border-radius: 8px; padding: 1rem; }
+.cleanup-page .cu-scenes-main { flex: 1; min-width: 0; }
+.cleanup-page .cu-scenes-label { display: block; font-size: 0.8rem; opacity: 0.75; margin: 0.8rem 0 0.25rem; }
+.cleanup-page .cu-scenes-pair { display: flex; gap: 0.35rem; }
+.cleanup-page .cu-scenes-dirbtn { flex: 0 0 2.4rem; }
+.cleanup-page .cu-scenes-seg { display: flex; gap: 0.35rem; }
+.cleanup-page .cu-scenes-seg .btn { flex: 1; }
+.cleanup-page .cu-scenes-check { display: block; margin: 0.35rem 0 0; font-size: 0.85rem; cursor: pointer; }
+
+/* quick views */
+.cleanup-page .cu-scenes-views { display: flex; flex-direction: column; gap: 0.1rem; }
+.cleanup-page .cu-scenes-view { display: flex; align-items: center; border-radius: 6px; }
+.cleanup-page .cu-scenes-view.active { background: rgba(255,255,255,0.12); }
+.cleanup-page .cu-scenes-view:not(.active):hover { background: rgba(255,255,255,0.06); }
+.cleanup-page .cu-scenes-view-btn { flex: 1; display: flex; justify-content: space-between; gap: 0.5rem; background: transparent;
+  border: 0; color: inherit; text-align: left; padding: 0.3rem 0.5rem; cursor: pointer; font-size: 0.9rem; }
+.cleanup-page .cu-scenes-count { opacity: 0.55; font-size: 0.8rem; }
+.cleanup-page .cu-scenes-dir { background: transparent; border: 0; color: inherit; padding: 0 0.5rem; cursor: pointer; opacity: 0.85; }
+.cleanup-page .cu-scenes-dir:hover { opacity: 1; }
+
+/* list */
+.cleanup-page .cu-scenes-summary { opacity: 0.85; margin-bottom: 0.5rem; }
+.cleanup-page .cu-scenes-table { color: inherit; }
+.cleanup-page .cu-scenes-dim { opacity: 0.6; }
+.cleanup-page .cu-scenes-table th { font-size: 0.8rem; font-weight: 600; opacity: 0.8; white-space: nowrap; border-top: 0; }
+.cleanup-page .cu-scenes-table td { vertical-align: middle; border-color: rgba(255,255,255,0.08); }
+.cleanup-page .cu-scenes-sortable { cursor: pointer; user-select: none; }
+.cleanup-page .cu-scenes-sortable:hover, .cleanup-page .cu-scenes-sortable.active { opacity: 1; }
+.cleanup-page .cu-scenes-thumbcol { width: 168px; }
+.cleanup-page .cu-scenes-preview { position: relative; display: block; width: 160px; aspect-ratio: 16 / 9; background: #000;
+  border-radius: 4px; overflow: hidden; }
+.cleanup-page .cu-scenes-preview img, .cleanup-page .cu-scenes-preview video { position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; display: block; }
+.cleanup-page .cu-scenes-noimg { display: flex; align-items: center; justify-content: center; height: 100%; font-size: 0.75rem; opacity: 0.5; }
+.cleanup-page .cu-scenes-namecell { min-width: 14rem; }
+.cleanup-page .cu-scenes-name { color: inherit; font-weight: 600; word-break: break-word; }
+.cleanup-page .cu-scenes-info { background: transparent; border: 0; color: inherit; opacity: 0.55; cursor: pointer; padding: 0 0.35rem; }
+.cleanup-page .cu-scenes-info:hover, .cleanup-page .cu-scenes-info.active { opacity: 1; }
+.cleanup-page .cu-scenes-num { text-align: right; white-space: nowrap; }
+.cleanup-page .cu-scenes-center { text-align: center; }
+.cleanup-page .cu-scenes-yes { color: #75b798; }
+.cleanup-page .cu-scenes-no { color: #ea868f; opacity: 0.8; }
+.cleanup-page .cu-scenes-actions { white-space: nowrap; text-align: right; }
+.cleanup-page .cu-scenes-muted { opacity: 0.6; }
+.cleanup-page .cu-scenes-small { font-size: 0.75rem; word-break: break-all; }
+.cleanup-page .cu-scenes-inforow td { border-top: 0; padding-top: 0; }
+.cleanup-page .cu-scenes-infobox { background: rgba(255,255,255,0.05); border-radius: 6px; padding: 0.6rem 0.8rem; font-size: 0.85rem;
+  display: flex; flex-direction: column; gap: 0.25rem; white-space: pre-wrap; }
+.cleanup-page .cu-scenes-infobox a { color: inherit; text-decoration: underline; text-decoration-color: rgba(255,255,255,0.3); }
+
+@media (max-width: 800px) {
+  .cleanup-page .cu-scenes-layout { flex-direction: column; }
+  .cleanup-page .cu-scenes-side { position: static; width: 100%; max-height: none; flex: none; }
+}
+
+/* row actions + delete confirm */
+.cleanup-page .cu-scenes-actions .btn { margin-left: 0.3rem; padding: 0.1rem 0.5rem; font-size: 0.78rem; }
+.cleanup-page .cu-scenes-confirm { white-space: normal; max-width: 20rem; text-align: left; }
+.cleanup-page .cu-scenes-warn, .cu-scenes-panel .cu-scenes-warn { color: #ffc107; font-size: 0.8rem; }
+.cleanup-page .cu-scenes-row, .cu-scenes-panel .cu-scenes-row { display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap; }
+.cleanup-page .cu-scenes-right, .cu-scenes-panel .cu-scenes-right { justify-content: flex-end; }
+
+/* Modify panel (same look as the Tags one) */
+.cu-scenes-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 1050; display: flex; justify-content: flex-end; }
+.cu-scenes-panel { width: min(520px, 100vw); height: 100%; overflow-y: auto; background: #1f2a32; color: #f5f8fa;
+  padding: 1rem; box-shadow: -6px 0 24px rgba(0,0,0,0.5); }
+.cu-scenes-panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 0.5rem; }
+.cu-scenes-panel-head h5 { margin: 0; }
+.cu-scenes-panel .cu-scenes-muted { opacity: 0.6; }
+.cu-scenes-panel .cu-scenes-small { font-size: 0.75rem; }
+.cu-scenes-panel .cu-scenes-label { display: block; font-size: 0.8rem; opacity: 0.75; margin: 0.6rem 0 0.2rem; }
+.cu-scenes-panel .cu-scenes-check { display: block; font-size: 0.9rem; cursor: pointer; }
+.cu-scenes-panel .cu-scenes-err { color: #ea868f; font-size: 0.85rem; }
+.cu-scenes-box { margin-top: 0.75rem; padding: 0.6rem; border: 1px solid rgba(13,202,240,0.45); border-radius: 6px; }
+.cu-scenes-delbox { border-color: rgba(220,53,69,0.6); }
+.cu-scenes-delfoot { display: flex; justify-content: flex-end; margin-top: 1rem; }
+.cu-scenes-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-bottom: 0.3rem; }
+.cu-scenes-chip { display: inline-flex; align-items: center; border: 1px solid rgba(255,255,255,0.25); border-radius: 12px;
+  font-size: 0.8rem; padding-left: 0.5rem; overflow: hidden; }
+.cu-scenes-chip button { background: transparent; border: 0; border-left: 1px solid rgba(255,255,255,0.15); color: inherit;
+  padding: 0 0.4rem; margin-left: 0.4rem; cursor: pointer; opacity: 0.6; }
+.cu-scenes-chip button:hover { opacity: 1; background: rgba(255,255,255,0.1); }
+.cu-scenes-picklist { margin-top: 0.2rem; }
+.cu-scenes-pick { display: flex; justify-content: space-between; width: 100%; background: transparent; border: 0;
+  border-bottom: 1px solid rgba(255,255,255,0.07); color: inherit; text-align: left; padding: 0.3rem 0.35rem; cursor: pointer; font-size: 0.85rem; }
+.cu-scenes-pick:hover { background: rgba(13,110,253,0.3); }
+.cu-scenes-playcount { min-width: 5rem; }
+
+/* Has tags / Doesn't have tags */
+.cleanup-page .cu-scenes-side .cu-scenes-chips { margin: 0.2rem 0; }
+.cleanup-page .cu-scenes-mode { float: right; display: inline-flex; gap: 0.2rem; }
+.cleanup-page .cu-scenes-mode button { background: transparent; border: 1px solid rgba(255,255,255,0.25); border-radius: 4px;
+  color: inherit; font-size: 0.7rem; padding: 0 0.35rem; cursor: pointer; opacity: 0.7; }
+.cleanup-page .cu-scenes-mode button.active { background: rgba(13,110,253,0.5); opacity: 1; }
+
+/* select + delete selected */
+.cleanup-page .cu-scenes-tick { width: 1rem; height: 1rem; cursor: pointer; }
+.cleanup-page .cu-scenes-picked td { background: rgba(13,110,253,0.12); }
+.cleanup-page .cu-scenes-pickbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;
+  padding: 0.4rem 0.6rem; background: rgba(255,255,255,0.04); border-radius: 6px; font-size: 0.85rem; }
+.cleanup-page .cu-scenes-bulkask { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; max-width: none; }
+.cleanup-page .cu-scenes-err { color: #ea868f; font-size: 0.8rem; width: 100%; }

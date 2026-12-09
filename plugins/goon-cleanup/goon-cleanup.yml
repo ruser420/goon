@@ -1,0 +1,34 @@
+name: Goon Cleanup
+description: Review and clean up tags, scenes, performers and studios - merge, keep, organize.
+version: 0.11.0
+
+exec:
+  - python
+  - "{pluginDir}/scripts/backend.py"
+interface: raw
+
+# Load order of the files below doesn't matter: sections queue themselves
+# and core.js picks them up whenever it loads.
+ui:
+  javascript:
+    - dist/core.js
+    - dist/sections/scenes.js
+    - dist/sections/scenes-review.js
+    - dist/sections/scenes-modify.js
+    - dist/sections/performers.js
+    - dist/sections/performers-review.js
+    - dist/sections/performers-modify.js
+    - dist/sections/performers-fill.js
+    - dist/sections/studios.js
+    - dist/sections/studios-review.js
+    - dist/sections/studios-modify.js
+    - dist/sections/tags.js
+    - dist/sections/tags-review.js
+    - dist/sections/tags-merge.js
+    - dist/sections/tags-hierarchy.js
+  css:
+    - dist/core.css
+    - dist/sections/scenes.css
+    - dist/sections/performers.css
+    - dist/sections/studios.css
+    - dist/sections/tags.css

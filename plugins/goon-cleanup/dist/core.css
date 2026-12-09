@@ -1,0 +1,42 @@
+/* Cleanup - core (page frame + category bar). Every class starts with cu- or cleanup-. */
+.cleanup-page { padding-top: 1rem; }
+
+/* category bar: main categories | sub-pages, all on one line */
+.cleanup-page .cu-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 0.15rem;
+  padding-bottom: 0.5rem; margin-bottom: 1rem; border-bottom: 1px solid rgba(255,255,255,0.12); }
+.cleanup-page .cu-nav-main, .cleanup-page .cu-nav-sub { display: flex; flex-wrap: wrap; gap: 0.15rem; align-items: center; }
+.cleanup-page .cu-nav-link { color: inherit; text-decoration: none; border-radius: 6px; padding: 0.35rem 0.8rem;
+  opacity: 0.7; white-space: nowrap; }
+.cleanup-page .cu-nav-link:hover { opacity: 1; background: rgba(255,255,255,0.06); color: inherit; text-decoration: none; }
+.cleanup-page .cu-nav-link.active { opacity: 1; background: rgba(255,255,255,0.12); }
+.cleanup-page .cu-nav-main .cu-nav-link { font-size: 1.2rem; font-weight: 500; }
+.cleanup-page .cu-nav-sub .cu-nav-link { font-size: 0.95rem; }
+.cleanup-page .cu-nav-divider { width: 1px; height: 1.6rem; background: rgba(255,255,255,0.25); margin: 0 0.6rem; }
+
+/* placeholders + errors */
+.cleanup-page .cu-construction { text-align: center; padding: 4rem 1rem; opacity: 0.75; }
+.cleanup-page .cu-construction-icon { font-size: 3rem; line-height: 1; margin-bottom: 0.75rem; }
+.cleanup-page .cu-construction-what { opacity: 0.7; }
+.cleanup-page .cu-error { margin-top: 1rem; }
+
+/* shared name search box (studios / performers / tags) - used inside the side panels and sidebars */
+.cu-picklist { margin-top: 0.2rem; }
+.cu-pick { display: flex; justify-content: space-between; width: 100%; background: transparent; border: 0;
+  border-bottom: 1px solid rgba(255,255,255,0.07); color: inherit; text-align: left; padding: 0.3rem 0.35rem; cursor: pointer; font-size: 0.85rem; }
+.cu-pick:hover { background: rgba(13,110,253,0.3); }
+.cu-pick-count { opacity: 0.6; }
+.cu-pick-new { color: #75b798; font-weight: 600; }
+.cu-pick-none { opacity: 0.6; font-size: 0.75rem; }
+.cu-pick-err { color: #ea868f; font-size: 0.8rem; }
+
+/* shared Query pop-up */
+.cu-qback { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 1060; display: flex; align-items: center; justify-content: center; }
+.cu-qbox { width: min(360px, 92vw); background: #1f2a32; color: #f5f8fa; border-radius: 8px; padding: 1rem; box-shadow: 0 8px 30px rgba(0,0,0,0.5); }
+.cu-qhead { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 0.6rem; }
+.cu-qrow { display: block; font-size: 1rem; margin: 0.35rem 0; cursor: pointer; }
+.cu-qmuted { opacity: 0.6; }
+.cu-qsmall { font-size: 0.75rem; margin-top: 0.6rem; }
+.cu-qerr { color: #ea868f; font-size: 0.85rem; margin-top: 0.3rem; }
+/* shared Query button: same size set or not; set = blue outline + small dim count */
+.cu-qbtn { min-width: 5rem; }
+.cu-qcount { display: inline-block; width: 0.7rem; margin-left: 0.2rem; font-size: 0.68rem; opacity: 0.7; vertical-align: super; line-height: 1; text-align: left; }
