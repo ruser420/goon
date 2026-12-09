@@ -1,0 +1,16 @@
+# build output
+_site/
+
+# never commit private data or caches
+data/
+cookies.txt
+login.conf
+.categories.json
+*.log
+*.bak
+*.tmp
+
+# Python / macOS junk
+__pycache__/
+*.pyc
+.DS_Store
