@@ -1259,7 +1259,7 @@
     b.id = "goon-browser-nav";
     b.type = "button";
     b.className = "btn nav-link d-flex align-items-center";
-    b.title = "Goon Browser";
+    b.title = "Browser";
     b.innerHTML =
       '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
       'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px">' +

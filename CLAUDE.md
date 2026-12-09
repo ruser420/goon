@@ -24,8 +24,9 @@ Before pushing: `git pull --rebase` (another chat may have pushed).
 - Id = folder = yml file = everything on the backend: **goon-<name>**, lowercase, e.g.
   `plugins/goon-cleanup/goon-cleanup.yml`. The id never changes after the first install
   (Stash keys settings by it).
-- Top-bar button: short label (Browser, Cleanup), element id `goon-<name>-nav`, title
-  "Goon <Name>". Goon buttons sit together in the bar.
+- Top-bar button: short label only (Browser, Cleanup) - its text AND its title (tooltip) are
+  the label, never "Goon ..." (the phone menu shows both). Element id `goon-<name>-nav`.
+  Goon buttons sit together in the bar.
 - Page address: `/<name>` (never under `/plugin/` - a refresh there 404s).
 - CSS: a short prefix per plugin (`sb-` Browser, `cu-` Cleanup) so classes never clash.
 - Log / console prefix: `[Goon <Name>]` - in Python log lines and JavaScript console messages.
@@ -50,7 +51,8 @@ plugins/goon-<name>/
 ## 4. Versions and releases
 
 - The version lives ONLY in `goon-<name>.yml` (code that needs it reads the yml).
-- Numbering: MAJOR.MINOR.PATCH. All plugins started at **1.0.0** (switchover, 2026-12-09).
+- Numbering: MAJOR.MINOR.PATCH. All plugins started at **1.0.0** (switchover, 2026-12-09;
+  fixes made while the switchover is being verified stay 1.0.0 - counting starts after that).
   - PATCH (1.0.1): bug fix, wording, small tweak.
   - MINOR (1.1.0): new feature, page or setting.
   - MAJOR (2.0.0): something the user must act on (data moved, setting renamed/removed).
