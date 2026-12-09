@@ -23,7 +23,7 @@ SECTIONS = ("tags", "scenes", "performers", "studios")
 def handle(args, conn):
     mode = str(args.get("mode") or "")
     if mode == "ping":
-        return {"ok": True, "version": common.VERSION, "sections": list(SECTIONS)}
+        return {"ok": True, "version": common.version(), "sections": list(SECTIONS)}
     section, _, action = mode.partition(".")
     if section not in SECTIONS or not action:
         raise RuntimeError(f"Unknown mode: {mode}")

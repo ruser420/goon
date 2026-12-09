@@ -200,7 +200,7 @@
 
   T.log = async function log(line) {
     try { await window.Cleanup.op("tags.log", { line }); return true; }
-    catch (e) { console.warn("[Cleanup] log failed", e); return false; }
+    catch (e) { console.warn("[Goon Cleanup] log failed", e); return false; }
   };
 
   // Stash merge: src's scenes move to dest and src is deleted. Then make sure src's name

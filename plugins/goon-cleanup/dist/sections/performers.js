@@ -75,7 +75,7 @@
 
   P.log = async function log(line) {
     try { await window.Cleanup.op("performers.log", { line }); return true; }
-    catch (e) { console.warn("[Cleanup] log failed", e); return false; }
+    catch (e) { console.warn("[Goon Cleanup] log failed", e); return false; }
   };
   const logWarn = async (line) => ((await P.log(line)) ? "" : "Couldn't write the log file.");
 

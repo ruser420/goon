@@ -1,5 +1,5 @@
 /*
- * Cleanup - core.
+ * Goon Cleanup - main page file (core).
  *
  * The "Cleanup" button in Stash's top bar, the /cleanup page, the category bar,
  * the section registry and helpers shared by every section.
@@ -24,7 +24,7 @@
 
   const api = window.PluginApi;
   if (!api) {
-    console.error("[Cleanup] PluginApi not found");
+    console.error("[Goon Cleanup] PluginApi not found");
     return;
   }
   const React = api.React;
@@ -195,7 +195,7 @@
   class ErrorBoundary extends React.Component {
     constructor(props) { super(props); this.state = { error: null }; }
     static getDerivedStateFromError(error) { return { error }; }
-    componentDidCatch(error) { console.error("[Cleanup]", error); }
+    componentDidCatch(error) { console.error("[Goon Cleanup]", error); }
     render() {
       if (this.state.error) {
         return h("div", { className: "alert alert-danger cu-error" },
@@ -294,18 +294,18 @@
   function addNavButton() {
     const bar = document.querySelector(".navbar-buttons");
     if (!bar) return;
-    const browser = document.getElementById("goon-browser-nav") || document.getElementById("site-browser-nav");
+    const browser = document.getElementById("goon-browser-nav");
     const after = browser && browser.parentNode === bar ? browser : null;
-    let b = document.getElementById("cleanup-nav");
+    let b = document.getElementById("goon-cleanup-nav");
     if (b) {
       if (after && after.nextSibling !== b) bar.insertBefore(b, after.nextSibling);
       return;
     }
     b = document.createElement("button");
-    b.id = "cleanup-nav";
+    b.id = "goon-cleanup-nav";
     b.type = "button";
     b.className = "btn nav-link d-flex align-items-center";
-    b.title = "Cleanup";
+    b.title = "Goon Cleanup";
     b.innerHTML =
       '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
       'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px">' +

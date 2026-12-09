@@ -1,0 +1,22 @@
+name: Goon Example
+description: One sentence saying what the plugin does.
+version: 1.0.0
+
+exec:
+  - python
+  - "{pluginDir}/scripts/backend.py"
+interface: raw
+
+# Settings shown on Settings > Plugins > Goon Example (camelCase keys, Title Case names).
+# Delete this block if the plugin has none.
+settings:
+  exampleSetting:
+    displayName: Example Setting
+    description: "What it does. Default: something"
+    type: STRING
+
+ui:
+  javascript:
+    - dist/goon-example.js
+  css:
+    - dist/goon-example.css

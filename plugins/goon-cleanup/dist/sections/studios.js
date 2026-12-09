@@ -64,7 +64,7 @@
 
   S.log = async function log(line) {
     try { await window.Cleanup.op("studios.log", { line }); return true; }
-    catch (e) { console.warn("[Cleanup] log failed", e); return false; }
+    catch (e) { console.warn("[Goon Cleanup] log failed", e); return false; }
   };
   const logWarn = async (line) => ((await S.log(line)) ? "" : "Couldn't write the log file.");
 

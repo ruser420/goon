@@ -106,7 +106,7 @@
 
   const COLS = 10;
 
-  // the Query pop-up (shared, core.js): three tickboxes, each saves straight away
+  // the Query pop-up (shared, goon-cleanup.js): three tickboxes, each saves straight away
   function QueryPopup({ p, ids, onChange, onClose }) {
     return h(window.Cleanup.QueryPopup, { title: p.name, items: P.QUERY_IDS, ids,
       onToggle: (q, on) => P.querySet(p.name, q, on), onChange: (newIds) => onChange(p, newIds), onClose });

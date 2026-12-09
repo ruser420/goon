@@ -1,4 +1,4 @@
-/* Cleanup - core (page frame + category bar). Every class starts with cu- or cleanup-. */
+/* Goon Cleanup - main page file (page frame + category bar). Every class starts with cu- or cleanup-. */
 .cleanup-page { padding-top: 1rem; }
 
 /* category bar: main categories | sub-pages, all on one line */

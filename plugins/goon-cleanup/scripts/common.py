@@ -9,21 +9,30 @@ import re
 import sys
 import urllib.request
 
-VERSION = "0.10.0"
-# All of Goon Cleanup's own data lives under ONE root, outside the plugin folder, so updates and
-# reinstalls never touch it (paths are inside the Stash container).
-DATA_ROOT = "/plugins/data/goon/goon-cleanup"
-DATA_DIR = DATA_ROOT
+PLUGIN_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# Private data, outside the plugin folder so updates and reinstalls never touch it
+# (paths inside the Stash container) - the ONE place to change it.
+DATA_DIR = os.environ.get("GOON_CLEANUP_DATA", "/plugins/data/goon/goon-cleanup")
 LOG_FILE = os.path.join(DATA_DIR, "cleanup_log.txt")
-# shared search list, read by Goon Browser
-QUERY_FILE = "/plugins/data/global/query_me.txt"
+# Shared with Goon Browser.
+QUERY_FILE = os.environ.get("GOON_QUERY_FILE", "/plugins/data/global/query_me.txt")
+
+
+def version():
+    """The plugin's version - kept ONLY in goon-cleanup.yml."""
+    try:
+        with open(os.path.join(PLUGIN_DIR, "goon-cleanup.yml"), encoding="utf-8") as f:
+            m = re.search(r"^version:\s*(\S+)", f.read(), re.M)
+        return m.group(1).strip("\"'") if m else "?"
+    except OSError:
+        return "?"
 QUERY_HEADER = "# query_me.txt - one search per line:  TYPE | SEARCH TEXT | IDENTIFIERS"
 QUERY_KEY_TITLE = "# KEY (Sort chronologically when adding new identifier)"
 
 
 def log(level, message):
     """A line in Stash's log. level: d, i, w or e."""
-    sys.stderr.write(f"\x01{level}\x02[Cleanup] {message}\n")
+    sys.stderr.write(f"\x01{level}\x02[Goon Cleanup] {message}\n")
     sys.stderr.flush()
 
 
@@ -34,7 +43,7 @@ def progress(fraction):
 
 
 def write_log(line):
-    """Add a dated line to the Cleanup log (DATA_ROOT/cleanup_log.txt; merges etc. can't be undone)."""
+    """Add a dated line to the Cleanup log (DATA_DIR/cleanup_log.txt; merges etc. can't be undone)."""
     os.makedirs(DATA_DIR, exist_ok=True)
     stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     with open(LOG_FILE, "a", encoding="utf-8") as f:
@@ -113,10 +122,13 @@ def _write_query_file(path, head, entries):
     for k, t, ids in entries:
         out.append(t if k is None else f"{k} | {t} | {' - '.join(ids)}")
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    if os.path.exists(path):                     # previous version kept as .bak (same as Goon Browser)
+        with open(path, encoding="utf-8") as f, open(path + ".bak", "w", encoding="utf-8") as b:
+            b.write(f.read())
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         f.write("\n".join(out) + "\n")
-    os.replace(tmp, path)
+    os.replace(tmp, path)   # all at once, so a reader never sees half a file
 
 
 def _find(entries, kind, text):

@@ -1,11 +1,13 @@
 # goon
 
-Two plugins for [Stash](https://stashapp.cc), published as a Stash plugin source.
+Plugins for [Stash](https://stashapp.cc), published as a Stash plugin source.
 
-| Plugin | Id | What it does |
-|---|---|---|
-| Goon Browser | `goon-browser` | Search supported sites, review performers and tags, download straight into Stash |
-| Goon Cleanup | `goon-cleanup` | Review and clean up tags, scenes, performers and studios |
+| Plugin | Id | Button | What it does |
+|---|---|---|---|
+| Goon Browser | `goon-browser` | Browser | Search supported sites, review performers and tags, download straight into Stash |
+| Goon Cleanup | `goon-cleanup` | Cleanup | Review and clean up tags, scenes, performers and studios |
+
+Each plugin's own README is in its folder under `plugins/`.
 
 ## Install
 
@@ -20,19 +22,56 @@ Updates: **Settings › Plugins › Check for updates › Update**.
 
 ## Data
 
-The plugins keep their own data outside their install folders, so updates and reinstalls
-never touch it:
+The plugins keep their data outside their install folders, so updates and reinstalls never
+touch it (paths inside the Stash container):
 
 ```
-<stash plugins folder>/data/global/              shared by both plugins
-<stash plugins folder>/data/goon/goon-browser/
-<stash plugins folder>/data/goon/goon-cleanup/
+/plugins/data/global/              shared by all goon plugins (query_me.txt)
+/plugins/data/goon/goon-browser/
+/plugins/data/goon/goon-cleanup/
 ```
+
+## query_me.txt - the shared search list
+
+`/plugins/data/global/query_me.txt` collects searches to run later. Goon Cleanup's Query
+buttons add lines; Goon Browser searches from it and has an editor for it.
+
+```
+# query_me.txt - one search per line:  TYPE | SEARCH TEXT | IDENTIFIERS
+# KEY (Sort chronologically when adding new identifier)
+# 60 - performer find scenes
+# 70 - studio find scenes
+# 86 - scene from cleanup review
+
+performer | Jane Doe | 60
+studio | example-studio.com | 70 - 72
+scene | Jane Doe - Mary Roe -- Example Title | 86
+```
+
+- **TYPE**: lowercase (`performer`, `studio`, `scene`, ...).
+- **SEARCH TEXT**: what to search for.
+- **IDENTIFIERS**: numbers joined with ` - `, in number order; each says why the line is there.
+- One line per TYPE + SEARCH TEXT (case ignored). Adding the same search again with another
+  identifier adds the number to the existing line.
+- The `#` lines at the top (header + KEY) belong to you: plugins never change or add to them.
+  When a new identifier is used, add its KEY line by hand, once.
+- Plugins only add lines when you click a button, never on their own. Every write keeps the
+  previous version as `query_me.txt.bak`.
+
+| Identifiers | Used by | Meaning |
+|---|---|---|
+| 60, 61, 62 | Goon Cleanup (Performers) | find scenes, find new scenes, update performer card |
+| 70, 71, 72 | Goon Cleanup (Studios) | find scenes, find new scenes, update studio card |
+| 86 | Goon Cleanup (Scenes) | scene from cleanup review |
 
 ## Repo layout
 
 ```
 plugins/<id>/          one folder per plugin, with <id>.yml at its root
+templates/goon-example starting point for a new plugin (not published)
 build.py               zips each plugin and writes index.yml
 .github/workflows/     runs build.py on every push and publishes to GitHub Pages
+CLAUDE.md              the rules every plugin follows (naming, versions, data, README, privacy)
 ```
+
+New plugin: see "Adding a new plugin" in `CLAUDE.md`.

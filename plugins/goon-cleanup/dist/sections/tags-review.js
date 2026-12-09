@@ -11,7 +11,7 @@
   "use strict";
   const T = (window.CleanupTags = window.CleanupTags || {});
 
-  // window.Cleanup is read when drawing (core.js may load after this file)
+  // window.Cleanup is read when drawing (goon-cleanup.js may load after this file)
   function h() { return window.Cleanup.React.createElement.apply(null, arguments); }
 
   const VIEWS = [

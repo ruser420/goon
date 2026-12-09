@@ -1,10 +1,11 @@
 # Goon Browser
 
-A Stash plugin that searches video sites (with your own login where needed), lets you
-review performers and tags against your Stash, and downloads straight into your library.
-Open it with the **Browser** button in Stash's top bar.
+Searches video sites (with your own login where needed), lets you review performers and tags
+against your Stash, and downloads straight into your library. Opens from the **Browser**
+button in Stash's top bar.
 
-Paths below are **inside the Stash container**.
+Shown in Stash as **Goon Browser** (id `goon-browser`), installed from the `goon` plugin
+source. Paths below are **inside the Stash container**.
 
 ## Requirements
 
@@ -17,7 +18,20 @@ Paths below are **inside the Stash container**.
   (with `/pylibs` mounted from the host and `PYTHONPATH=/pylibs` set for the container).
   Update it the same way when a site stops downloading.
 
-## Getting eporner working
+## Settings
+
+Settings > Plugins > Goon Browser:
+
+| Setting | What it does |
+|---|---|
+| Download Quality | best / 1080p / 720p / 480p - highest available up to that |
+| Download Folder | where finished videos go; must be inside a Stash library path. Default `/collection/Downloads` |
+| Details Loaded at Once | how many result cards fill in performers/tags at the same time (1-10, default 4) |
+| Quick Tags | tick boxes on every card, comma separated (default `Gay, Trans`) |
+| Eporner Username / Password | your eporner login (see Getting eporner working below) |
+| Don't Mark as Organized | off = downloaded scenes are marked organized |
+
+### Getting eporner working
 
 eporner only lets logged-in users search and download properly.
 
@@ -35,68 +49,11 @@ plugin (`sites/eporner/yt-dlp-fixes/`).
 
 xvideos works without a login.
 
-## Settings (Settings > Plugins > Goon Browser)
+## Pages
 
-| Setting | What it does |
-|---|---|
-| Download Quality | best / 1080p / 720p / 480p - highest available up to that |
-| Download Folder | where finished videos go; must be inside a Stash library path. Default `/collection/Downloads` |
-| Details Loaded at Once | how many result cards fill in performers/tags at the same time (1-10, default 4) |
-| Quick Tags | tick boxes on every card, comma separated (default `Gay, Trans`) |
-| Eporner Username / Password | your eporner login (see above) |
-| Don't Mark as Organized | off = downloaded scenes are marked organized |
+One page, `/browser`: search sidebar on the left, result cards on the right.
 
-## Where things live
-
-```
-<plugin folder>/                 replaced on every update - no private data here
-  goon-browser.yml               plugin definition, tasks, settings
-  scripts/backend.py             Stash entry point (every call from the page lands here)
-  scripts/sitekit.py             generic core: loads sites, keeps logins fresh, tag rules.
-                                 THE SITE CONTRACT IS DOCUMENTED AT ITS TOP.
-  scripts/importer.py            yt-dlp download + Stash scan + scene details
-  dist/goon-browser.js / .css    the page (plain JavaScript, no build step)
-  sites/<site>/site.py           one folder per website: login, search, video details
-  sites/<site>/yt-dlp-fixes/yt_dlp_plugins/extractor/*.py
-                                 yt-dlp fixes used only for that site's downloads
-
-/plugins/data/goon/goon-browser/ private data - survives updates and reinstalls
-  tag_rules.txt                  skip lists for every site (see below)
-  <site>/cookies.txt             login cookies, created/refreshed automatically
-  <site>/.categories.json        site caches
-  _unsupported/<domain>.txt      report when a pasted URL from an unknown site fails
-
-/plugins/data/global/query_me.txt   search list shared with Goon Cleanup
-```
-
-Unfinished downloads sit in `/tmp/goon-browser` until complete, so a cancelled download
-never becomes a broken scene.
-
-## Sites included
-
-- **eporner** (login): tags = site categories; keywords offered as suggestions. Hover
-  flips through still frames.
-- **xvideos** (no login): tags = all keyword tags (`KEYWORD_TAGS` at the top of its
-  site.py: `"apply"` or `"suggest"`). Performers are searched as keywords. Hover plays
-  real preview clips.
-
-Performer names can differ between sites. Add the other name as an **alias** on the
-performer in Stash: downloads match aliases exactly, so no duplicate is created.
-
-## What happens when you click Download
-
-Stash runs jobs one at a time, so a download is three queued jobs:
-
-1. **Goon Browser: <title>**: logs in if needed and downloads with yt-dlp (site cookies,
-   that site's yt-dlp fixes, your quality).
-2. **Scanning...**: Stash scans just that file with your saved scan options.
-3. **Goon Browser: finish**: sets title, URL, date, description, performers, tags and
-   organized. Performers and tags match existing ones by exact name or alias (any
-   capitalization); anything else is created.
-
-(The download job never waits for its own scan; that would deadlock Stash's job queue.)
-
-## The result cards
+### The result cards
 
 - Tags on a card are the site's tags. **Suggested** are extra site keywords; click to add.
   Quick-tag tick boxes add your Quick Tags.
@@ -115,21 +72,20 @@ Stash runs jobs one at a time, so a download is three queued jobs:
 
   Because Stash matches aliases, merged names are recognised on every site from then on.
 
-**Tag & performer rules** (sidebar) edits `tag_rules.txt`:
+### Tag & performer rules
+
+The **Tag & performer rules** sidebar button edits `tag_rules.txt`:
 ```
 [skip]                tags never used, one per line
 [skip performers]     performer names never used
 ```
 Any capitalization; `#` lines are notes. Saving keeps the previous version as `.bak`.
 
-## Query list
+### Query list
 
-`/plugins/data/global/query_me.txt` is shared with Goon Cleanup (its Query buttons add
-lines). One search per line:
-```
-# 70 - studio find scenes          <- KEY lines: number - meaning (yours, never changed)
-studio | example-studio.com | 70   <- TYPE | SEARCH TEXT | IDENTIFIERS
-```
+The shared search list (`/plugins/data/global/query_me.txt`, format in the
+[repo README](../../README.md#query_metxt---the-shared-search-list); Goon Cleanup's Query buttons add lines).
+
 - **Search from query list** (under Search): categories → lines, numbers shown as their KEY
   text. Clicking a line puts its search text into Keywords. Re-reads the file each time.
 - **Edit query list** (above the rules button): whole-file editor. **Go to a line** has the
@@ -138,12 +94,61 @@ studio | example-studio.com | 70   <- TYPE | SEARCH TEXT | IDENTIFIERS
   **Save** (previous version kept as `query_me.txt.bak`). If the file changed while the
   editor was open, Save is refused: **Reload**, then redo the edit.
 
-## Clean up downloads
+### What happens when you click Download
+
+Stash runs jobs one at a time, so a download is three queued jobs:
+
+1. **Goon Browser: <title>**: logs in if needed and downloads with yt-dlp (site cookies,
+   that site's yt-dlp fixes, your quality).
+2. **Scanning...**: Stash scans just that file with your saved scan options.
+3. **Goon Browser: finish**: sets title, URL, date, description, performers, tags and
+   organized. Performers and tags match existing ones by exact name or alias (any
+   capitalization); anything else is created.
+
+(The download job never waits for its own scan; that would deadlock Stash's job queue.)
+
+### Clean up downloads
 
 The sidebar button removes leftover partial downloads, and finished videos in the download
 folder that Stash has no scene for and that are over 1 hour old.
 
-## Testing from a terminal
+## Data
+
+Kept outside the plugin folder, so updates and reinstalls never touch it:
+
+```
+/plugins/data/goon/goon-browser/ private data
+  tag_rules.txt                  skip lists for every site (see Pages > Tag & performer rules)
+  <site>/cookies.txt             login cookies, created/refreshed automatically
+  <site>/.categories.json        site caches
+  _unsupported/<domain>.txt      report when a pasted URL from an unknown site fails
+
+/plugins/data/global/query_me.txt   search list shared with Goon Cleanup
+```
+Settings (including the eporner login) are kept in Stash's own plugin settings.
+Unfinished downloads sit in `/tmp/goon-browser` until complete, so a cancelled download
+never becomes a broken scene.
+
+## Troubleshooting
+
+- Stash's log (Settings > Logs) shows the plugin's lines prefixed `[Goon Browser]`.
+- After an update: Settings > Plugins > Reload Plugins, then a hard refresh of the browser.
+
+### When a site breaks
+
+Only that site's folder needs fixing:
+
+| Symptom | Where |
+|---|---|
+| "login failed" / "CSRF" | the site changed its login → `site.py` `login()` |
+| searches return nothing | the site changed its pages → `site.py` search parsing |
+| performers/tags empty | the video page changed → `site.py` `details()` |
+| "Authorization failed" (eporner) | `sites/eporner/yt-dlp-fixes/.../eporner_fix.py` |
+| "Unable to extract hash" (eporner) | not logged in → check the login settings |
+| Previews don't play | browser console; clips go through backend.py's `preview` mode |
+| Download stuck at "adding to Stash" | Settings > Logs: did the Finish Import job fail? |
+
+### Testing from a terminal
 
 Replace `<container>` with your Stash container's name and `<plugin>` with the plugin's
 folder inside it.
@@ -161,19 +166,16 @@ On the command line the login comes from the plugin settings when Stash is reach
 (set `STASH_API_KEY` if Stash has a password), otherwise from
 `/plugins/data/goon/goon-browser/<site>/login.conf` (`username=...` / `password=...`).
 
-## When a site breaks
+## Sites included
 
-Only that site's folder needs fixing:
+- **eporner** (login): tags = site categories; keywords offered as suggestions. Hover
+  flips through still frames.
+- **xvideos** (no login): tags = all keyword tags (`KEYWORD_TAGS` at the top of its
+  site.py: `"apply"` or `"suggest"`). Performers are searched as keywords. Hover plays
+  real preview clips.
 
-| Symptom | Where |
-|---|---|
-| "login failed" / "CSRF" | the site changed its login → `site.py` `login()` |
-| searches return nothing | the site changed its pages → `site.py` search parsing |
-| performers/tags empty | the video page changed → `site.py` `details()` |
-| "Authorization failed" (eporner) | `sites/eporner/yt-dlp-fixes/.../eporner_fix.py` |
-| "Unable to extract hash" (eporner) | not logged in → check the login settings |
-| Previews don't play | browser console; clips go through backend.py's `preview` mode |
-| Download stuck at "adding to Stash" | Settings > Logs: did the Finish Import job fail? |
+Performer names can differ between sites. Add the other name as an **alias** on the
+performer in Stash: downloads match aliases exactly, so no duplicate is created.
 
 ## Adding a new site
 
@@ -197,3 +199,18 @@ To add a site:
 4. Test with `$K sites / login / search / details`, then use the Browser.
 
 The site appears in the Site dropdown automatically.
+
+## Files
+
+```
+goon-browser.yml               plugin definition, tasks, settings
+scripts/backend.py             Stash entry point (every call from the page lands here)
+scripts/sitekit.py             generic core: loads sites, keeps logins fresh, tag rules.
+                               THE SITE CONTRACT IS DOCUMENTED AT ITS TOP.
+scripts/importer.py            yt-dlp download + Stash scan + scene details
+dist/goon-browser.js / .css    the page (plain JavaScript, no build step)
+sites/<site>/site.py           one folder per website: login, search, video details
+sites/<site>/yt-dlp-fixes/yt_dlp_plugins/extractor/*.py
+                               yt-dlp fixes used only for that site's downloads
+```
+No private data lives in the plugin folder - it's replaced on every update.

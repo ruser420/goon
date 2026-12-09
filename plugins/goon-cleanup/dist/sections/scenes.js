@@ -141,7 +141,7 @@
 
   S.log = async function log(line) {
     try { await window.Cleanup.op("scenes.log", { line }); return true; }
-    catch (e) { console.warn("[Cleanup] log failed", e); return false; }
+    catch (e) { console.warn("[Goon Cleanup] log failed", e); return false; }
   };
   const logWarn = async (line) => ((await S.log(line)) ? "" : "Couldn't write the log file.");
 
@@ -238,7 +238,7 @@
   function h() { return window.Cleanup.React.createElement.apply(null, arguments); }
   const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
-  // search box for a studio / performer / tag (lives in core.js, shared with Performers)
+  // search box for a studio / performer / tag (lives in goon-cleanup.js, shared with Performers)
   S.Picker = function Picker(props) { return h(window.Cleanup.NamePicker, props); };
 
   // --------------------------------------------------------- formats --

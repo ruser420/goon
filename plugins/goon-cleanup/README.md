@@ -1,34 +1,36 @@
-# Goon Cleanup (Stash plugin)
+# Goon Cleanup
 
-Review and clean up your library. Opens from the broom **Cleanup** button in Stash's top bar.
+Review and clean up your library: tags, scenes, performers and studios. Opens from the broom
+**Cleanup** button in Stash's top bar.
 
-Shown in Stash as **Goon Cleanup** (id `goon-cleanup`), installed from the `goon` plugin source.
+Shown in Stash as **Goon Cleanup** (id `goon-cleanup`), installed from the `goon` plugin
+source. Paths below are **inside the Stash container**.
+
+## Requirements
+
+- Stash with Python 3 available to plugins (no extra Python modules needed).
+- Fill from… uses the stash-boxes and performer scrapers you already have set up in Stash.
+
+## Settings
+
+Goon Cleanup has no settings of its own on the Settings > Plugins page. Each Review page's
+**★ Make default** saves that page's starting view in Stash's plugin settings; everything else
+opens fresh every time.
 
 ## Pages
 
 | Category | Pages |
 |---|---|
 | Scenes | Review |
-| Performers | Review, Coverart (placeholder) |
-| Studios | Review, Coverart (placeholder) |
-| Tags | Review, Hierarchy, Coverart |
+| Performers | Review |
+| Studios | Review |
+| Tags | Review, Hierarchy |
 
 Addresses look like `http://<your-stash>/cleanup/tags/review`.
 
-## Files
+Everywhere: **Save changes** (and Fill from's **Update performer**) saves and closes the Modify panel.
 
-```
-goon-cleanup.yml         plugin definition
-dist/core.js             button, page, category bar, shared helpers
-dist/core.css
-dist/sections/*.js/.css  one file pair per category
-dist/sections/tags-*.js  one file per Tags page (tags.js = shared tag data)
-scripts/backend.py       dispatcher: mode "<section>.<action>"
-scripts/common.py        shared server helpers (log file, Stash GraphQL)
-scripts/sections/*.py    server code per category
-```
-
-## Tags › Review
+### Tags › Review
 
 Quick views (Few scenes, Possible duplicates, Unused, Most used, Most O's, Most watched,
 No image, All tags), filters and sort in the sidebar. "Make default" saves the current
@@ -50,7 +52,7 @@ Row actions:
   saved with Make default) shows everything, just the kept ones, or just the rest.
 - **Unused** lists tags with 0 scenes, except parent tags that have sub-tags.
 
-## Tags › Hierarchy
+### Tags › Hierarchy
 
 - Left: search + Full tree / No parent & no sub-tags / Several parents.
 - Middle: collapsible tree (a tag with two parents shows under both). Expand all / Collapse all.
@@ -59,7 +61,7 @@ Row actions:
   A tag can't be put under itself or under one of its own sub-tags.
 - Review's ⓘ has "Edit in Hierarchy →" which opens this page on that tag.
 
-## Scenes › Review
+### Scenes › Review
 
 Same layout as Tags › Review. Stash does the sorting, filtering and paging.
 - Quick views: Recently added (default), Most O's, Most plays, Largest file, All scenes;
@@ -77,7 +79,7 @@ Same layout as Tags › Review. Stash does the sorting, filtering and paging.
   total size; deletes one by one, a failure skips that scene and is listed).
 - **Query** - adds the scene to the shared search list (see below). "Added ✓" or "Already listed".
 
-## Performers › Review
+### Performers › Review
 
 Same layout as Tags › Review. All performers load at once; plays are added up from scenes.
 - Quick views: Recently added (default), Few scenes (≤ N), Most scenes, Most O's, Most plays,
@@ -105,7 +107,7 @@ Same layout as Tags › Review. All performers load at once; plays are added up 
   plus search; the old name + aliases become aliases of the one kept; can't be undone);
   **Delete performer** bottom right (the scenes stay; can't be undone). All logged as PERFORMERS.
 
-## Studios › Review
+### Studios › Review
 
 Same layout as Performers. All studios load at once; plays are added up from scenes.
 - Quick views: Recently added (default), Few scenes (≤ N), Most scenes, Most plays, Most O's,
@@ -117,18 +119,13 @@ Same layout as Performers. All studios load at once; plays are added up from sce
   parent studio, tags, Stash IDs -> Save changes; Delete studio (the scenes stay).
 - **Query**: Find scenes (70), Find new scenes (71), Update studio card (72) -> `studio | Name | 70`.
 
-## query_me.txt (shared search list for Goon Browser)
+### Query buttons
 
-`<stash plugins folder>/data/global/query_me.txt` (in the Stash container: `/plugins/data/global/query_me.txt`)
+They add lines to the shared search list `/plugins/data/global/query_me.txt` (format in the
+[repo README](../../README.md#query_metxt---the-shared-search-list); Goon Browser searches from it).
+What Cleanup adds:
 
-```
-# query_me.txt - one search per line:  TYPE | SEARCH TEXT | IDENTIFIERS
-# KEY (Sort chronologically when adding new identifier)
-# 86 - scene from cleanup review
-
-scene | Jane Doe - Mary Roe -- Example Title | 86
-scene | jane doe example title | 86
-```
+- Scenes: `scene | <search text> | 86`.
 - Search text: performers joined with " - ", then " -- " and the title; or just performers;
   or just the title; or the filename broken into words (no extension, resolutions, codecs,
   numbers).
@@ -143,12 +140,32 @@ scene | jane doe example title | 86
 - The "#" lines at the top (header + KEY) are yours: Cleanup keeps them exactly as they are and
   never adds to them. When a new identifier is set up, add its KEY line by hand, once.
 
-Everywhere: **Save changes** (and Fill from's **Update performer**) saves and closes the Modify panel.
-
 ## Data
 
-Kept outside the plugin folder, so updates and reinstalls never touch it (container paths):
+Kept outside the plugin folder, so updates and reinstalls never touch it:
 
-- Log of every change (tags, scenes, performers, studios): `/plugins/data/goon/goon-cleanup/cleanup_log.txt`
-- Shared search list: `/plugins/data/global/query_me.txt`
-- "Make default" choices: Stash's own plugin settings.
+```
+/plugins/data/goon/goon-cleanup/cleanup_log.txt   every change (tags, scenes, performers, studios)
+/plugins/data/global/query_me.txt                 search list shared with Goon Browser
+```
+"Make default" choices are kept in Stash's own plugin settings.
+
+## Troubleshooting
+
+- Stash's log (Settings > Logs) shows the plugin's lines prefixed `[Goon Cleanup]`.
+- After an update: Settings > Plugins > Reload Plugins, then a hard refresh of the browser.
+- A page shows "This page hit an error": the browser console has the details (`[Goon Cleanup]`).
+- Merges and deletes can't be undone - `cleanup_log.txt` records what was changed.
+
+## Files
+
+```
+goon-cleanup.yml         plugin definition
+dist/goon-cleanup.js     button, page, category bar, shared helpers
+dist/goon-cleanup.css    (styles for the page frame)
+dist/sections/*.js/.css  one file pair per category
+dist/sections/tags-*.js  one file per Tags page (tags.js = shared tag data)
+scripts/backend.py       dispatcher: mode "<section>.<action>"
+scripts/common.py        shared server helpers (log file, Stash GraphQL)
+scripts/sections/*.py    server code per category
+```

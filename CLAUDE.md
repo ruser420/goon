@@ -1,0 +1,118 @@
+# Rules for this repo (read before changing anything)
+
+This repo is a Stash plugin source: https://ruser420.github.io/goon/index.yml
+Every plugin in it follows the SAME rules, so they look and behave like one set.
+These rules win over a chat's own habits. Change them only with the user's agreement,
+in this file, in the same commit as the code that needs the change.
+
+## 1. Who owns what
+
+| Path | Owner (which chat may change it) |
+|---|---|
+| `plugins/goon-browser/` | the Browser chat |
+| `plugins/goon-cleanup/` | the Cleanup chat |
+| `plugins/<new id>/` | the chat that builds that plugin |
+| `CLAUDE.md`, `README.md`, `build.py`, `.github/`, `templates/`, `.gitignore` | the repo chat (or with the user's OK) |
+
+Never edit another plugin's folder. If a change needs both plugins (e.g. the shared query
+list), agree it with the user, update this file first, then each chat changes its own plugin.
+Before pushing: `git pull --rebase` (another chat may have pushed).
+
+## 2. Names
+
+- Shown in Stash: **Goon <Name>** (`name:` in the yml), e.g. Goon Browser, Goon Cleanup.
+- Id = folder = yml file = everything on the backend: **goon-<name>**, lowercase, e.g.
+  `plugins/goon-cleanup/goon-cleanup.yml`. The id never changes after the first install
+  (Stash keys settings by it).
+- Top-bar button: short label (Browser, Cleanup), element id `goon-<name>-nav`, title
+  "Goon <Name>". Goon buttons sit together in the bar.
+- Page address: `/<name>` (never under `/plugin/` - a refresh there 404s).
+- CSS: a short prefix per plugin (`sb-` Browser, `cu-` Cleanup) so classes never clash.
+- Log / console prefix: `[Goon <Name>]` - in Python log lines and JavaScript console messages.
+
+## 3. Layout of a plugin
+
+```
+plugins/goon-<name>/
+  goon-<name>.yml        name, description, version, exec, interface: raw, tasks, settings, ui
+  README.md              user-facing, template in section 7
+  dist/goon-<name>.js    main page file (plain JS + window.PluginApi.React, no build step)
+  dist/goon-<name>.css
+  dist/sections/...      optional, for big plugins (Cleanup)
+  scripts/backend.py     Stash entry point: JSON on stdin, {"output"} or {"error"} on stdout
+  scripts/...            more Python as needed
+```
+- `exec: [python, "{pluginDir}/scripts/backend.py"]`, `interface: raw`.
+- Find files relative to the plugin's own folder - never hard-code `/plugins/goon/...`.
+- Settings keys camelCase, displayName Title Case, description says the default.
+- No `__pycache__`, `.pyc`, MD5SUMS, backups or data files in the repo.
+
+## 4. Versions and releases
+
+- The version lives ONLY in `goon-<name>.yml` (code that needs it reads the yml).
+- Numbering: MAJOR.MINOR.PATCH. All plugins started at **1.0.0** (switchover, 2026-12-09).
+  - PATCH (1.0.1): bug fix, wording, small tweak.
+  - MINOR (1.1.0): new feature, page or setting.
+  - MAJOR (2.0.0): something the user must act on (data moved, setting renamed/removed).
+- Stash shows `1.0.0-<commit>`; build.py adds the commit, so every push shows as an update.
+- Release = bump the version + update the README + commit + push to `main`. GitHub builds
+  and publishes in ~1 minute. The user then clicks Settings > Plugins > Check for updates >
+  Update, Reload Plugins, Cmd+Shift+R.
+- Commit message: `goon-<name> <version>: what changed`.
+
+## 5. Data
+
+- Never inside the plugin folder (Uninstall deletes it). Container paths:
+  - `/plugins/data/goon/goon-<name>/`  the plugin's own data
+  - `/plugins/data/global/`            shared between plugins
+- In Python, ONE constant each, overridable for testing:
+  `DATA_DIR = os.environ.get("GOON_<NAME>_DATA", "/plugins/data/goon/goon-<name>")`
+  `QUERY_FILE = os.environ.get("GOON_QUERY_FILE", "/plugins/data/global/query_me.txt")`
+- Create folders when first writing (`os.makedirs(..., exist_ok=True)`).
+- Writing a file the user or another plugin also uses: read it fresh right before writing,
+  keep the previous version as `<file>.bak`, write `<file>.tmp` then `os.replace` (a reader
+  never sees half a file).
+- Settings (incl. logins) go in Stash's plugin settings, not in files.
+
+## 6. The shared search list: /plugins/data/global/query_me.txt
+
+The format is described in the repo README ("query_me.txt"). Rules for every plugin:
+- The `#` lines (header + KEY) are the user's: never rewritten, never added to by code.
+  A new identifier's KEY line is added by hand (give the user a one-line command).
+- One line per TYPE + SEARCH TEXT (case ignored); identifiers in number order.
+- Lines are only added by a user action (a button), never automatically.
+- Identifiers in use: 60-62 performer, 70-72 studio, 86 scene (Cleanup). A new plugin picks
+  an unused range and adds it to the repo README's table.
+
+## 7. README of a plugin (same sections, same order)
+
+`# Goon <Name>` - what it does + which button opens it - "Shown in Stash as ... (id ...)" -
+"Paths below are inside the Stash container", then:
+`## Requirements` · `## Settings` · `## Pages` (### per page/feature) · `## Data` ·
+`## Troubleshooting` · plugin-specific extras (e.g. Sites included, Adding a new site) ·
+`## Files` last. Copy `templates/goon-example/README.md`.
+Link to the repo README for the query list format instead of repeating it.
+
+## 8. Privacy - check before EVERY push
+
+The repo is public. No passwords, keys, tokens, cookies; no IP addresses; no host names of
+the user's machines; no user names; no server paths (`/mnt/...`, `/etc/stash`, `/opt/...`);
+no real performer / studio / scene names from the user's library (use Jane Doe, Example
+Title, example-studio.com). Paths in code and docs are container paths only. Quick check:
+```
+grep -rnoiE '\b([0-9]{1,3}\.){3}[0-9]{1,3}\b|/mnt/|/etc/stash|/opt/|@[a-z0-9-]+\.(com|net|org)' plugins templates *.md
+```
+(also look for names). Then commit.
+
+## 9. Adding a new plugin
+
+1. Agree the name with the user: shown "Goon <Name>", id `goon-<name>`, button label,
+   address `/<name>`, CSS prefix, data folder.
+2. Copy the template: `cp -r templates/goon-example plugins/goon-<name>`, then rename every
+   `goon-example` / `Goon Example` / `example` (file names included). Set version 1.0.0.
+3. Build it following sections 2-8. Test locally: `python3 -m py_compile`, `node --check`,
+   `python3 build.py /tmp/site` (the zip and index.yml entry must look right).
+4. Add it to the plugin table in the repo README and section 1 here (same commit).
+5. Push. The user installs it from Settings > Plugins > Available Plugins > goon.
+6. Give the plugin its own chat with a handoff doc in the project
+   (`claude/<NAME>_HANDOFF.md`) that points to this file.
