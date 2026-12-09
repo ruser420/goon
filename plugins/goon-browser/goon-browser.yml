@@ -1,0 +1,58 @@
+name: Goon Browser
+description: Search video sites, review performers and tags, and download straight into Stash.
+version: 2.0.0
+
+exec:
+  - python
+  - "{pluginDir}/scripts/backend.py"
+interface: raw
+
+tasks:
+  - name: Download
+    description: Download one video and add it to Stash (started from the Browser page)
+    defaultArgs:
+      mode: download
+  - name: Finish Import
+    description: Sets the scene's details after its scan (queued automatically by Download)
+    defaultArgs:
+      mode: finish
+  - name: Clean Up Downloads
+    description: Delete leftover partial downloads (never touches finished videos)
+    defaultArgs:
+      mode: cleanup
+
+settings:
+  downloadQuality:
+    displayName: Download Quality
+    description: "best, 1080p, 720p or 480p (highest available up to that)"
+    type: STRING
+  downloadFolder:
+    displayName: Download Folder
+    description: "Where finished videos go. Must be inside a Stash library path. Default: /collection/Downloads"
+    type: STRING
+  detailsConcurrency:
+    displayName: Details Loaded at Once
+    description: "How many video pages load at the same time to fill in performers and tags (1-10, default 4)"
+    type: NUMBER
+  quickTags:
+    displayName: Quick Tags
+    description: "Tick boxes shown on every result card, comma separated. Ticked ones are added to that video's tags. Default: Gay, Trans"
+    type: STRING
+  epornerUsername:
+    displayName: Eporner Username
+    description: "Your eporner.com login. Needed to search and download from eporner. Stays on the server - never sent to the page."
+    type: STRING
+  epornerPassword:
+    displayName: Eporner Password
+    description: "Your eporner.com password. Note: Stash shows plugin settings in plain text on this page."
+    type: STRING
+  skipOrganized:
+    displayName: Don't Mark as Organized
+    description: "Turn on to stop marking downloaded scenes as organized (off = they are marked organized)"
+    type: BOOLEAN
+
+ui:
+  javascript:
+    - dist/goon-browser.js
+  css:
+    - dist/goon-browser.css

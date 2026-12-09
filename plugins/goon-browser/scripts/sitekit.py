@@ -1,0 +1,529 @@
+#!/usr/bin/env python3
+"""
+sitekit.py - the generic core of Goon Browser.
+
+Knows nothing about any particular website. Each site's CODE lives in its own
+folder under SITES_DIR (the plugin's own sites/ folder) and provides a site.py
+that follows the contract below. Everything private or generated (cookies,
+login state, caches, tag rules) lives under DATA_DIR, outside the plugin, so it
+survives plugin updates and reinstalls. sitekit loads the site, keeps it logged
+in, and applies the global tag rules (DATA_DIR/tag_rules.txt - every site).
+
+Layout
+------
+    <plugin>/sites/<site>/                   (code - in the repo)
+        site.py                    the site file (required)
+        yt-dlp-fixes/yt_dlp_plugins/extractor/*.py   yt-dlp fixes (optional)
+    DATA_DIR/<site>/                         (private - never in the repo)
+        cookies.txt, .lock, .last_ok         created automatically
+        login.conf                 username=... / password=...  (only a fallback
+                                   for terminal tests; normally the login comes
+                                   from the plugin settings <site>Username /
+                                   <site>Password)
+
+site.py contract
+----------------
+    INFO = {
+        "name": "Eporner",                   # shown in the Site dropdown
+        "domains": ["eporner.com"],          # URLs on these domains belong to this site
+        "needs_login": True,
+        "search_fields": ["keywords", "performers", "tags"],
+        "sorts": [{"value": "top-rated", "label": "Top Rated"}, ...],   # first = default
+    }
+
+    def login(session, username, password, log) -> None
+    def is_logged_in(session, log) -> bool
+    def search(session, keywords, performers, tags, sort, page, log) -> dict
+        returns {"results": [RESULT, ...], "has_more": bool, "notes": [str, ...]}
+        RESULT = {"url", "key", "title", "thumbnail", "duration" (seconds), "duration_text",
+                  "rating" (0-100), "views" (int), "quality", "uploader",
+                  "preview_frames": [image urls],   # optional: flipped through on hover
+                  "preview_video": url,             # optional: played on hover instead
+                  "extra": {label: value}}   # anything else, shown on the card
+        "key" = a short, stable piece of the URL that identifies the video
+                (e.g. "/video-AbC123"); used to spot videos already in Stash.
+    def details(session, url, log) -> dict
+        returns {"title", "performers": [..], "tags": [..], "suggested_tags": [..],
+                 "description", "date" (YYYY-MM-DD), "extra": {label: value}}
+        "tags" are applied automatically; "suggested_tags" are offered on the card
+        to click-add (optional). May also return "key", "thumbnail", "duration",
+        "duration_text", "preview_frames", "preview_video" - used for pasted URLs.
+
+    `session` is a requests.Session with the site's cookies already loaded.
+    SITE_DATA_DIR (set by sitekit before site.py runs) = the site's private data folder;
+    put caches there, never next to site.py (the plugin folder is replaced on updates).
+    A site that needs a login also needs two settings in goon-browser.yml:
+    <site>Username and <site>Password (e.g. epornerUsername / epornerPassword).
+    Missing values may be None / empty.
+
+Command line (inside the container) for testing:
+    python3 sitekit.py sites
+    python3 sitekit.py login   <site> [--force]
+    python3 sitekit.py search  <site> [--keywords ".."] [--performers "a, b"] [--tags "x, y"] [--sort S] [--page N]
+    python3 sitekit.py details <url>
+"""
+import argparse
+import fcntl
+import http.cookiejar
+import importlib.util
+import json
+import logging
+import os
+import sys
+import time
+from urllib.parse import urlparse
+
+PLUGIN_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SITES_DIR = os.path.join(PLUGIN_DIR, "sites")
+# Private data root - the ONE place to change it.
+DATA_DIR = os.environ.get("GOON_BROWSER_DATA", "/plugins/data/goon/goon-browser")
+# Shared with Goon Cleanup.
+QUERY_FILE = os.environ.get("GOON_QUERY_FILE", "/plugins/data/global/query_me.txt")
+LOGIN_RECHECK_SECONDS = 30 * 60
+USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) "
+              "Gecko/20100101 Firefox/140.0")
+
+log = logging.getLogger("goon-browser")
+
+_site_cache = {}
+
+# Logins from the plugin settings: {"<site>username": .., "<site>password": ..} (keys lowercased).
+# backend.py sets SETTINGS_LOADER so they're only read from Stash when a login is really needed.
+# Empty on the command line without Stash -> DATA_DIR/<site>/login.conf.
+SETTINGS = {}
+SETTINGS_LOADER = None
+
+
+def is_secret_setting(key):
+    """Settings that must never be sent to the page (site logins)."""
+    k = str(key).lower()
+    return k.endswith("username") or k.endswith("password")
+
+
+# ------------------------------------------------------------------ sites --
+
+def site_code_dir(site_id):
+    """The site's code folder (site.py, yt-dlp-fixes/) inside the plugin."""
+    return os.path.join(SITES_DIR, site_id)
+
+
+def site_dir(site_id):
+    """The site's private data folder (cookies, login state, caches). Created if missing."""
+    d = os.path.join(DATA_DIR, site_id)
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def list_sites():
+    """All site folders that contain a site.py, with their INFO."""
+    sites = []
+    if not os.path.isdir(SITES_DIR):
+        return sites
+    for name in sorted(os.listdir(SITES_DIR)):
+        if os.path.exists(os.path.join(SITES_DIR, name, "site.py")):
+            try:
+                mod = load_site(name)
+                info = dict(getattr(mod, "INFO", {}))
+                info["id"] = name
+                info.setdefault("name", name)
+                info.setdefault("domains", [])
+                info.setdefault("needs_login", False)
+                info.setdefault("search_fields", ["keywords"])
+                info.setdefault("sorts", [])
+                sites.append(info)
+            except Exception as e:
+                log.warning(f"[{name}] site.py could not be loaded: {e}")
+    return sites
+
+
+def load_site(site_id):
+    path = os.path.join(site_code_dir(site_id), "site.py")
+    mtime = os.path.getmtime(path)
+    cached = _site_cache.get(site_id)
+    if cached and cached[0] == mtime:
+        return cached[1]
+    spec = importlib.util.spec_from_file_location(f"site_{site_id}", path)
+    mod = importlib.util.module_from_spec(spec)
+    mod.SITE_DATA_DIR = site_dir(site_id)   # where the site may keep caches (never its code folder)
+    spec.loader.exec_module(mod)
+    _site_cache[site_id] = (mtime, mod)
+    return mod
+
+
+def site_for_url(url):
+    """The site id whose INFO domains match this URL, or None."""
+    host = (urlparse(url).hostname or "").lower()
+    for info in list_sites():
+        for d in info.get("domains", []):
+            d = d.lower()
+            if host == d or host.endswith("." + d):
+                return info["id"]
+    return None
+
+
+# ---------------------------------------------------------------- session --
+
+def _read_conf(path):
+    conf = {}
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            conf[k.strip().lower()] = v.strip()
+    return conf
+
+
+def _new_session():
+    import requests
+    s = requests.Session()
+    s.headers.update({"User-Agent": USER_AGENT, "Accept-Language": "en-US,en;q=0.9"})
+    return s
+
+
+def _load_cookies(s, path):
+    if os.path.exists(path):
+        jar = http.cookiejar.MozillaCookieJar(path)
+        jar.load(ignore_discard=True, ignore_expires=True)
+        for c in jar:
+            s.cookies.set_cookie(c)
+
+
+def _save_cookies(s, path):
+    jar = http.cookiejar.MozillaCookieJar(path)
+    for c in s.cookies:
+        jar.set_cookie(c)
+    jar.save(ignore_discard=True, ignore_expires=True)
+    os.chmod(path, 0o600)
+
+
+def cookie_file(site_id):
+    return os.path.join(site_dir(site_id), "cookies.txt")
+
+
+def use_settings(raw):
+    """Take the logins from the plugin settings (keys like "epornerUsername")."""
+    SETTINGS.clear()
+    SETTINGS.update({str(k).lower(): v for k, v in (raw or {}).items() if isinstance(v, str)})
+
+
+def login_for(site_id):
+    """(username, password): the plugin settings <site>Username / <site>Password,
+    or DATA_DIR/<site>/login.conf when run from the command line."""
+    if not SETTINGS and SETTINGS_LOADER:
+        try:
+            use_settings(SETTINGS_LOADER())
+        except Exception as e:
+            log.warning(f"Could not read the plugin settings: {e}")
+    user = (SETTINGS.get(f"{site_id}username") or "").strip()
+    pw = SETTINGS.get(f"{site_id}password") or ""
+    if user and pw:
+        return user, pw
+    conf_path = os.path.join(site_dir(site_id), "login.conf")
+    if os.path.exists(conf_path):
+        conf = _read_conf(conf_path)
+        if conf.get("username") and conf.get("password"):
+            return conf["username"], conf["password"]
+    raise RuntimeError(f"{site_id}: needs a login - enter it in Settings > Plugins > Goon Browser "
+                       f"({_site_name(site_id)} Username / Password)")
+
+
+def _site_name(site_id):
+    try:
+        return getattr(load_site(site_id), "INFO", {}).get("name") or site_id
+    except Exception:
+        return site_id
+
+
+def get_session(site_id, force_login=False):
+    """A requests.Session for this site, logged in if the site needs it."""
+    mod = load_site(site_id)
+    info = getattr(mod, "INFO", {})
+    folder = site_dir(site_id)
+    cookies = cookie_file(site_id)
+    stamp = os.path.join(folder, ".last_ok")
+
+    s = _new_session()
+    if not info.get("needs_login"):
+        _load_cookies(s, cookies)
+        return s
+
+    with open(os.path.join(folder, ".lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        _load_cookies(s, cookies)
+
+        if (not force_login and os.path.exists(cookies) and os.path.exists(stamp)
+                and time.time() - os.path.getmtime(stamp) < LOGIN_RECHECK_SECONDS):
+            return s
+
+        if not force_login and os.path.exists(cookies) and mod.is_logged_in(s, log):
+            open(stamp, "w").close()
+            return s
+
+        username, password = login_for(site_id)
+
+        log.info(f"[{site_id}] logging in...")
+        s.cookies.clear()
+        mod.login(s, username, password, log)
+        if not mod.is_logged_in(s, log):
+            if os.path.exists(stamp):
+                os.remove(stamp)
+            raise RuntimeError(f"{site_id}: login failed (wrong password, CAPTCHA, or the site changed)")
+        _save_cookies(s, cookies)
+        open(stamp, "w").close()
+        log.info(f"[{site_id}] login OK")
+        return s
+
+
+# -------------------------------------------------------------- tag rules --
+
+def _read_lines(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return [l.strip() for l in f if l.strip() and not l.strip().startswith("#")]
+    except OSError:
+        return []
+
+
+TAG_RULES_FILE = os.path.join(DATA_DIR, "tag_rules.txt")
+
+
+# rule kinds -> section headers in DATA_DIR/tag_rules.txt
+# (Renames are done in Stash now: Merge adds the site name as an alias of your tag/performer.)
+RULE_SECTIONS = {
+    "skip": "[skip]",                      # tags never used
+    "pskip": "[skip performers]",          # performer names never used
+}
+_HEADERS = {v: k for k, v in RULE_SECTIONS.items()}
+
+
+def load_rules():
+    """
+    DATA_DIR/tag_rules.txt - one file for every site:
+
+        [skip]                  tags to drop, one per line
+        [skip performers]       performer names to drop
+
+    Any capitalization. Lines starting with # are notes. Any other [section] is ignored.
+    Returns {"skip": set, "pskip": set} (lowercased).
+    """
+    rules = {"skip": set(), "pskip": set()}
+    kind = None
+    for line in _read_lines(TAG_RULES_FILE):
+        low = line.lower()
+        if low.startswith("["):
+            kind = _HEADERS.get(low)
+            continue
+        if kind:
+            rules[kind].add(low)
+    return rules
+
+
+def _apply(items, skip):
+    """Skips, then duplicates removed (case-insensitive)."""
+    out, seen = [], set()
+    for t in items or []:
+        t = str(t).strip()
+        if not t or t.lower() in skip or t.lower() in seen:
+            continue
+        seen.add(t.lower())
+        out.append(t)
+    return out
+
+
+def apply_tag_rules(site_id, tags):
+    """Global tag rules (site_id unused - rules apply to every site)."""
+    return _apply(tags, load_rules()["skip"])
+
+
+def apply_performer_rules(performers):
+    return _apply(performers, load_rules()["pskip"])
+
+
+TAG_RULES_TEMPLATE = """# Skip lists for ALL sites. Any capitalization. Lines starting with # are notes.
+
+[skip]
+
+[skip performers]
+"""
+
+
+def tag_rules_text():
+    try:
+        with open(TAG_RULES_FILE, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return TAG_RULES_TEMPLATE
+
+
+def save_tag_rules_text(text):
+    """Replace the whole file (sidebar editor). Keeps the previous version as tag_rules.txt.bak."""
+    os.makedirs(os.path.dirname(TAG_RULES_FILE), exist_ok=True)
+    if os.path.exists(TAG_RULES_FILE):
+        with open(TAG_RULES_FILE, encoding="utf-8") as f:
+            old = f.read()
+        with open(TAG_RULES_FILE + ".bak", "w", encoding="utf-8") as f:
+            f.write(old)
+    if not text.endswith("\n"):
+        text += "\n"
+    with open(TAG_RULES_FILE, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+def add_tag_rule(kind, tag):
+    """Add one skip from the cards: kind skip (tags) or pskip (performers)."""
+    tag = (tag or "").strip()
+    if not tag or kind not in RULE_SECTIONS:
+        raise RuntimeError("Bad rule")
+    lines = tag_rules_text().splitlines()
+    header = RULE_SECTIONS[kind]
+
+    # find the section (create it if missing)
+    idx = next((i for i, l in enumerate(lines) if l.strip().lower() == header), None)
+    if idx is None:
+        lines += ["", header]
+        idx = len(lines) - 1
+    end = next((i for i in range(idx + 1, len(lines)) if lines[i].strip().startswith("[")), len(lines))
+    if any(l.strip().lower() == tag.lower() for l in lines[idx + 1:end]):
+        return
+
+    # insert after the last non-blank line of the section
+    pos = end
+    while pos > idx + 1 and not lines[pos - 1].strip():
+        pos -= 1
+    lines.insert(pos, tag)
+    save_tag_rules_text("\n".join(lines))
+
+
+def tag_rules_summary():
+    r = load_rules()
+    return {"skip": sorted(r["skip"]), "pskip": sorted(r["pskip"]), "text": tag_rules_text()}
+
+
+# ------------------------------------------------------------ query list --
+# QUERY_FILE - shared with Goon Cleanup (it adds lines from its Query buttons). Format: "TYPE | SEARCH TEXT | IDENTIFIERS", # lines = notes and the KEY.
+# The page parses it; here we only read and write the whole file.
+
+
+def _stamp(text):
+    import hashlib
+    return hashlib.md5(text.encode("utf-8")).hexdigest()
+
+
+def query_text():
+    try:
+        with open(QUERY_FILE, encoding="utf-8") as f:
+            text = f.read()
+        exists = True
+    except OSError:
+        text, exists = "", False
+    return {"text": text, "stamp": _stamp(text), "exists": exists, "path": QUERY_FILE}
+
+
+def save_query_text(text, stamp):
+    """Replace the whole file. Refused if it changed since the editor loaded it
+    (e.g. Cleanup added a line meanwhile). Keeps the previous version as .bak."""
+    cur = query_text()
+    os.makedirs(os.path.dirname(QUERY_FILE), exist_ok=True)
+    if stamp != cur["stamp"]:
+        raise RuntimeError("query_me.txt changed since you opened it (another plugin probably "
+                           "added a line). Use Reload, then make your edits again.")
+    if text and not text.endswith("\n"):
+        text += "\n"
+    if cur["exists"]:
+        with open(QUERY_FILE + ".bak", "w", encoding="utf-8") as f:
+            f.write(cur["text"])
+    tmp = QUERY_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(tmp, QUERY_FILE)   # all at once, so a reader never sees half a file
+    return query_text()
+
+
+# ------------------------------------------------------------- operations --
+
+def split_list(text):
+    """'a, b,c' -> ['a', 'b', 'c']"""
+    if isinstance(text, list):
+        return [str(x).strip() for x in text if str(x).strip()]
+    return [p.strip() for p in (text or "").split(",") if p.strip()]
+
+
+def search(site_id, keywords="", performers="", tags="", sort=None, page=1):
+    mod = load_site(site_id)
+    info = getattr(mod, "INFO", {})
+    if not sort and info.get("sorts"):
+        sort = info["sorts"][0]["value"]
+    s = get_session(site_id)
+    out = mod.search(s, (keywords or "").strip(), split_list(performers), split_list(tags),
+                     sort, int(page or 1), log)
+    out.setdefault("results", [])
+    out.setdefault("has_more", False)
+    out.setdefault("notes", [])
+    return out
+
+
+def details(url, site_id=None):
+    site_id = site_id or site_for_url(url)
+    if not site_id:
+        raise RuntimeError(f"No site folder handles {url}")
+    mod = load_site(site_id)
+    s = get_session(site_id)
+    d = mod.details(s, url, log) or {}
+    d["performers"] = apply_performer_rules(d.get("performers") or [])
+    d["tags"] = apply_tag_rules(site_id, d.get("tags") or [])
+    d["suggested_tags"] = [t for t in apply_tag_rules(site_id, d.get("suggested_tags") or [])
+                           if t.lower() not in {x.lower() for x in d["tags"]}]
+    d.setdefault("extra", {})
+    d["site"] = site_id
+    d["url"] = url
+    return d
+
+
+# -------------------------------------------------------------------- cli --
+
+def _cli():
+    logging.basicConfig(level=logging.INFO, format="[goon-browser] %(levelname)s: %(message)s")
+    p = argparse.ArgumentParser(description="Goon Browser core - test from the terminal")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("sites")
+    pl = sub.add_parser("login")
+    pl.add_argument("site")
+    pl.add_argument("--force", action="store_true")
+    ps = sub.add_parser("search")
+    ps.add_argument("site")
+    ps.add_argument("--keywords", default="")
+    ps.add_argument("--performers", default="")
+    ps.add_argument("--tags", default="")
+    ps.add_argument("--sort")
+    ps.add_argument("--page", type=int, default=1)
+    ps.add_argument("--limit", type=int, default=10, help="results to print")
+    pd = sub.add_parser("details")
+    pd.add_argument("url")
+    a = p.parse_args()
+
+    if a.cmd == "sites":
+        print(json.dumps(list_sites(), indent=1))
+    elif a.cmd == "login":
+        get_session(a.site, force_login=a.force)
+        print("logged in OK")
+    elif a.cmd == "search":
+        t = time.time()
+        out = search(a.site, a.keywords, a.performers, a.tags, a.sort, a.page)
+        print(f"{len(out['results'])} results in {time.time() - t:.1f}s | has_more={out['has_more']}")
+        for n in out["notes"]:
+            print("NOTE:", n)
+        for r in out["results"][:a.limit]:
+            print(f"- {r.get('title')}\n    {r.get('url')}\n    {r.get('duration_text')} | "
+                  f"{r.get('rating')}% | {r.get('views')} views | {r.get('quality')} | {r.get('uploader')}")
+    elif a.cmd == "details":
+        print(json.dumps(details(a.url), indent=1))
+
+
+if __name__ == "__main__":
+    try:
+        _cli()
+    except Exception as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        sys.exit(1)
