@@ -1,6 +1,6 @@
 name: Goon Cleanup
 description: Review and clean up tags, scenes, performers and studios - merge, keep, organize.
-version: 1.0.0
+version: 1.1.0
 
 exec:
   - python
@@ -19,6 +19,7 @@ ui:
     - dist/sections/performers-review.js
     - dist/sections/performers-modify.js
     - dist/sections/performers-fill.js
+    - dist/sections/performers-coverart.js
     - dist/sections/studios.js
     - dist/sections/studios-review.js
     - dist/sections/studios-modify.js

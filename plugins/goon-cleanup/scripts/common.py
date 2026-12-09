@@ -187,3 +187,110 @@ def list_queries(kind, path=None):
     kind = str(kind).strip().lower()
     _, entries = _read_query_file(path or QUERY_FILE)
     return {t.lower(): ids for k, t, ids in entries if k and k.lower() == kind}
+
+
+# ------------------------------------------------------- Coverart history --
+# Before Coverart replaces an image, the page sends the old one here and it is kept as a file
+# (so Undo works even when the website it came from is gone):
+#   DATA_DIR/coverart/<kind>/<id>/<YYYYmmdd-HHMMSS>.<ext>  + index.json [{file, source, saved, sha1}]
+#   DATA_DIR/coverart/<kind>/<id>/current.json              where the current image came from
+# kind: "performers" (later "studios", "tags").
+
+import base64  # noqa: E402
+import hashlib  # noqa: E402
+
+COVER_DIR = os.path.join(DATA_DIR, "coverart")
+_EXT = {"image/jpeg": "jpg", "image/png": "png", "image/gif": "gif", "image/webp": "webp", "image/svg+xml": "svg",
+        "image/avif": "avif", "image/bmp": "bmp"}
+
+
+def _cover_dir(kind, item_id):
+    kind, item_id = str(kind), str(item_id)
+    if not re.fullmatch(r"[a-z]+", kind) or not re.fullmatch(r"[0-9]+", item_id):
+        raise RuntimeError("Bad coverart id")
+    return os.path.join(COVER_DIR, kind, item_id)
+
+
+def _read_json(path, default):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def _write_json(path, value):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(value, f, indent=1)
+    os.replace(tmp, path)
+
+
+def _decode(data_uri):
+    m = re.match(r"data:([\w/+.-]+);base64,(.*)$", str(data_uri or ""), re.S)
+    if not m:
+        raise RuntimeError("No image data")
+    return m.group(1).lower(), base64.b64decode(m.group(2))
+
+
+def cover_action(kind, action, args):
+    """keep / list / delete / clear / ids / current for one kind (performers, studios, tags)."""
+    if action == "ids":                       # ids that have saved images
+        base = os.path.join(COVER_DIR, kind)
+        if not re.fullmatch(r"[a-z]+", kind) or not os.path.isdir(base):
+            return []
+        return sorted((d for d in os.listdir(base) if d.isdigit() and _read_json(os.path.join(base, d, "index.json"), [])),
+                      key=int)
+    folder = _cover_dir(kind, args.get("id"))
+    index_file = os.path.join(folder, "index.json")
+    index = _read_json(index_file, [])
+    if action == "keep":                      # save the old image; same picture twice is kept once
+        mime, raw = _decode(args.get("data"))
+        sha = hashlib.sha1(raw).hexdigest()
+        if any(e.get("sha1") == sha for e in index):
+            return {"status": "exists"}
+        os.makedirs(folder, exist_ok=True)
+        stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+        name, n = f"{stamp}.{_EXT.get(mime, 'img')}", 1
+        while os.path.exists(os.path.join(folder, name)):
+            n += 1
+            name = f"{stamp}-{n}.{_EXT.get(mime, 'img')}"
+        with open(os.path.join(folder, name), "wb") as f:
+            f.write(raw)
+        index.append({"file": name, "source": str(args.get("source") or ""), "saved": stamp, "sha1": sha})
+        _write_json(index_file, index)
+        return {"status": "saved", "file": name}
+    if action == "list":                      # newest first, with the picture as a data: address
+        out = []
+        for e in reversed(index):
+            path = os.path.join(folder, e.get("file", ""))
+            if not os.path.isfile(path):
+                continue
+            ext = e["file"].rsplit(".", 1)[-1]
+            mime = next((m for m, x in _EXT.items() if x == ext), "application/octet-stream")
+            with open(path, "rb") as f:
+                data = base64.b64encode(f.read()).decode()
+            out.append({"file": e["file"], "source": e.get("source", ""), "saved": e.get("saved", ""),
+                        "data": f"data:{mime};base64,{data}"})
+        return out
+    if action == "delete":                    # one saved image (never the item's current image)
+        name = os.path.basename(str(args.get("file") or ""))
+        index = [e for e in index if e.get("file") != name]
+        if name and os.path.isfile(os.path.join(folder, name)):
+            os.remove(os.path.join(folder, name))
+        _write_json(index_file, index)
+        return {"left": len(index)}
+    if action == "clear":                     # every saved image of this item
+        for e in index:
+            path = os.path.join(folder, os.path.basename(e.get("file", "")))
+            if os.path.isfile(path):
+                os.remove(path)
+        _write_json(index_file, [])
+        return {"left": 0}
+    if action == "current":                   # get / set where the current image came from
+        cur_file = os.path.join(folder, "current.json")
+        if "source" in args:
+            _write_json(cur_file, {"source": str(args.get("source") or "")})
+        return _read_json(cur_file, {"source": ""})
+    raise RuntimeError(f"Unknown coverart action: {action}")

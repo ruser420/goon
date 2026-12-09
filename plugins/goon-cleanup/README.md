@@ -22,7 +22,7 @@ opens fresh every time.
 | Category | Pages |
 |---|---|
 | Scenes | Review |
-| Performers | Review |
+| Performers | Review, Coverart |
 | Studios | Review |
 | Tags | Review, Hierarchy |
 
@@ -107,6 +107,27 @@ Same layout as Tags › Review. All performers load at once; plays are added up 
   plus search; the old name + aliases become aliases of the one kept; can't be undone);
   **Delete performer** bottom right (the scenes stay; can't be undone). All logged as PERFORMERS.
 
+### Performers › Coverart
+
+Find and set performer images.
+- Sidebar: search, quick views (No image - the default -, Recently added, Most scenes, Has image,
+  All performers; ▲/▼; Make default), gender, scenes and favorites filters, sort.
+- Grid of cards: image, name, scene count, **ⓘ** (details, and "Undo last image change" when
+  there is a saved earlier image) and **Modify**.
+- **Modify** takes the place of the grid (← Back or Esc returns to it):
+  - Top: **Search** (the performer's name; change it and search again, e.g. for an alias),
+    **Paste image URL** and **Upload file**.
+  - It searches every stash-box and performer scraper set up in Stash straight away. A source
+    with an exact or very close match (name or alias, ignoring case, spaces and punctuation; or
+    already linked by Stash ID) shows that entry's images in one grid, labelled with the source
+    and size. A source without one lists its **Near results**: click one to add its images.
+  - **Previously used**: images this performer had before (✕ removes one, Clear all removes
+    every one; the performer's current image is never touched).
+- Click an image: the current image and the new one show side by side -> **Save** (or Cancel).
+  Save keeps the current image in the data folder first, sets the new one, logs it and closes
+  Modify. **Undo** (in the note after saving, and in ⓘ) puts the last earlier image back.
+- The history starts with Coverart: images replaced elsewhere aren't kept.
+
 ### Studios › Review
 
 Same layout as Performers. All studios load at once; plays are added up from scenes.
@@ -147,6 +168,9 @@ Kept outside the plugin folder, so updates and reinstalls never touch it:
 ```
 /plugins/data/goon/goon-cleanup/cleanup_log.txt   every change (tags, scenes, performers, studios)
 /plugins/data/global/query_me.txt                 search list shared with Goon Browser
+/plugins/data/goon/goon-cleanup/coverart/performers/<id>/
+                                                  earlier images (for Undo / Previously used),
+                                                  index.json (where each came from), current.json
 ```
 "Make default" choices are kept in Stash's own plugin settings.
 
@@ -165,6 +189,7 @@ dist/goon-cleanup.js     button, page, category bar, shared helpers
 dist/goon-cleanup.css    (styles for the page frame)
 dist/sections/*.js/.css  one file pair per category
 dist/sections/tags-*.js  one file per Tags page (tags.js = shared tag data)
+dist/sections/performers-coverart.js  Performers › Coverart
 scripts/backend.py       dispatcher: mode "<section>.<action>"
 scripts/common.py        shared server helpers (log file, Stash GraphQL)
 scripts/sections/*.py    server code per category
