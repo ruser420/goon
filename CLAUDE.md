@@ -24,9 +24,9 @@ Before pushing: `git pull --rebase` (another chat may have pushed).
 - Id = folder = yml file = everything on the backend: **goon-<name>**, lowercase, e.g.
   `plugins/goon-cleanup/goon-cleanup.yml`. The id never changes after the first install
   (Stash keys settings by it).
-- Top-bar button: short label only (Browser, Cleanup) - its text AND its title (tooltip) are
-  the label, never "Goon ..." (the phone menu shows both). Element id `goon-<name>-nav`.
-  Goon buttons sit together in the bar.
+- Top-bar button: text = short label (Browser, Cleanup); title (hover tooltip) = full name
+  "Goon <Name>" (the user's choice - the phone menu also shows it, that's fine).
+  Element id `goon-<name>-nav`. Goon buttons sit together in the bar.
 - Page address: `/<name>` (never under `/plugin/` - a refresh there 404s).
 - CSS: a short prefix per plugin (`sb-` Browser, `cu-` Cleanup) so classes never clash.
 - Log / console prefix: `[Goon <Name>]` - in Python log lines and JavaScript console messages.
