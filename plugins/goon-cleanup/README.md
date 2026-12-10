@@ -188,6 +188,9 @@ Find and set tag images (GIFs by default) from the web. Same layout as Studios �
   edit it and press Search to try other words. A **GIF only** box (ticked by default) keeps just
   GIFs; unticked shows GIFs and still images. Paste URL, Upload file and Previously used work as
   on the other Coverart pages.
+- Animated GIFs (cards, Modify, and the Tags › Review thumbnails) show their first frame and
+  play while the mouse is over them. A web image from a site that doesn't allow this stays
+  animated. Stash's own Tags pages are not changed.
 - Replaced images are kept in `coverart/tags/<id>/` for Undo and Previously used.
 
 ### Studios › Review

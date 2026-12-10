@@ -8,6 +8,7 @@
  * "<name> <Tag search words>") runs straight away, in its own editable box, with a GIF only
  * box (ticked by default); Paste URL, Upload file; Previously used.
  * Saving keeps the current image in coverart/tags/<id>/ for Undo and Previously used.
+ * Animated GIFs show their first frame and play while the mouse is over them (Cleanup.HoverImg).
  * Classes: cu-tags- (sidebar), cu-cov- (cards, shared).
  */
 (function () {
@@ -95,7 +96,7 @@
     return d.findTag ? shape(d.findTag, null) : null;
   };
   const A = {
-    section: "tags", noun: "tag", logo: true, webOnly: true,
+    section: "tags", noun: "tag", logo: true, webOnly: true, still: true,
     getItem: (id) => T.getTag(id),
     setImage: (id, url) => gql("mutation($i: TagUpdateInput!) { tagUpdate(input: $i) { id } }", { i: { id, image: url } }),
     log: (line) => T.log(line),
@@ -114,7 +115,7 @@
     const line = (k, v) => h("div", null, h("strong", null, k + ": "), v || muted("none"));
     return h("div", { className: "cu-cov-card" },
       h("button", { type: "button", className: "cu-cov-cardimg", title: "Modify", onClick: () => onModify(p) },
-        p.hasImage && p.imagePath ? h("img", { src: p.imagePath, loading: "lazy", alt: "" }) : h("div", { className: "cu-cov-empty" }, "No image")),
+        p.hasImage && p.imagePath ? h(window.Cleanup.HoverImg, { src: p.imagePath, loading: "lazy", alt: "" }) : h("div", { className: "cu-cov-empty" }, "No image")),
       h("div", { className: "cu-cov-cardbody" },
         h("div", { className: "cu-cov-cardname" },
           h("a", { href: "/tags/" + p.id, target: "_blank", rel: "noreferrer", className: "cu-tags-name" }, p.name),

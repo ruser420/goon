@@ -268,6 +268,49 @@
       err ? h("div", { className: "cu-review-err" }, err) : null);
   }
 
+  // ------------------------------------------------- still until hover --
+  // An <img> that shows its first frame and plays only while the mouse is over it (animated GIFs).
+  // The still is drawn on a canvas; an image from another site that doesn't allow that just
+  // stays animated. Same props as <img>.
+  const stills = new Map();   // src -> Promise<data address | null>
+  function stillOf(src, referrerPolicy) {
+    if (!stills.has(src)) {
+      stills.set(src, new Promise((resolve) => {
+        const im = new Image();
+        im.crossOrigin = "anonymous";
+        if (referrerPolicy) im.referrerPolicy = referrerPolicy;
+        im.onload = () => {
+          try {
+            const c = document.createElement("canvas");
+            c.width = im.naturalWidth; c.height = im.naturalHeight;
+            if (!c.width || !c.height) { resolve(null); return; }
+            c.getContext("2d").drawImage(im, 0, 0);
+            resolve(c.toDataURL("image/png"));
+          } catch (e) { resolve(null); }
+        };
+        im.onerror = () => resolve(null);
+        im.src = src;
+      }));
+    }
+    return stills.get(src);
+  }
+  function HoverImg(props) {
+    const [still, setStill] = React.useState(null);
+    const [over, setOver] = React.useState(false);
+    React.useEffect(() => {
+      let alive = true;
+      setStill(null);
+      if (props.src) stillOf(props.src, props.referrerPolicy).then((d) => { if (alive) setStill(d); });
+      return () => { alive = false; };
+    }, [props.src]);
+    const p = Object.assign({}, props, {
+      src: still && !over ? still : props.src,
+      onMouseEnter: (e) => { setOver(true); if (props.onMouseEnter) props.onMouseEnter(e); },
+      onMouseLeave: (e) => { setOver(false); if (props.onMouseLeave) props.onMouseLeave(e); },
+    });
+    return h("img", p);
+  }
+
   function UnderConstruction({ title }) {
     return h("div", { className: "cu-construction" },
       h("div", { className: "cu-construction-icon" }, "🚧"),
@@ -370,6 +413,7 @@
   // -------------------------------------------------------------- expose --
 
   window.Cleanup = {
+    HoverImg,
     PLUGIN_ID, BASE, React, h,
     gql, op, getConfig, setConfig, navigate, usePath, Link, UnderConstruction, ErrorBoundary,
     NamePicker, searchNames, createTag, QueryPopup,

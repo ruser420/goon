@@ -125,7 +125,7 @@
 
   function Thumb({ t }) {
     return t.hasImage && t.imagePath
-      ? h("img", { className: "cu-tags-thumb", src: t.imagePath, loading: "lazy", alt: "" })
+      ? h(window.Cleanup.HoverImg, { className: "cu-tags-thumb", src: t.imagePath, loading: "lazy", alt: "" })
       : h("div", { className: "cu-tags-thumb cu-tags-nothumb", title: "No image" }, "–");
   }
 

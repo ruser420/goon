@@ -6,6 +6,7 @@
  * Each page passes an adapter `A` that says how its items work:
  *   A.section       "performers" | "studios" | "tags"  (backend mode prefix: <section>.cover_*, <section>.log)
  *   A.noun          "performer" | "studio" | "tag"
+ *   A.still         true = GIFs show their first frame and play while the mouse is over them
  *   A.webOnly       true = no stash-boxes: the Web search runs straight away and is the only source
  *                   (sources / search / full / stashIds / nearInfo not needed)
  *   A.logo          true = wide logo tiles (object-fit contain) instead of portrait photos
@@ -109,7 +110,7 @@
 
   // an image tile: picture + source + size; click = pick. min: { height, width } hides it once
   // loaded if it's smaller (web thumbnails)
-  function Tile({ url, label, onPick, onRemove, title, min, onHidden, logo }) {
+  function Tile({ url, label, onPick, onRemove, title, min, onHidden, logo, still }) {
     const { useState } = window.Cleanup.React;
     const [dims, setDims] = useState(null);
     const [bad, setBad] = useState(false);
@@ -122,7 +123,7 @@
     };
     return h("div", { className: "cu-cov-tile" + (logo ? " cu-cov-logo" : ""), title: title || label },
       h("button", { type: "button", className: "cu-cov-tilepick", onClick: () => onPick(dims) },
-        h("img", { src: url, alt: "", referrerPolicy: "no-referrer", loading: "lazy", onLoad: loaded, onError: hide }),
+        h(still ? window.Cleanup.HoverImg : "img", { src: url, alt: "", referrerPolicy: "no-referrer", loading: "lazy", onLoad: loaded, onError: hide }),
         h("div", { className: "cu-cov-tilecap" }, h("span", null, label), h("span", { className: "cu-cov-dim" }, dims || ""))),
       onRemove ? h("button", { type: "button", className: "cu-cov-x", title: "Remove this saved image", onClick: onRemove }, "✕") : null);
   }
@@ -343,7 +344,7 @@
     return h("div", { className: "cu-cov-modify" },
       h("div", { className: "cu-cov-mhead" },
         h("button", { type: "button", className: "btn btn-sm btn-secondary", onClick: onBack }, "← Back"),
-        p.hasImage ? h("img", { className: "cu-cov-mcur" + (A.logo ? " cu-cov-mlogo" : ""), src: p.imagePath, alt: "" })
+        p.hasImage ? h(A.still ? C.HoverImg : "img", { className: "cu-cov-mcur" + (A.logo ? " cu-cov-mlogo" : ""), src: p.imagePath, alt: "" })
           : h("div", { className: "cu-cov-mcur cu-cov-mnone" + (A.logo ? " cu-cov-mlogo" : "") }, "–"),
         h("div", null, h("h4", { className: "m-0" }, p.name), h("div", { className: "cu-cov-muted cu-cov-small" }, A.headInfo(p)))),
 
@@ -362,7 +363,7 @@
       webNeedsSetup ? h("div", { className: "cu-cov-muted mt-2" }, "Images come from web search only: set up your SearXNG server in ⚙ Settings › General.") : null,
 
       h("div", { className: "cu-cov-grid cu-cov-imgs" + (A.logo ? " cu-cov-logos" : "") },
-        images.map((x) => h(Tile, { key: x.url, url: x.url, label: x.src, title: `${x.src}: ${x.entry}`, logo: A.logo,
+        images.map((x) => h(Tile, { key: x.url, url: x.url, label: x.src, title: `${x.src}: ${x.entry}`, logo: A.logo, still: A.still,
           onPick: () => setPick({ url: x.url, source: `${x.src} (${x.entry}): ${x.url}` }) }))),
       !A.webOnly && sources && sources.length && !images.length && sources.every((s) => s.status !== "loading")
         ? h("div", { className: "cu-cov-muted mt-2" }, "No images yet. Pick one of the near results below, try Web, or search for another name.") : null,
@@ -379,7 +380,7 @@
               : `${png ? "PNG only · " : ""}${gif ? "GIF only · " : ""}${webShown.length} shown`
                 + (web.skipped + Object.keys(webHidden).length ? `, ${web.skipped + Object.keys(webHidden).length} too small or blocked` : ""))),
         web.status === "error" ? h("div", { className: "cu-cov-err" }, web.error) : null,
-        h("div", { className: "cu-cov-grid" + (A.logo ? " cu-cov-logos" : "") }, web.images.map((x) => h(Tile, { key: x.url, url: x.url, min: webMin, logo: A.logo,
+        h("div", { className: "cu-cov-grid" + (A.logo ? " cu-cov-logos" : "") }, web.images.map((x) => h(Tile, { key: x.url, url: x.url, min: webMin, logo: A.logo, still: A.still,
           label: shortUrl(x.page || x.url), title: `${x.title || ""}\n${x.page || x.url}`,
           onHidden: (u) => setWebHidden((m) => (m[u] ? m : Object.assign({}, m, { [u]: true }))),
           onPick: () => setPick({ url: x.url, source: `Web (${shortUrl(x.page || x.url)}): ${x.url}` }) }))),
@@ -413,7 +414,7 @@
         histErr ? h("div", { className: "cu-cov-err" }, histErr) : null,
         history == null ? h("div", { className: "cu-cov-muted" }, "Loading…")
           : !history.length ? h("div", { className: "cu-cov-muted cu-cov-small" }, `None yet. When you replace this ${A.noun}'s image, the old one is kept here.`)
-            : h("div", { className: "cu-cov-grid" + (A.logo ? " cu-cov-logos" : "") }, history.map((x) => h(Tile, { key: x.file, url: x.data, logo: A.logo,
+            : h("div", { className: "cu-cov-grid" + (A.logo ? " cu-cov-logos" : "") }, history.map((x) => h(Tile, { key: x.file, url: x.data, logo: A.logo, still: A.still,
               label: fmtStamp(x.saved), title: x.source || "Saved earlier image",
               onPick: () => setPick({ url: x.data, source: "Previously used: " + (x.source || fmtStamp(x.saved)) }),
               onRemove: () => removeHist(x.file) })))),
