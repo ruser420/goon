@@ -78,14 +78,6 @@ class Stash:
             raise RuntimeError("Stash error: " + "; ".join(e.get("message", "") for e in data["errors"]))
         return data["data"]
 
-    def plugin_settings(self, plugin_id=PLUGIN_ID):
-        try:
-            plugins = self.q("{ configuration { plugins } }")["configuration"]["plugins"] or {}
-            return plugins.get(plugin_id) or {}
-        except Exception as e:
-            log.warning(f"Could not read plugin settings: {e}")
-            return {}
-
     # --- exact-name lookup (name or alias, any capitalization), create if missing.
     # per_page -1: Stash's partial-match search can return many tags/performers, and the
     # exact one must not be cut off by the default page of 25.
@@ -312,7 +304,7 @@ def prepare(url, meta=None):
 
 
 def _settings(stash, settings):
-    return {**DEFAULTS, **{k: v for k, v in (settings or stash.plugin_settings()).items() if v not in (None, "")}}
+    return {**DEFAULTS, **{k: v for k, v in (settings or sitekit.settings()).items() if v not in (None, "")}}
 
 
 def finish(stash, path, url, meta, mark_organized=True):
@@ -439,7 +431,7 @@ def _cli():
 
     meta = {k: getattr(a, k) for k in ("title", "performers", "tags", "description") if getattr(a, k) is not None}
     stash = Stash()
-    settings = stash.plugin_settings()
+    settings = sitekit.settings()
     if a.quality:
         settings["downloadQuality"] = a.quality
     if a.folder:

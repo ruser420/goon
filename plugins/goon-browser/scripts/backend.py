@@ -7,9 +7,8 @@ stdin: {"server_connection": {...}, "args": {"mode": ..., ...}}.
 
 Modes (quick, run as operations):
   sites      list the site folders in the plugin's sites/
-  settings   this plugin's settings, with defaults filled in
-  options    the page's Options: default tags + sites with login status (never passwords)
-  options_save   save the default tags (quickTags list)
+  options    all settings (DATA_DIR/options.json) + sites with login status (never passwords)
+  options_save   save settings (values: {key: value}, only the keys given)
   login_save     save one site's login (site, username, password; empty password = keep)
   login_delete   delete one site's login (site)
   search     run a search on one site
@@ -42,14 +41,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sitekit   # noqa: E402
 import importer  # noqa: E402
 
-SETTING_DEFAULTS = {
-    "downloadQuality": "best",
-    "downloadFolder": "/collection/Downloads",
-    "detailsConcurrency": 4,
-    "skipOrganized": False,
-}
-
-
 class StashLogHandler(logging.Handler):
     """Write log lines in Stash's plugin log format so levels show correctly."""
     LEVELS = {logging.DEBUG: "d", logging.INFO: "i", logging.WARNING: "w", logging.ERROR: "e"}
@@ -63,22 +54,6 @@ class StashLogHandler(logging.Handler):
 def progress(fraction):
     sys.stderr.write(f"\x01p\x02{max(0.0, min(1.0, fraction)):.3f}\n")
     sys.stderr.flush()
-
-
-def get_settings(stash):
-    raw = stash.plugin_settings()
-    out = dict(SETTING_DEFAULTS)
-    for k, v in raw.items():
-        if sitekit.is_secret_setting(k):
-            continue   # old login settings: never sent to the page
-        if v not in (None, ""):
-            out[k] = v
-    try:
-        out["detailsConcurrency"] = max(1, min(10, int(out["detailsConcurrency"])))
-    except (TypeError, ValueError):
-        out["detailsConcurrency"] = SETTING_DEFAULTS["detailsConcurrency"]
-    out.pop("quickTags", None)   # moved to the page's Options (options.json)
-    return out
 
 
 def resolve(url):
@@ -153,14 +128,14 @@ def handle(args, conn):
     if mode == "sites":
         return {"sites": sitekit.list_sites()}
 
-    if mode == "settings":
-        return get_settings(stash)
-
     if mode == "options":
         return sitekit.get_options()
 
     if mode == "options_save":
-        return sitekit.save_options(args.get("quickTags") or [])
+        values = args.get("values") or {}
+        if isinstance(values, str):
+            values = json.loads(values) if values.strip() else {}
+        return sitekit.save_options(values)
 
     if mode == "login_save":
         sitekit.save_login(args.get("site") or "", args.get("username"), args.get("password"))
@@ -201,20 +176,20 @@ def handle(args, conn):
         return fetch_preview(args.get("url", ""), args.get("page", ""))
 
     if mode == "cleanup":
-        s = get_settings(stash)
+        s = sitekit.settings()
         removed = importer.cleanup(s["downloadFolder"], stash)
         logging.getLogger("goon-browser").info(f"Cleanup removed {len(removed)} file(s)")
         return {"removed": removed}
 
     if mode == "download":
-        s = get_settings(stash)
+        s = sitekit.settings()
         meta = args.get("meta") or {}
         if isinstance(meta, str):
             meta = json.loads(meta) if meta.strip() else {}
         settings = {
             "downloadQuality": s["downloadQuality"],
             "downloadFolder": s["downloadFolder"],
-            "markOrganized": not s.get("skipOrganized"),
+            "markOrganized": s["markOrganized"],
         }
         progress(0.0)
         title = meta.get("title") or args["url"]

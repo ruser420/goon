@@ -1,6 +1,6 @@
 name: Goon Browser
 description: Search video sites, review performers and tags, and download straight into Stash.
-version: 1.0.1
+version: 1.0.2
 
 exec:
   - python
@@ -20,24 +20,6 @@ tasks:
     description: Delete leftover partial downloads (never touches finished videos)
     defaultArgs:
       mode: cleanup
-
-settings:
-  downloadQuality:
-    displayName: Download Quality
-    description: "best, 1080p, 720p or 480p (highest available up to that)"
-    type: STRING
-  downloadFolder:
-    displayName: Download Folder
-    description: "Where finished videos go. Must be inside a Stash library path. Default: /collection/Downloads"
-    type: STRING
-  detailsConcurrency:
-    displayName: Details Loaded at Once
-    description: "How many video pages load at the same time to fill in performers and tags (1-10, default 4)"
-    type: NUMBER
-  skipOrganized:
-    displayName: Don't Mark as Organized
-    description: "Turn on to stop marking downloaded scenes as organized (off = they are marked organized)"
-    type: BOOLEAN
 
 ui:
   javascript:

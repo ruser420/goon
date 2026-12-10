@@ -20,16 +20,17 @@ source. Paths below are **inside the Stash container**.
 
 ## Settings
 
-Settings > Plugins > Goon Browser:
+Nothing in Stash's plugin settings: every setting is in the Browser's own **Options**
+(the cog at the bottom of the sidebar), saved as soon as you change it.
 
 | Setting | What it does |
 |---|---|
-| Download Quality | best / 1080p / 720p / 480p - highest available up to that |
-| Download Folder | where finished videos go; must be inside a Stash library path. Default `/collection/Downloads` |
-| Details Loaded at Once | how many result cards fill in performers/tags at the same time (1-10, default 4) |
-| Don't Mark as Organized | off = downloaded scenes are marked organized |
-
-Default tags and site logins are in the Browser's own **Options** (see Pages > Options).
+| Quality | best / 1080p / 720p / 480p - highest available up to that (default best) |
+| Download folder | where finished videos go; must be inside a Stash library path. Default `/collection/Downloads` |
+| Details loaded at once | how many result cards fill in performers/tags at the same time (1-10, default 4) |
+| Mark as organized | on = downloaded scenes are marked organized (default on) |
+| Default tags | tick boxes on every result card (default: none) |
+| Sites | a login per site, for sites that need one |
 
 ### Getting eporner working
 
@@ -76,8 +77,11 @@ One page, `/browser`: search sidebar on the left, result cards on the right.
 The cog at the bottom of the sidebar opens Options (click it again or Close to hide it).
 A red dot on the cog means a site needs a login that isn't saved yet.
 
-- **Default tags**: the tick boxes on every result card. Add, remove (x) and reorder
-  (arrows); saved as you change them. Starts as `Gay, Trans`.
+- **Downloads**: quality, download folder, details loaded at once, mark as organized
+  (see Settings).
+- **Default tags**: the tick boxes on every result card; empty at first. Type to find one
+  of your Stash tags and click it; if it doesn't exist, **Add new tag "..." to Stash**
+  creates it. Remove (x) and reorder (arrows); saved as you change them.
 - **Sites**: every site with its login button. Red = needs a login and none is saved,
   blue = saved (shows the username). Click it to enter, change or delete the login.
   When changing, leave the password empty to keep the saved one. The password is
@@ -130,7 +134,7 @@ Kept outside the plugin folder, so updates and reinstalls never touch it:
 ```
 /plugins/data/goon/goon-browser/ private data
   tag_rules.txt                  skip lists for every site (see Pages > Tag & performer rules)
-  options.json                   default tags (Options)
+  options.json                   all settings (Options)
   <site>/cookies.txt             login cookies, created/refreshed automatically
   <site>/.categories.json        site caches
   _unsupported/<domain>.txt      report when a pasted URL from an unknown site fails
@@ -139,7 +143,6 @@ Kept outside the plugin folder, so updates and reinstalls never touch it:
 /plugins/data/global/.logins.json   site logins (Options > Sites); hidden, readable
                                     only by the user Stash runs as
 ```
-The other settings are kept in Stash's own plugin settings.
 Unfinished downloads sit in `/tmp/goon-browser` until complete, so a cancelled download
 never becomes a broken scene.
 

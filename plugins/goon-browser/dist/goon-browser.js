@@ -3,7 +3,7 @@
  *
  * Plain JavaScript using Stash's built-in React (window.PluginApi), no build step.
  * Talks to scripts/backend.py through Stash:
- *   runPluginOperation  -> quick calls (sites, settings, options, logins, search, details, resolve, cleanup)
+ *   runPluginOperation  -> quick calls (sites, options, logins, search, details, resolve, cleanup)
  *   runPluginTask       -> downloads (show up in Stash's job queue with progress)
  */
 (function () {
@@ -863,21 +863,53 @@
         : null);
   }
 
-  // The Options panel (cog at the bottom of the sidebar): default tags + site logins.
-  function OptionsPanel({ options, onChange, onClose, onError, onMessage }) {
-    const [newTag, setNewTag] = useState("");
-    const tags = options.quickTags || [];
+  // Default-tag picker: your Stash tags as you type; a missing tag can be created in Stash.
+  function TagPicker({ have, onAdd }) {
+    const [value, setValue] = useState("");
+    const [busy, setBusy] = useState(false);
+    const [err, setErr] = useState(null);
+    const [matches, exact] = useStashMatches("tag", value);
+    const v = value.trim();
+    const owned = (n) => have.some((x) => x.toLowerCase() === n.toLowerCase());
+    function pick(name) { setValue(""); setErr(null); if (!owned(name)) onAdd(name); }
+    async function create() {
+      setBusy(true); setErr(null);
+      try {
+        const d = await gql("mutation($n: String!) { tagCreate(input: { name: $n }) { name } }", { n: v });
+        pick(d.tagCreate.name);
+      } catch (e) { setErr("Could not create the tag: " + e.message); }
+      setBusy(false);
+    }
+    return h("div", { className: "sb-opt-picker" },
+      h("input", { className: "form-control form-control-sm", placeholder: "Type to find a Stash tag", value,
+        onChange: (e) => setValue(e.target.value),
+        onKeyDown: (e) => { if (e.key === "Enter" && exact) { e.preventDefault(); pick(exact.name); } } }),
+      v.length >= 2 ? h("div", { className: "sb-opt-matches" },
+        matches.filter((m) => !owned(m.name)).map((m) => h("button", { key: m.name, type: "button", className: "sb-chip",
+          title: m.aliases.length ? "Aliases: " + m.aliases.join(", ") : "", onClick: () => pick(m.name) }, "+ " + m.name)),
+        !exact ? h("button", { type: "button", className: "btn btn-outline-success btn-sm", disabled: busy, onClick: create },
+          busy ? "Creating..." : `Add new tag "${v}" to Stash`) : null,
+        exact && owned(exact.name) ? h("small", { className: "sb-hint m-0" }, `"${exact.name}" is already in the list.`) : null)
+        : null,
+      err ? h("div", { className: "sb-err small" }, err) : null);
+  }
 
-    async function saveTags(list) {
-      try { onChange(await op({ mode: "options_save", quickTags: list })); onError(null); }
-      catch (e) { onError("Could not save the default tags: " + e.message); }
+  // The Options panel (cog at the bottom of the sidebar): every setting of the plugin.
+  function OptionsPanel({ options, onChange, onClose, onError, onMessage }) {
+    const tags = options.quickTags || [];
+    const [folder, setFolder] = useState(options.downloadFolder || "");
+    const [conc, setConc] = useState(String(options.detailsConcurrency || 4));
+    useEffect(() => { setFolder(options.downloadFolder || ""); setConc(String(options.detailsConcurrency || 4)); },
+      [options.downloadFolder, options.detailsConcurrency]);
+
+    async function saveValues(values, what) {
+      try {
+        onChange(await op({ mode: "options_save", values: JSON.stringify(values) }));
+        onError(null);
+        if (what) onMessage(what + " saved.");
+      } catch (e) { onError("Could not save: " + e.message); }
     }
-    function addTag() {
-      const t = newTag.trim();
-      if (!t) return;
-      setNewTag("");
-      if (!tags.some((x) => x.toLowerCase() === t.toLowerCase())) saveTags(tags.concat([t]));
-    }
+    const saveTags = (list) => saveValues({ quickTags: list });
     function move(i, d) {
       const j = i + d;
       if (j < 0 || j >= tags.length) return;
@@ -903,19 +935,40 @@
         h("h5", { className: "m-0" }, "Options"),
         h("button", { type: "button", className: "btn btn-secondary btn-sm", onClick: onClose }, "Close")),
 
-      h("h6", { className: "mt-3" }, "Default tags"),
-      h("small", { className: "sb-hint" }, "Tick boxes shown on every result card. Ticked ones are added to that video's tags. Saved as you change them."),
+      h("h6", { className: "mt-3" }, "Downloads"),
+      h("div", { className: "sb-opt-form" },
+        h("label", null, "Quality"),
+        h("select", { className: "form-control form-control-sm", value: options.downloadQuality,
+          onChange: (e) => saveValues({ downloadQuality: e.target.value }, "Quality") },
+          (options.qualities || ["best"]).map((q) => h("option", { key: q, value: q }, q === "best" ? "Best available" : "Up to " + q))),
+        h("label", null, "Download folder"),
+        h("div", { className: "sb-row" },
+          h("input", { className: "form-control form-control-sm", value: folder, onChange: (e) => setFolder(e.target.value),
+            onKeyDown: (e) => { if (e.key === "Enter") saveValues({ downloadFolder: folder }, "Download folder"); } }),
+          folder !== options.downloadFolder ? h("button", { type: "button", className: "btn btn-primary btn-sm sb-opt-fit",
+            onClick: () => saveValues({ downloadFolder: folder }, "Download folder") }, "Save") : null),
+        h("span"), h("small", { className: "sb-hint m-0" }, "Must be inside a Stash library path."),
+        h("label", null, "Details loaded at once"),
+        h("input", { className: "form-control form-control-sm sb-opt-num", type: "number", min: 1, max: 10, value: conc,
+          onChange: (e) => setConc(e.target.value),
+          onBlur: () => { if (conc !== String(options.detailsConcurrency)) saveValues({ detailsConcurrency: conc }, "Details loaded at once"); } }),
+        h("label", null, "Mark as organized"),
+        h("label", { className: "sb-opt-check" },
+          h("input", { type: "checkbox", checked: !!options.markOrganized,
+            onChange: (e) => saveValues({ markOrganized: e.target.checked }, "Mark as organized") }),
+          " Downloaded scenes are marked organized")),
+
+      h("h6", { className: "mt-4" }, "Default tags"),
+      h("small", { className: "sb-hint" }, "Tick boxes shown on every result card; ticked ones are added to that video's tags. " +
+        "Pick from your Stash tags, or add a new one to Stash. Saved as you change them."),
       h("div", { className: "sb-opt-tags" },
         tags.length ? tags.map((t, i) => h("span", { key: t, className: "sb-opt-tag" },
           h("button", { type: "button", className: "sb-opt-mini", title: "Move left", disabled: i === 0, onClick: () => move(i, -1) }, "‹"),
           t,
           h("button", { type: "button", className: "sb-opt-mini", title: "Move right", disabled: i === tags.length - 1, onClick: () => move(i, 1) }, "›"),
           h("button", { type: "button", className: "sb-opt-mini", title: "Remove", onClick: () => saveTags(tags.filter((x) => x !== t)) }, "×")))
-          : h("small", { className: "sb-hint" }, "No default tags.")),
-      h("div", { className: "sb-row mt-2 sb-opt-add" },
-        h("input", { className: "form-control form-control-sm", placeholder: "Add a tag", value: newTag,
-          onChange: (e) => setNewTag(e.target.value), onKeyDown: (e) => { if (e.key === "Enter") addTag(); } }),
-        h("button", { type: "button", className: "btn btn-primary btn-sm", disabled: !newTag.trim(), onClick: addTag }, "Add")),
+          : h("small", { className: "sb-hint m-0" }, "No default tags yet.")),
+      h(TagPicker, { have: tags, onAdd: (name) => saveTags(tags.concat([name])) }),
 
       h("h6", { className: "mt-4" }, "Sites"),
       h("small", { className: "sb-hint" }, "Red = this site needs a login and none is saved. Blue = login saved. " +
@@ -930,8 +983,7 @@
     // Always start fresh: no remembered search
     const saved = {};
     const [sites, setSites] = useState([]);
-    const [settings, setSettings] = useState({ detailsConcurrency: 4 });
-    const [options, setOptions] = useState({ quickTags: [], sites: [] });   // the cog's Options
+    const [options, setOptions] = useState({ quickTags: [], detailsConcurrency: 4, sites: [] });   // all settings (the cog)
     const [showOptions, setShowOptions] = useState(false);
     const [site, setSite] = useState(saved.site || "");
     const [keywords, setKeywords] = useState(saved.keywords || "");
@@ -991,7 +1043,6 @@
         setSites(list);
         if (list.length && !list.some((s) => s.id === site)) setSite(list[0].id);
       }).catch((e) => setError("Could not list sites: " + e.message));
-      op({ mode: "settings" }).then((s) => s && setSettings(s)).catch(() => {});
       op({ mode: "options" }).then((o) => o && setOptions(o)).catch(() => {});
       op({ mode: "tag_rules" }).then((r) => setRules(parseRules(r))).catch(() => {});
       loadQuery().catch(() => {});
@@ -1058,7 +1109,7 @@
     // --- background details loading ---
     const pump = useCallback(() => {
       const gen = generation.current;
-      const limit = Math.max(1, Math.min(10, Number(settings.detailsConcurrency) || 4));
+      const limit = Math.max(1, Math.min(10, Number(options.detailsConcurrency) || 4));
       while (running.current < limit) {
         const i = queue.current.findIndex((c) => fitsRef.current(c));  // hidden cards wait
         if (i < 0) break;
@@ -1089,7 +1140,7 @@
           pump();
         });
       }
-    }, [settings, updateCard]);
+    }, [options.detailsConcurrency, updateCard]);
 
     // widening the length range lets waiting cards load
     useEffect(() => { pump(); }, [minLen, maxLen]);

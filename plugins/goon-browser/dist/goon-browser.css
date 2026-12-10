@@ -128,8 +128,13 @@
 .goon-browser .sb-opt-mini { background: transparent; border: 0; color: inherit; opacity: 0.6; padding: 0 0.2rem; cursor: pointer; }
 .goon-browser .sb-opt-mini:hover:not(:disabled) { opacity: 1; }
 .goon-browser .sb-opt-mini:disabled { opacity: 0.2; cursor: default; }
-.goon-browser .sb-opt-add { max-width: 360px; }
-.goon-browser .sb-opt-add .btn { flex: 0 0 auto; }
+.goon-browser .sb-opt-picker { max-width: 480px; margin-top: 0.5rem; }
+.goon-browser .sb-opt-matches { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; margin-top: 0.35rem; }
+.goon-browser .sb-opt-form { display: grid; grid-template-columns: 170px minmax(0, 320px); gap: 0.4rem 0.75rem; align-items: center; margin-top: 0.5rem; }
+.goon-browser .sb-opt-form > label { margin: 0; font-size: 0.85rem; opacity: 0.8; }
+.goon-browser .sb-opt-fit { flex: 0 0 auto !important; }
+.goon-browser .sb-opt-num { max-width: 90px; }
+.goon-browser .sb-opt-check { margin: 0; font-size: 0.85rem; cursor: pointer; }
 .goon-browser .sb-opt-site { border-top: 1px solid rgba(255,255,255,0.08); padding: 0.5rem 0; max-width: 480px; }
 .goon-browser .sb-opt-siterow { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
 .goon-browser .sb-opt-sitename { font-weight: 600; }

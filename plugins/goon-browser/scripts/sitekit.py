@@ -20,7 +20,7 @@ Layout
                                    for terminal tests; normally the login comes
                                    from LOGINS_FILE, entered in the page's Options)
     LOGINS_FILE  (global, hidden, mode 600)  {"sites": {"<site>": {"username", "password"}}}
-    OPTIONS_FILE (DATA_DIR/options.json)     {"quickTags": [...]}  - the page's Options
+    OPTIONS_FILE (DATA_DIR/options.json)     all settings (OPTION_DEFAULTS) - the page's Options
 
 site.py contract
 ----------------
@@ -81,9 +81,16 @@ DATA_DIR = os.environ.get("GOON_BROWSER_DATA", "/plugins/data/goon/goon-browser"
 QUERY_FILE = os.environ.get("GOON_QUERY_FILE", "/plugins/data/global/query_me.txt")
 # Site logins, entered in the page's Options. Hidden, readable only by the Stash user.
 LOGINS_FILE = os.environ.get("GOON_LOGINS_FILE", "/plugins/data/global/.logins.json")
-# The page's Options (default tags).
+# All settings, edited in the page's Options (cog). Nothing is in Stash's plugin settings.
 OPTIONS_FILE = os.path.join(DATA_DIR, "options.json")
-DEFAULT_QUICK_TAGS = ["Gay", "Trans"]
+OPTION_DEFAULTS = {
+    "quickTags": [],                          # default tags: tick boxes on every card
+    "downloadQuality": "best",                # best / 1080p / 720p / 480p
+    "downloadFolder": "/collection/Downloads",
+    "detailsConcurrency": 4,                  # 1-10
+    "markOrganized": True,
+}
+QUALITIES = ["best", "1080p", "720p", "480p"]
 LOGIN_RECHECK_SECONDS = 30 * 60
 USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) "
               "Gecko/20100101 Firefox/140.0")
@@ -92,13 +99,6 @@ log = logging.getLogger("goon-browser")
 
 _site_cache = {}
 
-
-
-def is_secret_setting(key):
-    """Old login settings (<site>Username / <site>Password) that Stash may still hold:
-    never sent to the page."""
-    k = str(key).lower()
-    return k.endswith("username") or k.endswith("password")
 
 
 # ------------------------------------------------------------------ sites --
@@ -303,74 +303,54 @@ def login_for(site_id):
 
 # ---------------------------------------------------------------- options --
 
+def _clean_options(data):
+    """OPTION_DEFAULTS filled in from data, every value checked."""
+    out = dict(OPTION_DEFAULTS)
+    out["quickTags"] = []
+    seen = set()
+    for t in split_list(data.get("quickTags") or []):
+        if t.lower() not in seen:
+            seen.add(t.lower())
+            out["quickTags"].append(t)
+    q = str(data.get("downloadQuality") or "").strip().lower()
+    if q in QUALITIES:
+        out["downloadQuality"] = q
+    folder = str(data.get("downloadFolder") or "").strip()
+    if folder:
+        out["downloadFolder"] = folder.rstrip("/") or "/"
+    try:
+        out["detailsConcurrency"] = max(1, min(10, int(data.get("detailsConcurrency"))))
+    except (TypeError, ValueError):
+        pass
+    if "markOrganized" in data:
+        out["markOrganized"] = str(data["markOrganized"]).lower() not in ("false", "0", "no", "")
+    return out
+
+
+def settings():
+    """All settings (OPTIONS_FILE with defaults filled in)."""
+    return _clean_options(_read_json(OPTIONS_FILE))
+
+
 def get_options():
-    """The page's Options: default tags + the site list with login status."""
-    data = _read_json(OPTIONS_FILE)
-    tags = data.get("quickTags")
+    """For the page's Options: all settings + the site list with login status."""
     status = login_status()
     sites = [{"id": s["id"], "name": s["name"], "needs_login": s["needs_login"],
               "login": status.get(s["id"], {"set": False, "username": ""})} for s in list_sites()]
-    return {"quickTags": split_list(tags) if isinstance(tags, list) else list(DEFAULT_QUICK_TAGS),
-            "sites": sites}
+    return {**settings(), "qualities": QUALITIES, "sites": sites}
 
 
-def save_options(quick_tags):
-    data = _read_json(OPTIONS_FILE)
-    seen, tags = set(), []
-    for t in split_list(quick_tags):
-        if t.lower() not in seen:
-            seen.add(t.lower())
-            tags.append(t)
-    data["quickTags"] = tags
-    _write_json(OPTIONS_FILE, data)
+def save_options(values):
+    """Change some settings (only the keys given; unknown keys ignored)."""
+    data = _read_json(OPTIONS_FILE)          # read fresh right before writing
+    for k in OPTION_DEFAULTS:
+        if k in (values or {}):
+            data[k] = values[k]
+    clean = _clean_options(data)
+    if not os.path.isabs(clean["downloadFolder"]):
+        raise RuntimeError("Download folder must be a full path, e.g. /collection/Downloads")
+    _write_json(OPTIONS_FILE, clean)
     return get_options()
-
-
-def _site_name(site_id):
-    try:
-        return getattr(load_site(site_id), "INFO", {}).get("name") or site_id
-    except Exception:
-        return site_id
-
-
-def get_session(site_id, force_login=False):
-    """A requests.Session for this site, logged in if the site needs it."""
-    mod = load_site(site_id)
-    info = getattr(mod, "INFO", {})
-    folder = site_dir(site_id)
-    cookies = cookie_file(site_id)
-    stamp = os.path.join(folder, ".last_ok")
-
-    s = _new_session()
-    if not info.get("needs_login"):
-        _load_cookies(s, cookies)
-        return s
-
-    with open(os.path.join(folder, ".lock"), "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        _load_cookies(s, cookies)
-
-        if (not force_login and os.path.exists(cookies) and os.path.exists(stamp)
-                and time.time() - os.path.getmtime(stamp) < LOGIN_RECHECK_SECONDS):
-            return s
-
-        if not force_login and os.path.exists(cookies) and mod.is_logged_in(s, log):
-            open(stamp, "w").close()
-            return s
-
-        username, password = login_for(site_id)
-
-        log.info(f"[{site_id}] logging in...")
-        s.cookies.clear()
-        mod.login(s, username, password, log)
-        if not mod.is_logged_in(s, log):
-            if os.path.exists(stamp):
-                os.remove(stamp)
-            raise RuntimeError(f"{site_id}: login failed (wrong password, CAPTCHA, or the site changed)")
-        _save_cookies(s, cookies)
-        open(stamp, "w").close()
-        log.info(f"[{site_id}] login OK")
-        return s
 
 
 # -------------------------------------------------------------- tag rules --

@@ -78,8 +78,9 @@ plugins/goon-<name>/
 - Settings go in Stash's plugin settings, not in files. Exceptions (user's choice,
   2026-12-10): site logins go in the hidden global file `/plugins/data/global/.logins.json`
   (mode 600, no .bak, entered in the plugin's own options page, the password never sent back
-  to the page; Python constant `LOGINS_FILE = os.environ.get("GOON_LOGINS_FILE", ...)`), and
-  options a plugin edits on its own page (e.g. Browser default tags) may live in its data folder.
+  to the page; Python constant `LOGINS_FILE = os.environ.get("GOON_LOGINS_FILE", ...)`), and a
+  plugin may keep ALL its settings on its own options page instead, saved in its data folder
+  (Goon Browser does: cog > Options, `options.json`, no Stash plugin settings at all).
 
 ## 6. The shared search list: /plugins/data/global/query_me.txt
 
