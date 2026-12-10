@@ -17,7 +17,8 @@ source. Paths below are **inside the Stash container**.
 
 Only on Cleanup's own **⚙ Settings** page (right end of the page bar, `/cleanup/settings`;
 **✕ Close** or Esc returns to the page you were on). Nothing is listed on Stash's Settings >
-Plugins page.
+Plugins page. Tabs across the top (the last one used is remembered): **SearXNG**. Every change
+saves on its own ("Saved." next to Close).
 
 | Setting | What it does | Default |
 |---|---|---|

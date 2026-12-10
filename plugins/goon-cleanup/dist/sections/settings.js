@@ -5,6 +5,7 @@
  *   webSearchWords  words added to every performer web search
  *   webMinHeight    smaller web images are hidden (px)
  *   webResults      web images per search
+ * Tabs across the top (CLAUDE.md section 10): SearXNG. Every change saves on its own.
  * "Test" asks the server from inside Stash (scripts/sections/web.py), the same way searches do.
  * Classes start with cu-set-.
  */
@@ -12,15 +13,23 @@
   "use strict";
   function h() { return window.Cleanup.React.createElement.apply(null, arguments); }
 
+  // tabs across the top (CLAUDE.md section 10); the last one used is remembered in this browser
+  const TABS = [{ id: "searxng", label: "SearXNG" }];
+  const TAB_KEY = "goon-cleanup-options-tab";
+  function startTab() {
+    try { const t = window.localStorage.getItem(TAB_KEY); if (TABS.some((x) => x.id === t)) return t; } catch (e) { /* no storage */ }
+    return TABS[0].id;
+  }
+
   function Page({ onExit }) {
     const C = window.Cleanup;
-    const { useState, useEffect } = C.React;
+    const { useState, useEffect, useRef } = C.React;
     const D = C.SETTINGS_DEFAULTS;
+    const [tab, setTab] = useState(startTab);
     const [v, setV] = useState(null);
-    const [saved, setSaved] = useState(null);
-    const [busy, setBusy] = useState(false);
-    const [note, setNote] = useState(null);     // { ok, text }
+    const [state, setState] = useState(null);   // { ok, text } - "Saved." / error
     const [test, setTest] = useState(null);     // { ok, text }
+    const timer = useRef(null);
 
     useEffect(() => {
       const esc = (e) => { if (e.key === "Escape" && onExit) onExit(); };
@@ -28,28 +37,27 @@
       return () => window.removeEventListener("keydown", esc);
     }, [onExit]);
     useEffect(() => {
-      C.getSettings().then((s) => { const x = { searxngUrl: s.searxngUrl, webSearchWords: s.webSearchWords,
-        webMinHeight: String(s.webMinHeight), webResults: String(s.webResults) }; setV(x); setSaved(x); })
-        .catch((e) => setNote({ ok: false, text: "Couldn't load the settings: " + e.message }));
+      C.getSettings().then((s) => setV({ searxngUrl: s.searxngUrl, webSearchWords: s.webSearchWords,
+        webMinHeight: String(s.webMinHeight), webResults: String(s.webResults) }))
+        .catch((e) => setState({ ok: false, text: "Couldn't load the settings: " + e.message }));
+      return () => clearTimeout(timer.current);
     }, []);
-    if (!v) return h("div", { className: "cu-set" }, note ? h("div", { className: "cu-set-err" }, note.text) : "Loading…");
+    const pickTab = (id) => { setTab(id); try { window.localStorage.setItem(TAB_KEY, id); } catch (e) { /* no storage */ } };
 
-    const set = (k) => (e) => { setV(Object.assign({}, v, { [k]: e.target.value })); setNote(null); };
+    // every change saves on its own, a moment after typing stops
     const n = (x, d, lo, hi) => { const y = parseInt(x, 10); return isNaN(y) ? d : Math.max(lo, Math.min(hi, y)); };
-    const changed = JSON.stringify(v) !== JSON.stringify(saved);
-
-    async function save() {
-      setBusy(true); setNote(null);
-      const clean = { searxngUrl: v.searxngUrl.trim().replace(/\/+$/, ""), webSearchWords: v.webSearchWords.trim(),
-        webMinHeight: n(v.webMinHeight, D.webMinHeight, 0, 5000), webResults: n(v.webResults, D.webResults, 1, 100) };
-      try {
-        await C.setConfig(clean);
-        const x = { searxngUrl: clean.searxngUrl, webSearchWords: clean.webSearchWords,
-          webMinHeight: String(clean.webMinHeight), webResults: String(clean.webResults) };
-        setV(x); setSaved(x); setNote({ ok: true, text: "Saved." });
-      } catch (e) { setNote({ ok: false, text: "Couldn't save: " + e.message }); }
-      setBusy(false);
+    function save(x) {
+      clearTimeout(timer.current);
+      timer.current = setTimeout(async () => {
+        try {
+          await C.setConfig({ searxngUrl: x.searxngUrl.trim().replace(/\/+$/, ""), webSearchWords: x.webSearchWords.trim(),
+            webMinHeight: n(x.webMinHeight, D.webMinHeight, 0, 5000), webResults: n(x.webResults, D.webResults, 1, 100) });
+          setState({ ok: true, text: "Saved." });
+        } catch (e) { setState({ ok: false, text: "Couldn't save: " + e.message }); }
+      }, 600);
     }
+    const set = (k) => (e) => { const x = Object.assign({}, v, { [k]: e.target.value }); setV(x); setState(null); save(x); };
+
     async function runTest() {
       setTest({ ok: true, text: "Testing…" });
       try {
@@ -58,32 +66,40 @@
       } catch (e) { setTest({ ok: false, text: e.message }); }
     }
 
+    const row = (label, field, hint) => h("div", { className: "cu-set-row" },
+      h("label", { className: "cu-set-label" }, label),
+      h("div", null, field, hint ? h("div", { className: "cu-set-help" }, hint) : null));
+
+    let body;
+    if (!v) body = h("div", { className: "cu-set-help" }, state ? state.text : "Loading…");
+    else if (tab === "searxng") {
+      body = h("div", null,
+        h("h6", null, "Web image search"),
+        h("div", { className: "cu-set-help cu-set-intro" }, "Used by Performers › Coverart's Web source. Searches run from inside Stash, so use the address Stash reaches the server at."),
+        row("Server address",
+          h("div", { className: "cu-set-inline" },
+            h("input", { className: "form-control form-control-sm", value: v.searxngUrl, placeholder: "http://searxng:8080", onChange: set("searxngUrl") }),
+            h("button", { type: "button", className: "btn btn-sm btn-secondary", disabled: !v.searxngUrl.trim(), onClick: runTest }, "Test")),
+          "Empty = web search off. SearXNG needs the json format turned on in its settings.yml."),
+        test ? h("div", { className: test.ok ? "cu-set-ok cu-set-under" : "cu-set-err cu-set-under" }, test.text) : null,
+        row("Search words", h("input", { className: "form-control form-control-sm", value: v.webSearchWords, placeholder: D.webSearchWords, onChange: set("webSearchWords") }),
+          `Added to every performer search, e.g. "Jane Doe ${v.webSearchWords.trim() || D.webSearchWords}". Default: ${D.webSearchWords}`),
+        row("Minimum height", h("input", { type: "number", min: 0, className: "form-control form-control-sm cu-set-num", value: v.webMinHeight, onChange: set("webMinHeight") }),
+          `Pixels; smaller images (thumbnails) are hidden. Default: ${D.webMinHeight}`),
+        row("Number of results", h("input", { type: "number", min: 1, max: 100, className: "form-control form-control-sm cu-set-num", value: v.webResults, onChange: set("webResults") }),
+          `Web images loaded per search (1-100). Default: ${D.webResults}`));
+    }
+
     return h("div", { className: "cu-set" },
       h("div", { className: "cu-set-head" },
         h("h4", { className: "m-0" }, "Cleanup settings"),
-        h("button", { type: "button", className: "btn btn-sm btn-secondary", title: "Back to the page you came from (Esc)",
-          onClick: onExit }, "✕ Close")),
-      h("div", { className: "cu-set-box" },
-        h("h5", null, "Web image search (SearXNG)"),
-        h("div", { className: "cu-set-help" }, "Used by Performers › Coverart's Web source. Searches run from inside Stash, so use the address Stash reaches the server at."),
-        h("label", { className: "cu-set-label" }, "Server address"),
-        h("div", { className: "cu-set-row" },
-          h("input", { className: "form-control form-control-sm", value: v.searxngUrl, placeholder: "http://searxng:8080", onChange: set("searxngUrl") }),
-          h("button", { type: "button", className: "btn btn-sm btn-secondary", disabled: !v.searxngUrl.trim(), onClick: runTest }, "Test")),
-        h("div", { className: "cu-set-help" }, "Empty = web search off. SearXNG needs the json format turned on in its settings.yml."),
-        test ? h("div", { className: test.ok ? "cu-set-ok" : "cu-set-err" }, test.text) : null,
-        h("label", { className: "cu-set-label" }, "Words added to every performer search"),
-        h("input", { className: "form-control form-control-sm", value: v.webSearchWords, placeholder: D.webSearchWords, onChange: set("webSearchWords") }),
-        h("div", { className: "cu-set-help" }, `E.g. "Jane Doe ${v.webSearchWords.trim() || D.webSearchWords}". Default: ${D.webSearchWords}`),
-        h("label", { className: "cu-set-label" }, "Minimum image height (pixels)"),
-        h("input", { type: "number", min: 0, className: "form-control form-control-sm cu-set-num", value: v.webMinHeight, onChange: set("webMinHeight") }),
-        h("div", { className: "cu-set-help" }, `Smaller images are hidden (thumbnails). Default: ${D.webMinHeight}`),
-        h("label", { className: "cu-set-label" }, "Number of results"),
-        h("input", { type: "number", min: 1, max: 100, className: "form-control form-control-sm cu-set-num", value: v.webResults, onChange: set("webResults") }),
-        h("div", { className: "cu-set-help" }, `Web images loaded per search (1-100). Default: ${D.webResults}`)),
-      h("div", { className: "cu-set-foot" },
-        h("button", { type: "button", className: "btn btn-primary", disabled: busy || !changed, onClick: save }, busy ? "Saving…" : "Save"),
-        note ? h("span", { className: note.ok ? "cu-set-ok" : "cu-set-err" }, note.text) : null));
+        h("div", { className: "cu-set-inline" },
+          state ? h("span", { className: state.ok ? "cu-set-ok" : "cu-set-err" }, state.text) : null,
+          h("button", { type: "button", className: "btn btn-sm btn-secondary", title: "Back to the page you came from (Esc)",
+            onClick: onExit }, "✕ Close"))),
+      h("div", { className: "cu-tabs" }, TABS.map((t) => h("button", { key: t.id, type: "button",
+        className: "cu-tab" + (tab === t.id ? " cu-tab-on" : ""), onClick: () => pickTab(t.id) }, t.label))),
+      h("div", { className: "cu-set-body" }, body));
   }
 
   window.CleanupSettings = { Page };

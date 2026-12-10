@@ -50,15 +50,26 @@
 /* ⚙ settings link, right end of the page bar */
 .cleanup-page .cu-nav-gear { margin-left: auto; font-size: 1.2rem; }
 
-/* Settings page (dist/sections/settings.js) */
-.cleanup-page .cu-set { max-width: 680px; }
-.cleanup-page .cu-set-box { background: rgba(255,255,255,0.04); border-radius: 8px; padding: 1rem 1.1rem; margin-bottom: 1rem; }
-.cleanup-page .cu-set-box h5 { margin: 0 0 0.3rem; }
-.cleanup-page .cu-set-label { display: block; font-size: 0.85rem; opacity: 0.8; margin: 0.8rem 0 0.25rem; }
+/* Settings page (dist/sections/settings.js) - tabs as in CLAUDE.md section 10 */
+.cleanup-page .cu-set { max-width: 760px; }
+.cleanup-page .cu-set-head { display: flex; justify-content: space-between; align-items: center; }
+.cleanup-page .cu-tabs { display:flex; gap:.25rem; margin-top:.75rem; border-bottom:1px solid rgba(255,255,255,.12); padding-bottom:.35rem; }
+.cleanup-page .cu-tab { background:transparent; border:0; color:inherit; opacity:.75; padding:.3rem .8rem; border-radius:6px; font-size:.9rem; }
+.cleanup-page .cu-tab:hover { opacity:1; background:rgba(255,255,255,.06); }
+.cleanup-page .cu-tab-on { opacity:1; background:rgba(255,255,255,.12); font-weight:600; }
+.cleanup-page .cu-tab-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #dc3545; margin-left: 0.35rem; vertical-align: middle; }
+.cleanup-page .cu-set-body { padding-top: 0.9rem; }
+.cleanup-page .cu-set-body h6 { margin: 0 0 0.2rem; font-weight: 600; }
+.cleanup-page .cu-set-intro { margin-bottom: 0.6rem; }
+.cleanup-page .cu-set-row { display: grid; grid-template-columns: 11rem 1fr; gap: 0.75rem; align-items: start; margin: 0.6rem 0; }
+.cleanup-page .cu-set-label { font-size: 0.88rem; opacity: 0.85; padding-top: 0.25rem; margin: 0; }
 .cleanup-page .cu-set-help { font-size: 0.78rem; opacity: 0.6; margin-top: 0.2rem; }
-.cleanup-page .cu-set-row { display: flex; gap: 0.4rem; align-items: center; }
+.cleanup-page .cu-set-inline { display: flex; gap: 0.5rem; align-items: center; }
 .cleanup-page .cu-set-num { max-width: 8rem; }
-.cleanup-page .cu-set-ok { color: #75b798; font-size: 0.85rem; margin-top: 0.4rem; }
-.cleanup-page .cu-set-err { color: #ea868f; font-size: 0.85rem; margin-top: 0.4rem; }
-.cleanup-page .cu-set-foot { display: flex; gap: 0.6rem; align-items: center; }
-.cleanup-page .cu-set-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.8rem; }
+.cleanup-page .cu-set-under { margin: -0.3rem 0 0.4rem 11.75rem; }
+.cleanup-page .cu-set-ok { color: #75b798; font-size: 0.85rem; }
+.cleanup-page .cu-set-err { color: #ea868f; font-size: 0.85rem; }
+@media (max-width: 700px) {
+  .cleanup-page .cu-set-row { grid-template-columns: 1fr; gap: 0.2rem; }
+  .cleanup-page .cu-set-under { margin-left: 0; }
+}
