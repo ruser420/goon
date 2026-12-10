@@ -6,6 +6,7 @@ Called by backend.py for mode "studios.<action>".
   log          add a line to the Cleanup log (common.LOG_FILE)   args: line
   query_list   { name (lowercase): [identifiers] } of the studio lines in query_me.txt
   query_set    tick / untick one identifier for a studio   args: name, ident, on
+  cover_*      Coverart's saved earlier images (see common.py "Coverart history")
 """
 import common
 
@@ -33,4 +34,6 @@ def handle(action, args, ctx):
             if r["status"] != "missing":
                 common.write_log(f"STUDIOS  QUERY-  {ident} from: {r['line'] or name}" + (" (line removed)" if r["status"] == "line removed" else ""))
         return dict(r, ids=common.list_queries("studio").get(" ".join(str(name).split()).lower(), []))
+    if action.startswith("cover_"):
+        return common.cover_action("studios", action[6:], args)
     raise RuntimeError(f"Unknown studios action: {action}")

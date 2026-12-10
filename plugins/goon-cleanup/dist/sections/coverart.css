@@ -1,0 +1,94 @@
+/* Cleanup - Coverart parts shared by Performers and Studios (coverart.js). Classes start with cu-cov-. */
+.cleanup-page .cu-cov-muted, .cu-cov-cbox .cu-cov-muted { opacity: 0.6; }
+.cleanup-page .cu-cov-small, .cu-cov-cbox .cu-cov-small { font-size: 0.75rem; }
+.cleanup-page .cu-cov-err, .cu-cov-cbox .cu-cov-err { color: #ea868f; font-size: 0.85rem; }
+.cleanup-page .cu-cov-noimg { display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.3); font-size: 0.7rem; opacity: 0.6; }
+.cleanup-page .cu-cov-mnone { display: flex; align-items: center; justify-content: center; opacity: 0.4; }
+
+.cleanup-page .cu-cov-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 0.9rem; align-items: start; }
+.cleanup-page .cu-cov-card { background: rgba(255,255,255,0.04); border-radius: 8px; overflow: hidden; }
+.cleanup-page .cu-cov-cardimg { display: block; width: 100%; aspect-ratio: 2 / 3; padding: 0; border: 0; background: rgba(0,0,0,0.3); cursor: pointer; }
+.cleanup-page .cu-cov-cardimg img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+.cleanup-page .cu-cov-empty { height: 100%; display: flex; align-items: center; justify-content: center; opacity: 0.4; color: #f5f8fa; font-size: 0.85rem; }
+.cleanup-page .cu-cov-cardbody { padding: 0.45rem 0.55rem 0.55rem; }
+.cleanup-page .cu-cov-cardname { display: flex; align-items: baseline; gap: 0.1rem; min-width: 0; }
+.cleanup-page .cu-cov-cardname .cu-perf-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cleanup-page .cu-cov-cardfoot { display: flex; justify-content: space-between; align-items: center; margin-top: 0.3rem; }
+.cleanup-page .cu-cov-cardfoot .btn { padding: 0.1rem 0.5rem; font-size: 0.78rem; }
+.cleanup-page .cu-cov-info { margin-top: 0.45rem; background: rgba(255,255,255,0.05); border-radius: 6px; padding: 0.45rem 0.55rem;
+  font-size: 0.78rem; display: flex; flex-direction: column; gap: 0.15rem; word-break: break-word; }
+.cleanup-page .cu-cov-info .btn { font-size: 0.75rem; padding: 0.1rem 0.4rem; }
+.cleanup-page .cu-cov-note { display: flex; align-items: center; flex-wrap: wrap; gap: 0.3rem; }
+
+/* Modify (takes the place of the grid) */
+.cleanup-page .cu-cov-modify { padding-bottom: 2rem; }
+.cleanup-page .cu-cov-mhead { display: flex; align-items: center; gap: 0.9rem; margin-bottom: 0.8rem; }
+.cleanup-page .cu-cov-mcur { width: 54px; height: 72px; object-fit: cover; object-position: top; border-radius: 4px; background: rgba(0,0,0,0.3); }
+.cleanup-page .cu-cov-tools { display: flex; flex-wrap: wrap; gap: 0.6rem; background: rgba(255,255,255,0.04); border-radius: 8px; padding: 0.6rem; }
+.cleanup-page .cu-cov-tool { display: flex; gap: 0.35rem; flex: 1 1 260px; margin: 0; }
+.cleanup-page .cu-cov-toolfile { flex: 0 0 auto; }
+.cleanup-page .cu-cov-status { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.7rem 0; font-size: 0.8rem; }
+.cleanup-page .cu-cov-src { border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; padding: 0.05rem 0.55rem; }
+.cleanup-page .cu-cov-src-ok { border-color: rgba(117,183,152,0.7); }
+.cleanup-page .cu-cov-src-wait { opacity: 0.6; }
+.cleanup-page .cu-cov-src-near { border-color: rgba(255,193,7,0.55); }
+.cleanup-page .cu-cov-src-err { border-color: rgba(234,134,143,0.7); color: #ea868f; }
+.cleanup-page .cu-cov-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.7rem; }
+.cleanup-page .cu-cov-tile { position: relative; }
+.cleanup-page .cu-cov-tilepick { display: block; width: 100%; padding: 0; border: 1px solid transparent; border-radius: 6px; overflow: hidden;
+  background: rgba(255,255,255,0.04); color: inherit; cursor: pointer; text-align: left; }
+.cleanup-page .cu-cov-tilepick:hover { border-color: rgba(13,202,240,0.6); }
+.cleanup-page .cu-cov-tilepick img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; object-position: top; background: rgba(0,0,0,0.3); }
+.cleanup-page .cu-cov-tilecap { display: flex; justify-content: space-between; gap: 0.3rem; padding: 0.2rem 0.4rem; font-size: 0.72rem; opacity: 0.8; }
+.cleanup-page .cu-cov-tilecap span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cu-cov-dim { opacity: 0.65; white-space: nowrap; font-size: 0.72rem; }
+.cleanup-page .cu-cov-x { position: absolute; top: 4px; right: 4px; background: rgba(0,0,0,0.6); border: 0; color: #fff; border-radius: 50%;
+  width: 1.6rem; height: 1.6rem; line-height: 1; cursor: pointer; opacity: 0.7; }
+.cleanup-page .cu-cov-x:hover { opacity: 1; }
+.cleanup-page .cu-cov-near, .cleanup-page .cu-cov-hist { margin-top: 1.5rem; }
+.cleanup-page .cu-cov-near h5, .cleanup-page .cu-cov-hist h5 { margin: 0 0 0.5rem; font-size: 1rem; }
+.cleanup-page .cu-cov-histhead { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.cleanup-page .cu-cov-nearsrc { margin-bottom: 0.8rem; }
+.cleanup-page .cu-cov-nearname { font-size: 0.8rem; opacity: 0.75; margin-bottom: 0.3rem; }
+.cleanup-page .cu-cov-nearrow { display: flex; gap: 0.5rem; overflow-x: auto; padding-bottom: 0.3rem; }
+.cleanup-page .cu-cov-nearcard { display: flex; gap: 0.5rem; flex: 0 0 230px; background: rgba(255,255,255,0.06); border: 0; border-radius: 6px;
+  color: inherit; padding: 0.4rem; text-align: left; cursor: pointer; font-size: 0.78rem; }
+.cleanup-page .cu-cov-nearcard:hover:not(:disabled) { background: rgba(13,110,253,0.25); }
+.cleanup-page .cu-cov-nearcard.active { opacity: 0.75; cursor: default; }
+.cleanup-page .cu-cov-nearcard img, .cleanup-page .cu-cov-nearcard .cu-cov-noimg { width: 54px; height: 76px; flex: 0 0 54px;
+  object-fit: cover; object-position: top; border-radius: 4px; }
+.cleanup-page .cu-cov-nearinfo { min-width: 0; word-break: break-word; }
+
+/* confirmation: current next to new */
+.cu-cov-back { position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 1060; display: flex; align-items: center; justify-content: center; }
+.cu-cov-cbox { width: min(720px, 94vw); max-height: 94vh; overflow-y: auto; background: #1f2a32; color: #f5f8fa; border-radius: 8px;
+  padding: 1rem 1.1rem; box-shadow: 0 8px 30px rgba(0,0,0,0.5); }
+.cu-cov-cbox h5 { margin: 0 0 0.8rem; }
+.cu-cov-cpair { display: flex; align-items: center; gap: 0.8rem; }
+.cu-cov-cside { flex: 1; min-width: 0; text-align: center; }
+.cu-cov-clabel { font-size: 0.8rem; opacity: 0.8; margin-bottom: 0.3rem; }
+.cu-cov-cside img { max-width: 100%; max-height: 55vh; border-radius: 6px; background: rgba(0,0,0,0.3); }
+.cu-cov-cnone { height: 260px; display: flex; align-items: center; justify-content: center; border: 1px dashed rgba(255,255,255,0.25);
+  border-radius: 6px; opacity: 0.6; }
+.cu-cov-arrow { font-size: 1.6rem; opacity: 0.6; }
+.cu-cov-csrc { margin-top: 0.7rem; font-size: 0.78rem; opacity: 0.75; word-break: break-all; }
+.cu-cov-cbox .cu-perf-muted { opacity: 0.6; }
+.cu-cov-cbox .cu-perf-small { font-size: 0.75rem; }
+.cu-cov-cbox .cu-perf-err { color: #ea868f; font-size: 0.85rem; }
+.cu-cov-cfoot { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
+.cleanup-page .cu-cov-webchip { background: transparent; color: inherit; cursor: pointer; font: inherit; }
+.cleanup-page .cu-cov-webchip:hover:not(:disabled) { background: rgba(255,255,255,0.06); }
+.cleanup-page .cu-cov-src-idle { border-color: rgba(13,202,240,0.6); }
+.cleanup-page .cu-cov-web { margin-top: 1.5rem; }
+.cleanup-page .cu-cov-web h5 { margin: 0 0 0.5rem; font-size: 1rem; }
+
+/* studio logos: wide tiles, the whole logo shown (transparent PNGs on a soft background) */
+.cleanup-page .cu-cov-cards.cu-cov-logocards { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.cleanup-page .cu-cov-logocards .cu-cov-cardimg { aspect-ratio: 16 / 9; background: rgba(255,255,255,0.07); }
+.cleanup-page .cu-cov-logocards .cu-cov-cardimg img { object-fit: contain; object-position: center; padding: 0.6rem; }
+.cleanup-page .cu-cov-logos { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.cleanup-page .cu-cov-logo .cu-cov-tilepick img { aspect-ratio: 16 / 9; object-fit: contain; object-position: center; padding: 0.5rem; background: rgba(255,255,255,0.07); }
+.cleanup-page .cu-cov-mlogo { width: 120px; height: 68px; object-fit: contain; background: rgba(255,255,255,0.07); padding: 0.3rem; }
+.cleanup-page .cu-cov-nearlogo img, .cleanup-page .cu-cov-nearlogo .cu-cov-noimg { width: 96px; height: 54px; flex: 0 0 96px; object-fit: contain; background: rgba(255,255,255,0.07); }
+.cu-cov-cside img.cu-cov-clogo { background: rgba(255,255,255,0.07); padding: 0.5rem; max-height: 40vh; }
+.cleanup-page .cu-cov-pngbox { display: inline-flex; align-items: center; gap: 0.25rem; margin: 0 0.3rem 0 0; font-size: 0.8rem; cursor: pointer; }

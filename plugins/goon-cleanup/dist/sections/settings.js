@@ -5,7 +5,10 @@
  *   webSearchWords  words added to every performer web search
  *   webMinHeight    smaller web images are hidden (px)
  *   webResults      web images per search
- * Tabs across the top (CLAUDE.md section 10): SearXNG. Every change saves on its own.
+ *   studioSearchWords  words added to every studio search (default "logo")
+ *   studioMinWidth     narrower studio web images are hidden (px)
+ *   studioPngOnly      Studios › Coverart's "PNG only" box starts ticked
+ * Tabs across the top (CLAUDE.md section 10): SearXNG (sections Server, Performers, Studios). Every change saves on its own.
  * "Test" asks the server from inside Stash (scripts/sections/web.py), the same way searches do.
  * Classes start with cu-set-.
  */
@@ -38,7 +41,8 @@
     }, [onExit]);
     useEffect(() => {
       C.getSettings().then((s) => setV({ searxngUrl: s.searxngUrl, webSearchWords: s.webSearchWords,
-        webMinHeight: String(s.webMinHeight), webResults: String(s.webResults) }))
+        webMinHeight: String(s.webMinHeight), webResults: String(s.webResults),
+        studioSearchWords: s.studioSearchWords, studioMinWidth: String(s.studioMinWidth), studioPngOnly: s.studioPngOnly }))
         .catch((e) => setState({ ok: false, text: "Couldn't load the settings: " + e.message }));
       return () => clearTimeout(timer.current);
     }, []);
@@ -51,12 +55,14 @@
       timer.current = setTimeout(async () => {
         try {
           await C.setConfig({ searxngUrl: x.searxngUrl.trim().replace(/\/+$/, ""), webSearchWords: x.webSearchWords.trim(),
-            webMinHeight: n(x.webMinHeight, D.webMinHeight, 0, 5000), webResults: n(x.webResults, D.webResults, 1, 100) });
+            webMinHeight: n(x.webMinHeight, D.webMinHeight, 0, 5000), webResults: n(x.webResults, D.webResults, 1, 100),
+            studioSearchWords: x.studioSearchWords.trim(), studioMinWidth: n(x.studioMinWidth, D.studioMinWidth, 0, 5000),
+            studioPngOnly: !!x.studioPngOnly });
           setState({ ok: true, text: "Saved." });
         } catch (e) { setState({ ok: false, text: "Couldn't save: " + e.message }); }
       }, 600);
     }
-    const set = (k) => (e) => { const x = Object.assign({}, v, { [k]: e.target.value }); setV(x); setState(null); save(x); };
+    const set = (k) => (e) => { const x = Object.assign({}, v, { [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }); setV(x); setState(null); save(x); };
 
     async function runTest() {
       setTest({ ok: true, text: "Testing…" });
@@ -74,20 +80,29 @@
     if (!v) body = h("div", { className: "cu-set-help" }, state ? state.text : "Loading…");
     else if (tab === "searxng") {
       body = h("div", null,
-        h("h6", null, "Web image search"),
-        h("div", { className: "cu-set-help cu-set-intro" }, "Used by Performers › Coverart's Web source. Searches run from inside Stash, so use the address Stash reaches the server at."),
+        h("h6", null, "Server"),
+        h("div", { className: "cu-set-help cu-set-intro" }, "Used by the Web source in Performers › Coverart and Studios › Coverart. Searches run from inside Stash, so use the address Stash reaches the server at."),
         row("Server address",
           h("div", { className: "cu-set-inline" },
             h("input", { className: "form-control form-control-sm", value: v.searxngUrl, placeholder: "http://searxng:8080", onChange: set("searxngUrl") }),
             h("button", { type: "button", className: "btn btn-sm btn-secondary", disabled: !v.searxngUrl.trim(), onClick: runTest }, "Test")),
           "Empty = web search off. SearXNG needs the json format turned on in its settings.yml."),
         test ? h("div", { className: test.ok ? "cu-set-ok cu-set-under" : "cu-set-err cu-set-under" }, test.text) : null,
+        h("h6", { className: "mt-3" }, "Performers"),
         row("Search words", h("input", { className: "form-control form-control-sm", value: v.webSearchWords, placeholder: D.webSearchWords, onChange: set("webSearchWords") }),
           `Added to every performer search, e.g. "Jane Doe ${v.webSearchWords.trim() || D.webSearchWords}". Default: ${D.webSearchWords}`),
         row("Minimum height", h("input", { type: "number", min: 0, className: "form-control form-control-sm cu-set-num", value: v.webMinHeight, onChange: set("webMinHeight") }),
           `Pixels; smaller images (thumbnails) are hidden. Default: ${D.webMinHeight}`),
         row("Number of results", h("input", { type: "number", min: 1, max: 100, className: "form-control form-control-sm cu-set-num", value: v.webResults, onChange: set("webResults") }),
-          `Web images loaded per search (1-100). Default: ${D.webResults}`));
+          `Web images loaded per search, for performers and studios (1-100). Default: ${D.webResults}`),
+        h("h6", { className: "mt-3" }, "Studios"),
+        row("Search words", h("input", { className: "form-control form-control-sm", value: v.studioSearchWords, placeholder: D.studioSearchWords, onChange: set("studioSearchWords") }),
+          `Added to every studio search, e.g. "Example Studio ${v.studioSearchWords.trim() || D.studioSearchWords}". Default: ${D.studioSearchWords}`),
+        row("Minimum width", h("input", { type: "number", min: 0, className: "form-control form-control-sm cu-set-num", value: v.studioMinWidth, onChange: set("studioMinWidth") }),
+          `Pixels; narrower images are hidden (logos are wide, not tall). Default: ${D.studioMinWidth}`),
+        row("PNG only", h("label", { className: "cu-set-inline m-0" },
+            h("input", { type: "checkbox", checked: !!v.studioPngOnly, onChange: set("studioPngOnly") }), " Start with PNG only ticked"),
+          "Logos with a see-through background are usually PNGs. The box can still be changed on the Web results. Default: on"));
     }
 
     return h("div", { className: "cu-set" },

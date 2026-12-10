@@ -1,0 +1,391 @@
+/*
+ * Cleanup - Coverart parts shared by Performers › Coverart and Studios › Coverart.
+ *
+ *   window.CleanupCoverart = { Modify, Confirm, Tile, setCover, undoPick, ids, close, matchWhy, shortUrl }
+ *
+ * Each page passes an adapter `A` that says how its items work:
+ *   A.section       "performers" | "studios"  (backend mode prefix: <section>.cover_*, <section>.log)
+ *   A.noun          "performer" | "studio"
+ *   A.logo          true = wide logo tiles (object-fit contain) instead of portrait photos
+ *   A.getItem(id)   fresh item from Stash  ({ id, name, aliases, hasImage, imagePath, scenes, ... })
+ *   A.setImage(id, url)   save the image on the item (URL or data: address)
+ *   A.log(line)     write a Cleanup log line -> true / false
+ *   A.sources()     -> [{ kind: "box", endpoint, name }]   (stash-boxes)
+ *   A.search(src, query, item) -> [result]   result: { name, aliases, remote_site_id, images: [] }
+ *   A.full(src, result) -> result with all its images
+ *   A.stashIds(item) -> [{ endpoint, stash_id }]
+ *   A.headInfo(item) -> text under the name in Modify
+ *   A.nearInfo(result) -> text on a near-result card
+ *   A.web(cfg)      -> { words, minHeight, minWidth, png (default for the PNG only box) | null = no PNG box }
+ *
+ * Saved earlier images: data/goon/goon-cleanup/coverart/<section>/<id>/ (scripts/common.py).
+ * Classes start with cu-cov-.
+ */
+(function () {
+  "use strict";
+  function h() { return window.Cleanup.React.createElement.apply(null, arguments); }
+  const plural = (n, w) => `${Number(n).toLocaleString()} ${w}${n === 1 ? "" : "s"}`;
+
+  // ------------------------------------------------------ name matching --
+  // "Jane-Doe " / "jane doe" / "Jané Doe" -> "janedoe"
+  const flat = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "");
+  function lev(a, b) {
+    if (Math.abs(a.length - b.length) > 2) return 3;
+    let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i];
+      for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+  // same once case, spaces and punctuation are ignored; or one typo (two for long names)
+  function close(a, b) {
+    const x = flat(a), y = flat(b);
+    if (!x || !y) return false;
+    if (x === y) return true;
+    const n = Math.min(x.length, y.length);
+    const d = n >= 4 ? lev(x, y) : 9;
+    return (n >= 8 && d <= 2) || (n >= 4 && d <= 1);
+  }
+  const aliasList = (v) => (Array.isArray(v) ? v : String(v || "").split(/[,;\n]/)).map((x) => String(x).trim()).filter(Boolean);
+  // -> "linked" | "name" | "alias" | null
+  function matchWhy(names, r, src, stashIds) {
+    if (src.kind === "box" && r.remote_site_id && stashIds.some((s) => s.endpoint === src.endpoint && s.stash_id === r.remote_site_id)) return "linked";
+    if (close(names[0], r.name)) return "name";
+    const theirs = [r.name].concat(aliasList(r.aliases));
+    if (names.some((n) => theirs.some((t) => close(n, t)))) return "alias";
+    return null;
+  }
+
+  // ---------------------------------------------------- saving / undo --
+
+  const blobToData = (blob) => new Promise((ok, bad) => {
+    const fr = new FileReader();
+    fr.onload = () => ok(fr.result);
+    fr.onerror = () => bad(new Error("Couldn't read the image"));
+    fr.readAsDataURL(blob);
+  });
+  const op = (A, action, args) => window.Cleanup.op(`${A.section}.cover_${action}`, args || {});
+  const ids = async (A) => new Set((await op(A, "ids")) || []);
+  const list = async (A, id) => (await op(A, "list", { id })) || [];
+  const fmtStamp = (s) => (/^\d{8}-\d{6}/.test(s || "") ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)} ${s.slice(9, 11)}:${s.slice(11, 13)}` : s || "");
+  function shortUrl(u) {
+    if (/^data:/.test(u)) return "uploaded file";
+    try { return new URL(u).host; } catch (e) { return u; }
+  }
+
+  // pick = { url (web address or data:), source (text for the log / history) } -> { item (fresh), warn }
+  async function setCover(A, p, pick) {
+    // 1. keep the current image first - if that fails, nothing changes
+    if (p.hasImage && p.imagePath) {
+      let cur = { source: "" };
+      try { cur = await op(A, "current", { id: p.id }); } catch (e) { /* unknown source */ }
+      const r = await fetch(p.imagePath, { credentials: "include" });
+      if (!r.ok) throw new Error(`Couldn't read the current image (HTTP ${r.status}), nothing was changed.`);
+      await op(A, "keep", { id: p.id, data: await blobToData(await r.blob()), source: cur.source || "" });
+    }
+    // 2. set the new one (Stash downloads a web address itself)
+    await A.setImage(p.id, pick.url);
+    const warns = [];
+    try { await op(A, "current", { id: p.id, source: pick.source.replace(/^(Undo|Previously used): /, "") }); }
+    catch (e) { warns.push("Couldn't note where the image came from."); }
+    if (!(await A.log(`COVER   "${p.name}" (id ${p.id}): ${pick.source}`))) warns.push("Couldn't write the log file.");
+    return { item: await A.getItem(p.id), warn: warns.join(" ") };
+  }
+
+  // -> pick for the last saved image, or null
+  async function undoPick(A, p) {
+    const l = await list(A, p.id);
+    if (!l.length) return null;
+    return { url: l[0].data, source: "Undo: " + (l[0].source || `earlier image (${fmtStamp(l[0].saved)})`), undo: true };
+  }
+
+  // ----------------------------------------------------------- pieces --
+
+  // an image tile: picture + source + size; click = pick. min: { height, width } hides it once
+  // loaded if it's smaller (web thumbnails)
+  function Tile({ url, label, onPick, onRemove, title, min, onHidden, logo }) {
+    const { useState } = window.Cleanup.React;
+    const [dims, setDims] = useState(null);
+    const [bad, setBad] = useState(false);
+    if (bad) return null;
+    const hide = () => { setBad(true); if (onHidden) onHidden(url); };
+    const loaded = (e) => {
+      const t = e.target;
+      if (min && ((min.height && t.naturalHeight < min.height) || (min.width && t.naturalWidth < min.width))) { hide(); return; }
+      setDims(`${t.naturalWidth}×${t.naturalHeight}`);
+    };
+    return h("div", { className: "cu-cov-tile" + (logo ? " cu-cov-logo" : ""), title: title || label },
+      h("button", { type: "button", className: "cu-cov-tilepick", onClick: () => onPick(dims) },
+        h("img", { src: url, alt: "", referrerPolicy: "no-referrer", loading: "lazy", onLoad: loaded, onError: hide }),
+        h("div", { className: "cu-cov-tilecap" }, h("span", null, label), h("span", { className: "cu-cov-dim" }, dims || ""))),
+      onRemove ? h("button", { type: "button", className: "cu-cov-x", title: "Remove this saved image", onClick: onRemove }, "✕") : null);
+  }
+
+  // old next to new, Save / Cancel
+  function Confirm({ A, p, pick, onCancel, onSaved }) {
+    const { useState, useEffect } = window.Cleanup.React;
+    const [busy, setBusy] = useState(false);
+    const [err, setErr] = useState(null);
+    const [dims, setDims] = useState({});
+    useEffect(() => {
+      const esc = (e) => { if (e.key === "Escape" && !busy) onCancel(); };
+      window.addEventListener("keydown", esc);
+      return () => window.removeEventListener("keydown", esc);
+    }, [busy, onCancel]);
+    async function save() {
+      setBusy(true); setErr(null);
+      try { const r = await setCover(A, p, pick); onSaved(r.item, r.warn, pick); }
+      catch (e) { setErr(e.message); setBusy(false); }
+    }
+    const side = (label, src, k) => h("div", { className: "cu-cov-cside" },
+      h("div", { className: "cu-cov-clabel" }, label, dims[k] ? h("span", { className: "cu-cov-dim" }, " " + dims[k]) : null),
+      src ? h("img", { src, alt: "", referrerPolicy: "no-referrer", className: A.logo ? "cu-cov-clogo" : "",
+        onLoad: (e) => { const t = e.target; setDims((d) => Object.assign({}, d, { [k]: `${t.naturalWidth}×${t.naturalHeight}` })); } })
+        : h("div", { className: "cu-cov-cnone" }, "No image"));
+    return h("div", { className: "cu-cov-back", onClick: () => { if (!busy) onCancel(); } },
+      h("div", { className: "cu-cov-cbox", onClick: (e) => e.stopPropagation() },
+        h("h5", null, pick.undo ? `Undo: put the earlier image back on ${p.name}?` : `New image for ${p.name}?`),
+        h("div", { className: "cu-cov-cpair" },
+          side("Current", p.hasImage ? p.imagePath : null, "cur"),
+          h("div", { className: "cu-cov-arrow" }, "→"),
+          side("New", pick.url, "new")),
+        h("div", { className: "cu-cov-csrc" }, pick.source.length > 140 ? pick.source.slice(0, 140) + "…" : pick.source),
+        p.hasImage ? h("div", { className: "cu-cov-muted cu-cov-small" }, "The current image is kept for Undo and Previously used.") : null,
+        err ? h("div", { className: "cu-cov-err mt-2" }, err) : null,
+        h("div", { className: "cu-cov-cfoot" },
+          h("button", { type: "button", className: "btn btn-secondary", disabled: busy, onClick: onCancel }, "Cancel"),
+          h("button", { type: "button", className: "btn btn-primary", disabled: busy, onClick: save }, busy ? "Saving…" : "Save"))));
+  }
+
+  // --------------------------------------------------------- Modify --
+  // Takes the place of the page's sidebar + grid. Search box, Paste URL, Upload file; Web chip
+  // (SearXNG, only when clicked); every stash-box searched straight away; near results;
+  // Previously used.
+  function Modify({ A, p, onBack, onSaved }) {
+    const C = window.Cleanup;
+    const { useState, useEffect, useRef } = C.React;
+    const [query, setQuery] = useState(p.name);
+    const [runQuery, setRunQuery] = useState(p.name);
+    const [sources, setSources] = useState(null);   // [{ src, status, error, matches: [{r, why}], near: [r], loaded: {k: state} }]
+    const [images, setImages] = useState([]);      // [{ url, src, entry }]
+    const [paste, setPaste] = useState("");
+    const [pick, setPick] = useState(null);
+    const [history, setHistory] = useState(null);
+    const [clearAsk, setClearAsk] = useState(false);
+    const [histErr, setHistErr] = useState(null);
+    const [cfg, setCfg] = useState(null);           // plugin settings (SearXNG server etc.)
+    const [web, setWeb] = useState(null);           // null = not asked | { status, images, error, skipped }
+    const [webHidden, setWebHidden] = useState({}); // web images hidden in the page (too small / won't load)
+    const [png, setPng] = useState(null);           // PNG only box (studios)
+    const run = useRef(0);
+    const webRun = useRef(0);
+    const fileRef = useRef(null);
+
+    useEffect(() => {
+      const esc = (e) => { if (e.key === "Escape" && !pick) onBack(); };
+      window.addEventListener("keydown", esc);
+      return () => window.removeEventListener("keydown", esc);
+    }, [pick, onBack]);
+
+    useEffect(() => {
+      let alive = true;
+      list(A, p.id).then((l) => { if (alive) setHistory(l); }).catch((e) => { if (alive) { setHistory([]); setHistErr(e.message); } });
+      C.getSettings().catch(() => Object.assign({}, C.SETTINGS_DEFAULTS)).then((s) => {
+        if (!alive) return;
+        setCfg(s);
+        const w = A.web(s);
+        setPng(w.png == null ? null : !!w.png);
+      });
+      return () => { alive = false; };
+    }, [p.id]);
+
+    function addImages(src, r, urls) {
+      setImages((cur) => {
+        const seen = new Set(cur.map((x) => x.url));
+        const add = [];
+        for (const u of urls || []) if (u && !seen.has(u)) { seen.add(u); add.push({ url: u, src: src.name, entry: r.name }); }
+        return add.length ? cur.concat(add) : cur;
+      });
+    }
+    const patch = (i, ch) => setSources((l) => l && l.map((s, j) => (j === i ? Object.assign({}, s, typeof ch === "function" ? ch(s) : ch) : s)));
+
+    // search every stash-box; each fills in as it answers
+    useEffect(() => {
+      const me = ++run.current;
+      setImages([]); setSources(null);
+      (async () => {
+        let stashIds = [];
+        try { stashIds = await A.stashIds(p); } catch (e) { /* none */ }
+        const srcs = await A.sources();
+        if (me !== run.current) return;
+        setSources(srcs.map((src) => ({ src, status: "loading", matches: [], near: [], loaded: {} })));
+        const names = [runQuery, p.name].concat(p.aliases || []);
+        srcs.forEach(async (src, i) => {
+          try {
+            const res = await A.search(src, runQuery, p, stashIds);
+            if (me !== run.current) return;
+            let hits = res.map((r) => ({ r, why: matchWhy(names, r, src, stashIds) })).filter((x) => x.why);
+            if (hits.some((x) => x.why === "linked")) hits = hits.filter((x) => x.why === "linked");
+            hits = hits.slice(0, 3);
+            patch(i, { status: hits.length ? "loading" : "done", matches: hits, near: hits.length ? [] : res.slice(0, 12) });
+            for (const x of hits) {
+              const full = await A.full(src, x.r);
+              if (me !== run.current) return;
+              addImages(src, full, full.images);
+            }
+            patch(i, { status: "done" });
+          } catch (e) {
+            if (me === run.current) patch(i, { status: "error", error: e.message });
+          }
+        });
+      })().catch(() => { if (me === run.current) setSources([]); });
+    }, [p.id, runQuery]);
+
+    // Web (SearXNG): only when the Web chip is clicked; a new search / the PNG box re-runs it
+    async function loadWeb(pngNow) {
+      if (!cfg) return;
+      if (!cfg.searxngUrl) { C.navigate(C.BASE + "/settings"); return; }
+      const w = A.web(cfg);
+      const usePng = pngNow == null ? png : pngNow;
+      const me = ++webRun.current;
+      setWeb({ status: "loading", images: [] }); setWebHidden({});
+      try {
+        const r = await C.op("web.search", { url: cfg.searxngUrl, query: `${runQuery} ${w.words}`.trim(), count: cfg.webResults,
+          min_height: w.minHeight || 0, min_width: w.minWidth || 0, gifs: "false", png: usePng ? "true" : "false" });
+        if (me === webRun.current) setWeb({ status: "done", images: r.images || [], skipped: r.skipped || 0 });
+      } catch (e) { if (me === webRun.current) setWeb({ status: "error", images: [], error: e.message }); }
+    }
+    useEffect(() => { if (web) loadWeb(); }, [runQuery]);   // eslint-disable-line
+
+    async function loadNear(i, s, r, k) {
+      patch(i, (x) => ({ loaded: Object.assign({}, x.loaded, { [k]: "loading" }) }));
+      const me = run.current;
+      try {
+        const full = await A.full(s.src, r);
+        if (me !== run.current) return;
+        addImages(s.src, full, full.images);
+        patch(i, (x) => ({ loaded: Object.assign({}, x.loaded, { [k]: (full.images || []).length ? "done" : "empty" }) }));
+      } catch (e) { patch(i, (x) => ({ loaded: Object.assign({}, x.loaded, { [k]: "empty" }) })); }
+    }
+
+    function upload(e) {
+      const f = e.target.files && e.target.files[0];
+      e.target.value = "";
+      if (!f) return;
+      blobToData(f).then((data) => setPick({ url: data, source: `Uploaded file: ${f.name}` })).catch(() => {});
+    }
+    function usePaste() {
+      const u = paste.trim();
+      if (/^https?:\/\//i.test(u)) setPick({ url: u, source: `URL: ${u}` });
+    }
+    async function removeHist(file) {
+      setHistErr(null);
+      try { await op(A, "delete", { id: p.id, file }); setHistory((l) => l.filter((x) => x.file !== file)); A.log(`COVER-  "${p.name}" (id ${p.id}): removed saved image ${file}`); }
+      catch (e) { setHistErr(e.message); }
+    }
+    async function clearHist() {
+      setHistErr(null); setClearAsk(false);
+      try { await op(A, "clear", { id: p.id }); setHistory([]); A.log(`COVER-  "${p.name}" (id ${p.id}): cleared all saved images`); }
+      catch (e) { setHistErr(e.message); }
+    }
+
+    const WHY = { linked: "linked", name: "match", alias: "alias match" };
+    const w = cfg ? A.web(cfg) : null;
+    const webQuery = `${runQuery} ${w ? w.words : ""}`.trim();
+    const webMin = w ? { height: w.minHeight || 0, width: w.minWidth || 0 } : null;
+    const webShown = web ? web.images.filter((x) => !webHidden[x.url]) : [];
+    const webChip = h("button", { key: "web", type: "button", disabled: !cfg || (web && web.status === "loading"),
+      className: "cu-cov-src cu-cov-webchip cu-cov-src-" + (!web ? "idle" : web.status === "error" ? "err" : web.status === "loading" ? "wait" : webShown.length ? "ok" : "near"),
+      title: cfg && !cfg.searxngUrl ? "Set up your SearXNG server in Cleanup's Settings" : web && web.error ? web.error : `Search the web for "${webQuery}"`,
+      onClick: () => loadWeb() },
+      "Web ", !cfg ? "" : !cfg.searxngUrl ? "· set up in ⚙" : !web ? "· load" : web.status === "loading" ? "…"
+        : web.status === "error" ? "failed" : `✓ ${webShown.length}`);
+    const pngBox = png == null ? null : h("label", { key: "png", className: "cu-cov-pngbox", title: "Web: only PNG files (logos with a transparent background)" },
+      h("input", { type: "checkbox", checked: png, onChange: (e) => { setPng(e.target.checked); if (web) loadWeb(e.target.checked); } }), " PNG only");
+    const status = sources == null ? h("span", { className: "cu-cov-muted" }, "Finding your stash-boxes…")
+      : !sources.length ? h("span", { className: "cu-cov-muted" }, "No stash-boxes are set up in Stash (Settings > Metadata Providers).")
+        : sources.map((s) => h("span", { key: s.src.name, className: "cu-cov-src cu-cov-src-" + (s.status === "error" ? "err" : s.matches.length ? "ok" : s.status === "loading" ? "wait" : "near"),
+          title: s.error || (s.matches.length ? s.matches.map((m) => `${m.r.name} (${WHY[m.why]})`).join(", ") : "") },
+          s.src.name, " ", s.status === "loading" ? "…" : s.status === "error" ? "failed" : s.matches.length
+            ? "✓ " + images.filter((x) => x.src === s.src.name).length : s.near.length ? `no match · ${s.near.length} near` : "nothing found"));
+    const nearSources = (sources || []).map((s, i) => [s, i]).filter(([s]) => s.status !== "error" && !s.matches.length && s.near.length);
+    const minText = w ? [w.minHeight ? `${w.minHeight}px tall` : "", w.minWidth ? `${w.minWidth}px wide` : ""].filter(Boolean).join(" / ") : "";
+
+    return h("div", { className: "cu-cov-modify" },
+      h("div", { className: "cu-cov-mhead" },
+        h("button", { type: "button", className: "btn btn-sm btn-secondary", onClick: onBack }, "← Back"),
+        p.hasImage ? h("img", { className: "cu-cov-mcur" + (A.logo ? " cu-cov-mlogo" : ""), src: p.imagePath, alt: "" })
+          : h("div", { className: "cu-cov-mcur cu-cov-mnone" + (A.logo ? " cu-cov-mlogo" : "") }, "–"),
+        h("div", null, h("h4", { className: "m-0" }, p.name), h("div", { className: "cu-cov-muted cu-cov-small" }, A.headInfo(p)))),
+
+      h("div", { className: "cu-cov-tools" },
+        h("form", { className: "cu-cov-tool", onSubmit: (e) => { e.preventDefault(); if (query.trim()) setRunQuery(query.trim()); } },
+          h("input", { className: "form-control form-control-sm", value: query, placeholder: "Search name…", onChange: (e) => setQuery(e.target.value) }),
+          h("button", { type: "submit", className: "btn btn-sm btn-primary" }, "Search")),
+        h("form", { className: "cu-cov-tool", onSubmit: (e) => { e.preventDefault(); usePaste(); } },
+          h("input", { className: "form-control form-control-sm", value: paste, placeholder: "Paste image URL…", onChange: (e) => setPaste(e.target.value) }),
+          h("button", { type: "submit", className: "btn btn-sm btn-secondary", disabled: !/^https?:\/\//i.test(paste.trim()) }, "Use URL")),
+        h("div", { className: "cu-cov-tool cu-cov-toolfile" },
+          h("input", { type: "file", accept: "image/*", ref: fileRef, style: { display: "none" }, onChange: upload }),
+          h("button", { type: "button", className: "btn btn-sm btn-secondary", onClick: () => fileRef.current && fileRef.current.click() }, "Upload file…"))),
+
+      h("div", { className: "cu-cov-status" }, webChip, pngBox, status),
+
+      h("div", { className: "cu-cov-grid cu-cov-imgs" + (A.logo ? " cu-cov-logos" : "") },
+        images.map((x) => h(Tile, { key: x.url, url: x.url, label: x.src, title: `${x.src}: ${x.entry}`, logo: A.logo,
+          onPick: () => setPick({ url: x.url, source: `${x.src} (${x.entry}): ${x.url}` }) }))),
+      sources && sources.length && !images.length && sources.every((s) => s.status !== "loading")
+        ? h("div", { className: "cu-cov-muted mt-2" }, "No images yet. Pick one of the near results below, try Web, or search for another name.") : null,
+
+      web ? h("div", { className: "cu-cov-web" },
+        h("h5", null, "Web", h("span", { className: "cu-cov-muted cu-cov-small" },
+          web.status === "loading" ? " searching…" : web.status === "error" ? ""
+            : ` · "${webQuery}"${png ? " · PNG only" : ""} · ${webShown.length} shown`
+              + (web.skipped + Object.keys(webHidden).length ? `, ${web.skipped + Object.keys(webHidden).length} too small or blocked` : ""))),
+        web.status === "error" ? h("div", { className: "cu-cov-err" }, web.error) : null,
+        h("div", { className: "cu-cov-grid" + (A.logo ? " cu-cov-logos" : "") }, web.images.map((x) => h(Tile, { key: x.url, url: x.url, min: webMin, logo: A.logo,
+          label: shortUrl(x.page || x.url), title: `${x.title || ""}\n${x.page || x.url}`,
+          onHidden: (u) => setWebHidden((m) => (m[u] ? m : Object.assign({}, m, { [u]: true }))),
+          onPick: () => setPick({ url: x.url, source: `Web (${shortUrl(x.page || x.url)}): ${x.url}` }) }))),
+        web.status === "done" && !webShown.length ? h("div", { className: "cu-cov-muted" },
+          `No web images big enough (at least ${minText}${png ? ", PNG" : ""}). Try another search name${png ? ", untick PNG only" : ""}, or lower the minimum in ⚙ Settings.`) : null) : null,
+
+      nearSources.length ? h("div", { className: "cu-cov-near" },
+        h("h5", null, "Near results"),
+        nearSources.map(([s, i]) => h("div", { key: s.src.name, className: "cu-cov-nearsrc" },
+          h("div", { className: "cu-cov-nearname" }, s.src.name),
+          h("div", { className: "cu-cov-nearrow" }, s.near.map((r, k) => {
+            const st = s.loaded[k];
+            const img = (r.images || [])[0];
+            return h("button", { key: k, type: "button", className: "cu-cov-nearcard" + (st ? " active" : "") + (A.logo ? " cu-cov-nearlogo" : ""),
+              disabled: !!st, onClick: () => loadNear(i, s, r, k) },
+              img ? h("img", { src: img, alt: "", referrerPolicy: "no-referrer", loading: "lazy" }) : h("div", { className: "cu-cov-noimg" }, "no image"),
+              h("div", { className: "cu-cov-nearinfo" },
+                h("strong", null, r.name),
+                h("div", { className: "cu-cov-muted" }, A.nearInfo(r)),
+                st ? h("div", { className: "cu-cov-muted" }, st === "loading" ? "loading…" : st === "empty" ? "no images" : "added above") : null));
+          }))))) : null,
+
+      h("div", { className: "cu-cov-hist" },
+        h("div", { className: "cu-cov-histhead" },
+          h("h5", null, "Previously used"),
+          history && history.length ? (clearAsk
+            ? h("span", null, "Delete all saved images? ",
+              h("button", { type: "button", className: "btn btn-sm btn-danger", onClick: clearHist }, "Clear all"), " ",
+              h("button", { type: "button", className: "btn btn-sm btn-secondary", onClick: () => setClearAsk(false) }, "Cancel"))
+            : h("button", { type: "button", className: "btn btn-sm btn-outline-secondary", onClick: () => setClearAsk(true) }, "Clear all")) : null),
+        histErr ? h("div", { className: "cu-cov-err" }, histErr) : null,
+        history == null ? h("div", { className: "cu-cov-muted" }, "Loading…")
+          : !history.length ? h("div", { className: "cu-cov-muted cu-cov-small" }, `None yet. When you replace this ${A.noun}'s image, the old one is kept here.`)
+            : h("div", { className: "cu-cov-grid" + (A.logo ? " cu-cov-logos" : "") }, history.map((x) => h(Tile, { key: x.file, url: x.data, logo: A.logo,
+              label: fmtStamp(x.saved), title: x.source || "Saved earlier image",
+              onPick: () => setPick({ url: x.data, source: "Previously used: " + (x.source || fmtStamp(x.saved)) }),
+              onRemove: () => removeHist(x.file) })))),
+
+      pick ? h(Confirm, { A, p, pick, onCancel: () => setPick(null), onSaved }) : null);
+  }
+
+  window.CleanupCoverart = { Modify, Confirm, Tile, setCover, undoPick, ids, close, matchWhy, shortUrl, plural };
+})();

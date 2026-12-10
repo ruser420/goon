@@ -2,7 +2,8 @@
 web.py - web image search through the user's own SearXNG server (Settings > SearXNG server).
 Called by backend.py for mode "web.<action>". The page passes the settings in.
 
-  search   images for a search          args: url, query, count, min_height, gifs ("true" = GIFs only,
+  search   images for a search          args: url, query, count, min_height, min_width,
+                                              png ("true" = PNGs only), gifs ("true" = GIFs only,
                                               else GIFs are left out)
   test     can Stash reach the server?   args: url
 """
@@ -49,12 +50,19 @@ def _is_gif(r):
     return "gif" in fmt or bool(re.search(r"\.gif($|\?)", str(r.get("img_src") or ""), re.I))
 
 
+def _is_png(r):
+    fmt = str(r.get("img_format") or "").lower()
+    return "png" in fmt or bool(re.search(r"\.png($|\?)", str(r.get("img_src") or ""), re.I))
+
+
 def search(args):
     query = " ".join(str(args.get("query") or "").split())
     if not query:
         raise RuntimeError("Nothing to search for")
     count = max(1, min(100, int(args.get("count") or 20)))
     min_h = int(args.get("min_height") or 0)
+    min_w = int(args.get("min_width") or 0)
+    png = str(args.get("png")).lower() == "true"
     gifs = str(args.get("gifs")).lower() == "true"
     out, seen, skipped = [], set(), 0
     for page in (1, 2, 3, 4):
@@ -68,7 +76,9 @@ def search(args):
             if _is_gif(r) != gifs:
                 continue
             w, h = _size(r.get("resolution"))
-            if h is not None and min_h and h < min_h:
+            if png and not _is_png(r):
+                continue
+            if (h is not None and min_h and h < min_h) or (w is not None and min_w and w < min_w):
                 skipped += 1
                 continue
             out.append({"url": src, "width": w, "height": h, "page": r.get("url") or "",

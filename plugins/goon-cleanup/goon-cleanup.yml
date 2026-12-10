@@ -1,6 +1,6 @@
 name: Goon Cleanup
 description: Review and clean up tags, scenes, performers and studios - merge, keep, organize.
-version: 1.0.5
+version: 1.0.6
 
 exec:
   - python
@@ -13,6 +13,7 @@ ui:
   javascript:
     - dist/goon-cleanup.js
     - dist/sections/settings.js
+    - dist/sections/coverart.js
     - dist/sections/scenes.js
     - dist/sections/scenes-review.js
     - dist/sections/scenes-modify.js
@@ -24,12 +25,14 @@ ui:
     - dist/sections/studios.js
     - dist/sections/studios-review.js
     - dist/sections/studios-modify.js
+    - dist/sections/studios-coverart.js
     - dist/sections/tags.js
     - dist/sections/tags-review.js
     - dist/sections/tags-merge.js
     - dist/sections/tags-hierarchy.js
   css:
     - dist/goon-cleanup.css
+    - dist/sections/coverart.css
     - dist/sections/scenes.css
     - dist/sections/performers.css
     - dist/sections/studios.css

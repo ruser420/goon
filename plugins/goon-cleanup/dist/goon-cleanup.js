@@ -83,13 +83,15 @@
 
   // Cleanup's settings (only on its own ⚙ page - kept in Stash's plugin settings store, not
   // listed on Settings > Plugins), with their defaults
-  const SETTINGS_DEFAULTS = { searxngUrl: "", webSearchWords: "nude photoshoot", webMinHeight: 600, webResults: 20 };
+  const SETTINGS_DEFAULTS = { searxngUrl: "", webSearchWords: "nude photoshoot", webMinHeight: 600, webResults: 20,
+    studioSearchWords: "logo", studioMinWidth: 300, studioPngOnly: true };
   async function getSettings() {
     const c = await getConfig();
     const out = {};
     for (const [k, d] of Object.entries(SETTINGS_DEFAULTS)) {
       const v = c[k];
       if (typeof d === "number") out[k] = v === "" || v == null || isNaN(Number(v)) || Number(v) <= 0 ? d : Number(v);
+      else if (typeof d === "boolean") out[k] = v == null || v === "" ? d : (v === true || v === "true");
       else out[k] = v == null ? d : String(v);
     }
     return out;

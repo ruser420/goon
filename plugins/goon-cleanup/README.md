@@ -10,22 +10,25 @@ source. Paths below are **inside the Stash container**.
 
 - Stash with Python 3 available to plugins (no extra Python modules needed).
 - Fill from… and Coverart use the stash-boxes you have set up in Stash (StashDB, PornDB, …).
-- Coverart's Web source needs your own SearXNG server (Settings above).
+- Coverart's Web source needs your own SearXNG server (Settings below).
   Name scrapers (AdultEmpire, Freeones, IAFD) are not used.
 
 ## Settings
 
 Only on Cleanup's own **⚙ Settings** page (right end of the page bar, `/cleanup/settings`;
 **✕ Close** or Esc returns to the page you were on). Nothing is listed on Stash's Settings >
-Plugins page. Tabs across the top (the last one used is remembered): **SearXNG**. Every change
-saves on its own ("Saved." next to Close).
+Plugins page. Tabs across the top (the last one used is remembered): **SearXNG** (sections
+Server, Performers, Studios). Every change saves on its own ("Saved." next to Close).
 
 | Setting | What it does | Default |
 |---|---|---|
 | SearXNG Server | your SearXNG server as Stash reaches it, e.g. `http://searxng:8080` (its json format must be on); **Test** checks it | empty = web search off |
 | Web Search Words | added to every performer web search | nude photoshoot |
 | Web Image Minimum Height | smaller web images are hidden (pixels) | 600 |
-| Web Results | web images per search (1-100) | 20 |
+| Web Results | web images per search, performers and studios (1-100) | 20 |
+| Studio Search Words | added to every studio web search | logo |
+| Studio Minimum Width | narrower studio web images are hidden (pixels) | 300 |
+| Studio PNG Only | Studios › Coverart's **PNG only** box starts ticked (see-through logos are usually PNGs) | on |
 
 Each Review page's
 **★ Make default** saves that page's whole sidebar (quick view, sort and direction, every filter;
@@ -38,7 +41,7 @@ goes back to it.
 |---|---|
 | Scenes | Review, Files (under construction) |
 | Performers | Review, Coverart |
-| Studios | Review |
+| Studios | Review, Coverart |
 | Tags | Review, Hierarchy |
 
 Addresses look like `http://<your-stash>/cleanup/tags/review`.
@@ -156,6 +159,19 @@ Find and set performer images.
   Modify. **Undo** (in the note after saving, and in ⓘ) puts the last earlier image back.
 - The history starts with Coverart: images replaced elsewhere aren't kept.
 
+### Studios › Coverart
+
+Find and set studio logos. Same layout and Modify as Performers › Coverart, with these differences:
+- Sidebar: quick views No image (default), Recently added, Most scenes, Has image, All studios;
+  rating, scenes and parent / sub-studios filters; sort Name, Added, Scenes, Rating, O's, Plays.
+- Wide cards; logos are shown whole on a light background, so see-through PNGs stay visible.
+- Each stash-box gives one logo per studio. A studio already linked by Stash ID is looked up by
+  that ID as well as by name.
+- **Web** searches "<name> <Studio Search Words>". A **PNG only** box next to the Web chip keeps
+  just PNG files (ticked by default, Settings > Studio PNG Only); changing it re-runs the search.
+  Images narrower than Studio Minimum Width are hidden.
+- Replaced logos are kept in `coverart/studios/<id>/` for Undo and Previously used.
+
 ### Studios › Review
 
 Same layout as Performers. All studios load at once; plays are added up from scenes.
@@ -198,6 +214,7 @@ Kept outside the plugin folder, so updates and reinstalls never touch it:
 /plugins/data/global/query_me.txt                 search list shared with Goon Browser
 /plugins/data/global/review_me.txt                "needs review" list
 /plugins/data/goon/goon-cleanup/coverart/performers/<id>/
+/plugins/data/goon/goon-cleanup/coverart/studios/<id>/
                                                   earlier images (for Undo / Previously used),
                                                   index.json (where each came from), current.json
 ```
@@ -221,7 +238,9 @@ dist/goon-cleanup.css    (styles for the page frame)
 dist/sections/settings.js  ⚙ Settings page
 dist/sections/*.js/.css  one file pair per category
 dist/sections/tags-*.js  one file per Tags page (tags.js = shared tag data)
+dist/sections/coverart.js/.css  Coverart parts shared by Performers and Studios (Modify, Confirm)
 dist/sections/performers-coverart.js  Performers › Coverart
+dist/sections/studios-coverart.js     Studios › Coverart
 scripts/backend.py       dispatcher: mode "<section>.<action>"
 scripts/common.py        shared server helpers (log file, Stash GraphQL)
 scripts/sections/*.py    server code per category (review.py: review_me.txt, web.py: SearXNG)
