@@ -9,19 +9,21 @@ source. Paths below are **inside the Stash container**.
 ## Requirements
 
 - Stash with Python 3 available to plugins (no extra Python modules needed).
-- Fill from… uses the stash-boxes and performer scrapers you already have set up in Stash.
+- Fill from… and Coverart use the stash-boxes you have set up in Stash (StashDB, PornDB, …).
+  Name scrapers (AdultEmpire, Freeones, IAFD) are not used.
 
 ## Settings
 
 Goon Cleanup has no settings of its own on the Settings > Plugins page. Each Review page's
-**★ Make default** saves that page's starting view in Stash's plugin settings; everything else
-opens fresh every time.
+**★ Make default** saves that page's whole sidebar (quick view, sort and direction, every filter;
+not the search box) in Stash's plugin settings, and the page opens that way. **Reset filters**
+goes back to it.
 
 ## Pages
 
 | Category | Pages |
 |---|---|
-| Scenes | Review |
+| Scenes | Review, Files (under construction) |
 | Performers | Review, Coverart |
 | Studios | Review |
 | Tags | Review, Hierarchy |
@@ -30,11 +32,16 @@ Addresses look like `http://<your-stash>/cleanup/tags/review`.
 
 Everywhere: **Save changes** (and Fill from's **Update performer**) saves and closes the Modify panel.
 
+Every Modify panel has a **Needs review** tickbox (saves straight away to
+`/plugins/data/global/review_me.txt`, format in the
+[repo README](../../README.md#review_metxt---the-needs-review-list)), and every Review page has a
+**Needs review** filter that shows only the listed items.
+
 ### Tags › Review
 
 Quick views (Recently added - the default -, Few scenes, Possible duplicates, Unused, Most used, Most O's, Most watched,
-No image, All tags), filters and sort in the sidebar. "Make default" saves the current
-view, the few-scenes number and the Kept filter in Stash's plugin settings; everything else opens fresh.
+No image, All tags), filters and sort in the sidebar. "Make default" saves the whole
+sidebar (view, few-scenes number, sort, every filter incl. Kept).
 O's and plays are added up from your scenes (tags don't store them).
 
 Row actions:
@@ -48,8 +55,7 @@ Row actions:
   - Name, aliases and description, saved with "Save changes" (closes the panel).
   - Delete tag (bottom right) - asks first. Can't be undone.
 - **Keep** (inside ⓘ) - your own mark (a "cleanup_keep" custom field on the tag), never set
-  automatically. Kept rows have a light green tint. The Kept filter (Any / Only kept / Not kept,
-  saved with Make default) shows everything, just the kept ones, or just the rest.
+  automatically. Kept rows have a light green tint. The Kept filter (Any / Only kept / Not kept) shows everything, just the kept ones, or just the rest.
 - **Unused** lists tags with 0 scenes, except parent tags that have sub-tags.
 
 ### Tags › Hierarchy
@@ -65,7 +71,7 @@ Row actions:
 
 Same layout as Tags › Review. Stash does the sorting, filtering and paging.
 - Quick views: Recently added (default), Most O's, Most plays, Largest file, All scenes;
-  ▲/▼ next to the active view reverses it. "Make default" saves view, direction and per page.
+  ▲/▼ next to the active view reverses it. Make default saves the whole sidebar.
 - Filters: length from–to (minutes), rating from–to (stars) or Unrated only, Organized,
   Studio, Tags, Performers (Any / Has / None), **Has tags** (pick tags; All or Any of them) and
   **Doesn't have tags** (hides scenes with any of them). Sub-tags aren't included. Sort, per page (100 / 250 / 500 / 1000).
@@ -83,8 +89,9 @@ Same layout as Tags › Review. Stash does the sorting, filtering and paging.
 
 Same layout as Tags › Review. All performers load at once; plays are added up from scenes.
 - Quick views: Recently added (default), Few scenes (≤ N), Most scenes, Most O's, Most plays,
-  Highest rated, Favorites, All performers; ▲/▼ reverses the active view; Make default saves
-  view, direction and the few-scenes number.
+  Highest rated, Favorites, **Unorganized** (only a name - a rating is allowed - and nothing
+  else: no aliases, gender, birthday, country, ethnicity, image, tags, URLs, details, body
+  fields or Stash ID), All performers; ▲/▼ reverses the active view.
 - Filters: gender F / T / M / N (T = trans male or female, N = not set, intersex, non-binary),
   age from–to, rating from–to or Unrated only, scenes min–max, country (full names), ethnicity,
   image, favorites only.
@@ -93,8 +100,8 @@ Same layout as Tags › Review. All performers load at once; plays are added up 
   buttons Modify and **Query** (pop-up: Find scenes / Find new scenes / Update performer card,
   each tick saves to query_me.txt straight away; when set the button gets a blue outline and a
   small count).
-- **Fill from…** (top of Modify): pick a source (your stash-boxes: StashDB, PornDB, … and performer
-  scrapers: AdultEmpire, Freeones, IAFD, …), search, pick a result. One screen lists every field
+- **Fill from…** (top of Modify): pick a source (your stash-boxes: StashDB, PornDB, …), search,
+  pick a result. One screen lists every field
   with a tickbox: new values ticked, empty ones unticked (tick = clear), same ones greyed; check all;
   aliases / URLs / tags add (or Replace); tags you don't have: Merge… (adds the name as an alias of a
   tag you pick) or Create; image = their first one; Stash ID for stash-box sources. A replaced
@@ -111,13 +118,14 @@ Same layout as Tags › Review. All performers load at once; plays are added up 
 
 Find and set performer images.
 - Sidebar: search, quick views (No image - the default -, Recently added, Most scenes, Has image,
-  All performers; ▲/▼; Make default), gender, scenes and favorites filters, sort.
+  All performers; ▲/▼; Make default), gender, rating, scenes and favorites filters, sort (Name,
+  Added, Scenes, Rating, Age, O's, Plays).
 - Grid of cards: image, name, scene count, **ⓘ** (details, and "Undo last image change" when
   there is a saved earlier image) and **Modify**.
 - **Modify** takes the place of the grid (← Back or Esc returns to it):
   - Top: **Search** (the performer's name; change it and search again, e.g. for an alias),
     **Paste image URL** and **Upload file**.
-  - It searches every stash-box and performer scraper set up in Stash straight away. A source
+  - It searches every stash-box set up in Stash straight away. A source
     with an exact or very close match (name or alias, ignoring case, spaces and punctuation; or
     already linked by Stash ID) shows that entry's images in one grid, labelled with the source
     and size. A source without one lists its **Near results**: click one to add its images.
@@ -168,11 +176,14 @@ Kept outside the plugin folder, so updates and reinstalls never touch it:
 ```
 /plugins/data/goon/goon-cleanup/cleanup_log.txt   every change (tags, scenes, performers, studios)
 /plugins/data/global/query_me.txt                 search list shared with Goon Browser
+/plugins/data/global/review_me.txt                "needs review" list
 /plugins/data/goon/goon-cleanup/coverart/performers/<id>/
                                                   earlier images (for Undo / Previously used),
                                                   index.json (where each came from), current.json
 ```
 "Make default" choices are kept in Stash's own plugin settings.
+
+The log also gets REVIEW+ / REVIEW- lines for the Needs review tickbox.
 
 ## Troubleshooting
 

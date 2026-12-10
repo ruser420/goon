@@ -182,6 +182,7 @@
           h("div", null, h("h5", null, "Modify studio"),
             h("small", { className: "cu-studio-muted" }, `${st.name} · ${plural(st.scenes, "scene")}`)),
           h("button", { type: "button", className: "btn btn-sm btn-secondary", disabled: locked, onClick: onClose }, "Close")),
+        h(window.Cleanup.ReviewTick, { kind: "studio", name: st.name }),
         h(MergeBox, { key: "m" + st.id, st, list, onMerged, setLocked }),
         h(EditBox, { key: "e" + st.id, st, list, onSaved }),
         h(DeleteBox, { key: "d" + st.id, st, onDeleted, setLocked })));

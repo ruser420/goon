@@ -12,7 +12,12 @@
   // ---------------------------------------------------------- loading --
 
   const FIELDS = `id name disambiguation urls gender birthdate country ethnicity alias_list favorite
-    tags { id name } image_path scene_count o_counter rating100 details created_at`;
+    tags { id name } image_path scene_count o_counter rating100 details created_at
+    death_date hair_color eye_color height_cm weight measurements fake_tits tattoos piercings career_start career_end
+    penis_length circumcised stash_ids { stash_id }`;
+  // filled in on an "Unorganized" performer = none of these (a rating and favorite are fine)
+  const OTHER = ["death_date", "hair_color", "eye_color", "height_cm", "weight", "measurements", "fake_tits", "tattoos",
+    "piercings", "career_start", "career_end", "penis_length", "circumcised"];
 
   // every performer, in the shape the pages use
   P.loadPerformers = async function loadPerformers() {
@@ -28,7 +33,13 @@
   };
 
   P.shape = function shape(p, missing) {
+    const hasImage = missing ? !missing.has(p.id) : !/default=true/.test(p.image_path || "");
+    const filled = (v) => v != null && String(v).trim() !== "";
+    const unorganized = !hasImage && !(p.alias_list || []).length && !p.gender && !p.birthdate && !p.country && !p.ethnicity
+      && !(p.tags || []).length && !(p.urls || []).length && !p.details && !p.disambiguation && !(p.stash_ids || []).length
+      && !OTHER.some((k) => filled(p[k]));
     return {
+      unorganized,
       id: p.id,
       name: p.name,
       disambiguation: p.disambiguation || "",
@@ -43,7 +54,7 @@
       favorite: !!p.favorite,
       tags: p.tags || [],
       imagePath: p.image_path || "",
-      hasImage: missing ? !missing.has(p.id) : !/default=true/.test(p.image_path || ""),
+      hasImage,
       scenes: p.scene_count || 0,
       os: p.o_counter || 0,
       rating: p.rating100 == null ? null : p.rating100,

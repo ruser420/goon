@@ -16,6 +16,8 @@ DATA_DIR = os.environ.get("GOON_CLEANUP_DATA", "/plugins/data/goon/goon-cleanup"
 LOG_FILE = os.path.join(DATA_DIR, "cleanup_log.txt")
 # Shared with Goon Browser.
 QUERY_FILE = os.environ.get("GOON_QUERY_FILE", "/plugins/data/global/query_me.txt")
+# "Needs review" list, one item per line "TYPE | NAME" (Cleanup's Modify tickboxes).
+REVIEW_FILE = os.environ.get("GOON_REVIEW_FILE", "/plugins/data/global/review_me.txt")
 
 
 def version():
@@ -294,3 +296,67 @@ def cover_action(kind, action, args):
             _write_json(cur_file, {"source": str(args.get("source") or "")})
         return _read_json(cur_file, {"source": ""})
     raise RuntimeError(f"Unknown coverart action: {action}")
+
+
+# ------------------------------------------------------------- review_me.txt --
+#   # review_me.txt - one item per line:  TYPE | NAME
+#
+#   scene | Example Title
+#   performer | Jane Doe
+# The "#" lines are the user's: kept exactly. Lines are added / removed only by a Modify
+# tickbox. One line per TYPE + NAME (case ignored).
+REVIEW_HEADER = "# review_me.txt - one item per line:  TYPE | NAME"
+REVIEW_KINDS = ("scene", "performer", "tag", "studio")
+
+
+def _read_review(path):
+    head, entries = [], []
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            for raw in f:
+                line = raw.rstrip("\n")
+                if not line.strip():
+                    continue
+                if line.strip().startswith("#"):
+                    head.append(line)
+                    continue
+                kind, sep, name = line.partition("|")
+                entries.append([kind.strip().lower(), " ".join(name.split())] if sep else [None, line])
+    return head, entries
+
+
+def review_list(kind, path=None):
+    """Names (as written) on the TYPE lines of review_me.txt."""
+    _, entries = _read_review(path or REVIEW_FILE)
+    return [n for k, n in entries if k == kind]
+
+
+def review_set(kind, name, on, path=None):
+    """Add (on) or remove one TYPE | NAME line. -> {"status", "names"}"""
+    path = path or REVIEW_FILE
+    kind = str(kind).strip().lower()
+    name = " ".join(str(name).replace("|", " ").split())
+    if kind not in REVIEW_KINDS or not name:
+        raise RuntimeError("Nothing to mark for review")
+    head, entries = _read_review(path)
+    hit = next((e for e in entries if e[0] == kind and e[1].lower() == name.lower()), None)
+    status = "exists" if on and hit else "missing" if not on and not hit else ""
+    if not status:
+        if on:
+            entries.append([kind, name])
+            status = "added"
+        else:
+            entries.remove(hit)
+            status = "removed"
+        out = list(head) if head else [REVIEW_HEADER]
+        out.append("")
+        out += [n if k is None else f"{k} | {n}" for k, n in entries]
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as f, open(path + ".bak", "w", encoding="utf-8") as b:
+                b.write(f.read())
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write("\n".join(out) + "\n")
+        os.replace(tmp, path)
+    return {"status": status, "names": [n for k, n in entries if k == kind]}

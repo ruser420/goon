@@ -185,6 +185,7 @@
             h("h5", null, "Modify tag"),
             h("small", { className: "cu-tags-muted" }, `${tag.name} · ${plural(tag.scenes, "scene")}`)),
           h("button", { type: "button", className: "btn btn-sm btn-secondary", disabled: busy || locked, onClick: onClose }, "Close")),
+        h(window.Cleanup.ReviewTick, { kind: "tag", name: tag.name }),
         body, edit, del));
   };
 })();

@@ -26,7 +26,7 @@ The plugins keep their data outside their install folders, so updates and reinst
 touch it (paths inside the Stash container):
 
 ```
-/plugins/data/global/              shared by all goon plugins (query_me.txt)
+/plugins/data/global/              shared by all goon plugins (query_me.txt, review_me.txt)
 /plugins/data/goon/goon-browser/
 /plugins/data/goon/goon-cleanup/
 ```
@@ -63,6 +63,27 @@ scene | Jane Doe - Mary Roe -- Example Title | 86
 | 60, 61, 62 | Goon Cleanup (Performers) | find scenes, find new scenes, update performer card |
 | 70, 71, 72 | Goon Cleanup (Studios) | find scenes, find new scenes, update studio card |
 | 86 | Goon Cleanup (Scenes) | scene from cleanup review |
+
+## review_me.txt - the "needs review" list
+
+`/plugins/data/global/review_me.txt` lists items to look at again. Goon Cleanup's **Needs
+review** tickbox (in every Modify panel) adds or removes a line, and each Review page's
+**Needs review** filter shows only the listed items.
+
+```
+# review_me.txt - one item per line:  TYPE | NAME
+
+scene | Example Title
+performer | Jane Doe
+tag | Example Tag
+studio | example-studio.com
+```
+
+- **TYPE**: `scene`, `performer`, `tag` or `studio`. **NAME**: the item's name (a scene
+  without a title: its file name). No identifiers.
+- One line per TYPE + NAME (case ignored). Two scenes with the same title both count as listed.
+- The `#` lines belong to you: plugins never change or add to them. Lines change only when you
+  tick or untick the box. Every write keeps the previous version as `review_me.txt.bak`.
 
 ## Repo layout
 

@@ -86,6 +86,13 @@ The format is described in the repo README ("query_me.txt"). Rules for every plu
 - Identifiers in use: 60-62 performer, 70-72 studio, 86 scene (Cleanup). A new plugin picks
   an unused range and adds it to the repo README's table.
 
+### 6b. The "needs review" list: /plugins/data/global/review_me.txt
+
+Format in the repo README ("review_me.txt"): `TYPE | NAME`, no identifiers. Same rules as
+query_me.txt: `#` lines are the user's, one line per TYPE + NAME (case ignored), lines change
+only by a user action (Cleanup's Needs review tickbox), `.bak` + `.tmp` on every write.
+TYPEs in use: scene, performer, tag, studio (Cleanup).
+
 ## 7. README of a plugin (same sections, same order)
 
 `# Goon <Name>` - what it does + which button opens it - "Shown in Stash as ... (id ...)" -

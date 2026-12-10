@@ -184,6 +184,65 @@
         h("div", { className: "cu-qmuted cu-qsmall" }, "Saved to query_me.txt for Goon Browser.")));
   }
 
+  // --------------------------------------------- saved page defaults --
+  // "Make default" keeps a page's whole sidebar (quick view, sort, every filter) as one JSON value
+  // in Stash's plugin settings:  Cleanup.readDefault(cfg, key) -> object | null,
+  // Cleanup.saveDefault(key, obj).  Same state check: Cleanup.sameState(a, b).
+  function readDefault(cfg, key) {
+    const v = cfg && cfg[key];
+    if (!v) return null;
+    if (typeof v === "object") return v;
+    try { return JSON.parse(v); } catch (e) { return null; }
+  }
+  async function saveDefault(key, obj) { await setConfig({ [key]: JSON.stringify(obj) }); }
+  const sameState = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+  // --------------------------------------------------- review_me.txt --
+  // Shared "needs review" list (/plugins/data/global/review_me.txt): "scene | Example Title".
+  // Every page and Modify panel sees the same list; a change re-draws everything using it.
+  //   Cleanup.useReview(kind) -> Set of lowercase names (null while loading)
+  //   h(Cleanup.ReviewTick, { kind, name })  "Needs review" tickbox, saves straight away
+  //   Cleanup.reviewKey(name)  how names are compared
+  const reviewSets = {};
+  const reviewSubs = new Set();
+  const reviewKey = (s) => String(s || "").split(/\s+/).filter(Boolean).join(" ").toLowerCase();
+  function reviewStore(kind, names) {
+    reviewSets[kind] = new Set((names || []).map(reviewKey));
+    reviewSubs.forEach((f) => f());
+    return reviewSets[kind];
+  }
+  async function reviewLoad(kind) { return reviewStore(kind, await op("review.list", { kind })); }
+  async function reviewSet(kind, name, on) {
+    const r = await op("review.set", { kind, name, on: on ? "true" : "false" });
+    return reviewStore(kind, r.names);
+  }
+  function useReview(kind) {
+    const [, tick] = useState(0);
+    useEffect(() => {
+      const f = () => tick((n) => n + 1);
+      reviewSubs.add(f);
+      reviewLoad(kind).catch((e) => console.warn("[Goon Cleanup] review list", e));
+      return () => { reviewSubs.delete(f); };
+    }, [kind]);
+    return reviewSets[kind] || null;
+  }
+  function ReviewTick({ kind, name, className }) {
+    const set = useReview(kind);
+    const [busy, setBusy] = useState(false);
+    const [err, setErr] = useState(null);
+    const on = !!(set && set.has(reviewKey(name)));
+    async function toggle(v) {
+      setBusy(true); setErr(null);
+      try { await reviewSet(kind, name, v); } catch (e) { setErr(e.message); }
+      setBusy(false);
+    }
+    return h("div", { className: "cu-review-tick " + (className || "") },
+      h("label", { title: "Listed in review_me.txt" },
+        h("input", { type: "checkbox", checked: on, disabled: busy || !set, onChange: (e) => toggle(e.target.checked) }),
+        " Needs review", busy ? h("span", { className: "cu-review-muted" }, " saving…") : null),
+      err ? h("div", { className: "cu-review-err" }, err) : null);
+  }
+
   function UnderConstruction({ title }) {
     return h("div", { className: "cu-construction" },
       h("div", { className: "cu-construction-icon" }, "🚧"),
@@ -281,6 +340,7 @@
     PLUGIN_ID, BASE, React, h,
     gql, op, getConfig, setConfig, navigate, usePath, Link, UnderConstruction, ErrorBoundary,
     NamePicker, searchNames, createTag, QueryPopup,
+    readDefault, saveDefault, sameState, useReview, ReviewTick, reviewKey, reviewLoad, reviewSet,
   };
 
   api.register.route(BASE, CleanupPage);

@@ -1,8 +1,7 @@
 /*
  * Cleanup - Performers: "Fill from…" (top of the Modify panel).
  *
- * Pick a source (your Stash's stash-boxes: StashDB, PornDB, ... and performer scrapers:
- * AdultEmpire, Freeones, IAFD, ...), search by name, pick a result, then one screen lists every
+ * Pick a source (your Stash's stash-boxes: StashDB, PornDB, ...), search by name, pick a result, then one screen lists every
  * field with a tickbox:
  *   - new, different value -> ticked (replace)        - source has nothing -> unticked (tick = clear)
  *   - same value -> no tickbox                         - check all at the top
@@ -30,19 +29,14 @@
     height_cm weight penis_length circumcised measurements fake_tits tattoos piercings career_start career_end
     urls details tags { id name } stash_ids { endpoint stash_id } image_path`;
 
-  // sources in your Stash: stash-boxes first, then performer scrapers that search by name
+  // sources: the stash-boxes set up in Stash (StashDB, PornDB, ...). Name scrapers (AdultEmpire,
+  // Freeones, IAFD) are left out on purpose (user choice, 1.0.2).
   P.fillSources = async function fillSources() {
     const out = [];
     try {
       const d = await gql("{ configuration { general { stashBoxes { endpoint name } } } }");
       for (const b of d.configuration.general.stashBoxes || []) out.push({ kind: "box", endpoint: b.endpoint, name: b.name || b.endpoint });
     } catch (e) { /* no stash-boxes */ }
-    try {
-      const d = await gql("{ listScrapers(types: [PERFORMER]) { id name performer { supported_scrapes } } }");
-      for (const s of d.listScrapers || []) {
-        if (((s.performer && s.performer.supported_scrapes) || []).includes("NAME")) out.push({ kind: "scraper", id: s.id, name: s.name });
-      }
-    } catch (e) { /* no scrapers */ }
     return out;
   };
   const sourceInput = (src) => (src.kind === "box" ? { stash_box_endpoint: src.endpoint } : { scraper_id: src.id });

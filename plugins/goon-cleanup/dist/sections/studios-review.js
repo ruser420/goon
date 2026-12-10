@@ -25,11 +25,18 @@
     ["os", "O's"], ["rating", "Rating"]];
   const PAGE = 100;
   const DEFAULT_FEW = 3;
-  const CFG = { view: "studiosReviewView", dir: "studiosReviewDir", few: "studiosReviewFew" };
-  const BLANK = { rateMin: "", rateMax: "", unrated: false, scenesMin: "", scenesMax: "", family: "any", image: "any" };
+  const CFG = { all: "studiosReviewDefault", view: "studiosReviewView", dir: "studiosReviewDir", few: "studiosReviewFew" };
+  const BLANK = { rateMin: "", rateMax: "", unrated: false, scenesMin: "", scenesMax: "", family: "any", image: "any", review: false };
   const num = (v) => (v === "" || v == null || isNaN(Number(v)) ? null : Number(v));
   const plural = S.plural;
   const viewOf = (id) => VIEWS.find((v) => v.id === id) || VIEWS[0];
+  // one page state, always in the same shape (so "is this the default?" is a plain compare)
+  function snap(view, sort, few, f) {
+    const v = viewOf(view);
+    const k = sort && SORTS.some(([x]) => x === sort[0]) ? sort[0] : v.sort[0];
+    const dir = sort && (sort[1] === "asc" || sort[1] === "desc") ? sort[1] : v.sort[1];
+    return { view: v.id, sort: [k, dir], few: Math.max(1, num(few) || DEFAULT_FEW), f: Object.assign({}, BLANK, f || {}) };
+  }
 
   function inView(view, s, ctx) {
     switch (view) {
@@ -41,7 +48,8 @@
     }
   }
 
-  function passFilters(s, f) {
+  function passFilters(s, f, rv) {
+    if (f.review && !(rv && rv.has(window.Cleanup.reviewKey(s.name)))) return false;
     if (f.unrated) { if (s.rating != null) return false; }
     else {
       const rMin = num(f.rateMin), rMax = num(f.rateMax);
@@ -151,7 +159,8 @@
     const [f, setF] = useState(BLANK);
     const [search, setSearch] = useState("");
     const [shown, setShown] = useState(PAGE);
-    const [saved, setSaved] = useState({ view: "recent", dir: "desc", few: DEFAULT_FEW });
+    const [saved, setSaved] = useState(snap("recent", null, DEFAULT_FEW, BLANK));
+    const rv = C.useReview("studio");
     const [note, setNote] = useState(null);
     const [modify, setModify] = useState(null);
     const [queries, setQueries] = useState(new Map());
@@ -163,11 +172,16 @@
       let alive = true;
       C.getConfig().then((cfg) => {
         if (!alive) return;
-        const v = viewOf(cfg[CFG.view]).id;
-        const dir = cfg[CFG.dir] === "asc" || cfg[CFG.dir] === "desc" ? cfg[CFG.dir] : viewOf(v).sort[1];
-        const n = num(cfg[CFG.few]) || DEFAULT_FEW;
-        setSaved({ view: v, dir, few: n });
-        if (!touched.current) { setView(v); setSort([viewOf(v).sort[0], dir]); setFew(String(n)); }
+        const d = C.readDefault(cfg, CFG.all);
+        let st;
+        if (d) st = snap(d.view, d.sort, d.few, d.f);
+        else {   // older versions saved only view, direction and the few-scenes number
+          const v = viewOf(cfg[CFG.view]).id;
+          const dir = cfg[CFG.dir] === "asc" || cfg[CFG.dir] === "desc" ? cfg[CFG.dir] : viewOf(v).sort[1];
+          st = snap(v, [viewOf(v).sort[0], dir], cfg[CFG.few], BLANK);
+        }
+        setSaved(st);
+        if (!touched.current) apply(st);
       }).catch(() => {});
       S.queryList().then((m) => { if (alive) setQueries(m); }).catch(() => {});
       S.loadStudios().then((ls) => {
@@ -183,28 +197,31 @@
     const counts = useMemo(() => {
       if (!list) return {};
       const ctx = { few: fewN, plays };
-      return Object.fromEntries(VIEWS.map((v) => [v.id, list.filter((s) => inView(v.id, s, ctx) && passFilters(s, f) && matches(s, q)).length]));
-    }, [list, fewN, plays, f, q]);
+      return Object.fromEntries(VIEWS.map((v) => [v.id, list.filter((s) => inView(v.id, s, ctx) && passFilters(s, f, rv) && matches(s, q)).length]));
+    }, [list, fewN, plays, f, q, rv]);
     const rows = useMemo(() => {
       if (!list) return [];
       const ctx = { few: fewN, plays };
-      return sortRows(list.filter((s) => inView(view, s, ctx) && passFilters(s, f) && matches(s, q)), sort[0], sort[1], plays);
-    }, [list, view, fewN, plays, f, q, sort]);
+      return sortRows(list.filter((s) => inView(view, s, ctx) && passFilters(s, f, rv) && matches(s, q)), sort[0], sort[1], plays);
+    }, [list, view, fewN, plays, f, q, sort, rv]);
     useEffect(() => { setShown(PAGE); }, [view, fewN, f, q, sort]);
 
     const pickView = (id) => { touched.current = true; setView(id); setSort(viewOf(id).sort); };
     const setFilter = (patch) => setF((cur) => Object.assign({}, cur, patch));
     const flip = () => { touched.current = true; setSort([sort[0], sort[1] === "asc" ? "desc" : "asc"]); };
 
+    // Make default keeps the whole sidebar: quick view, sort, the few-scenes number and every filter
+    function apply(st) { setView(st.view); setSort(st.sort); setFew(String(st.few)); setF(st.f); }
+    const current = snap(view, sort, fewN, f);
     async function makeDefault() {
       setNote(null);
       try {
-        await C.setConfig({ [CFG.view]: view, [CFG.dir]: sort[1], [CFG.few]: fewN });
-        setSaved({ view, dir: sort[1], few: fewN });
-        setNote(`Default saved: ${viewOf(view).label}` + (view === "few" ? ` (≤ ${fewN})` : "") + `, ${sort[1] === "asc" ? "ascending" : "descending"}.`);
+        await C.saveDefault(CFG.all, current);
+        setSaved(current);
+        setNote(`Default saved: ${viewOf(view).label}` + (view === "few" ? ` (≤ ${fewN})` : "") + ", with the current sort and filters.");
       } catch (e) { setNote("Could not save the default: " + e.message); }
     }
-    const isDefault = saved.view === view && saved.dir === sort[1] && sort[0] === viewOf(view).sort[0] && (view !== "few" || saved.few === fewN);
+    const isDefault = C.sameState(current, saved);
 
     // ------------------------------------------------------- changes --
     // a studio's parent / children changed: refresh everything that mentions it
@@ -267,6 +284,9 @@
       h("div", { className: "cu-studio-seg" }, [["any", "Any"], ["has", "Has"], ["none", "None"]].map(([k, l]) => h("button", {
         key: k, type: "button", className: "btn btn-sm " + (f.image === k ? "btn-primary" : "btn-secondary"),
         onClick: () => setFilter({ image: k }) }, l))),
+      h("label", { className: "cu-studio-check mt-2" },
+        h("input", { type: "checkbox", checked: f.review, onChange: (e) => setFilter({ review: e.target.checked }) }), " Needs review",
+        h("span", { className: "cu-studio-count" }, rv ? ` (${rv.size})` : "")),
       h("label", { className: "cu-studio-label" }, "Sort"),
       pair(
         h("select", { className: "form-control form-control-sm", value: sort[0],
@@ -275,7 +295,7 @@
         h("button", { type: "button", className: "btn btn-sm btn-secondary cu-studio-dirbtn", title: "Reverse", onClick: flip },
           sort[1] === "asc" ? "▲" : "▼")),
       h("button", { type: "button", className: "btn btn-sm btn-outline-secondary w-100 mt-3",
-        onClick: () => { setF(BLANK); setSearch(""); setSort(viewOf(view).sort); } }, "Reset filters"));
+        title: "Back to your saved default", onClick: () => { apply(saved); setSearch(""); } }, "Reset filters"));
 
     // ---------------------------------------------------------- main --
     let main;

@@ -1,6 +1,6 @@
 /*
  * Cleanup - Performers: "Modify" side panel (same look as the Tags and Scenes ones).
- *   Fill from…: stash-box / scraper search -> tick the fields to take (performers-fill.js).
+ *   Fill from…: stash-box search -> tick the fields to take (performers-fill.js).
  *   Edit: name, aliases, gender, birthday, country, ethnicity, rating, tags, favorite -> Save changes
  *   (closes the panel).
  *   Merge into: recommended performers (more scenes first, then fewer), search, confirm.
@@ -232,6 +232,7 @@
           h("div", null, h("h5", null, "Modify performer"),
             h("small", { className: "cu-perf-muted" }, `${p.name} · ${plural(p.scenes, "scene")}`)),
           h("button", { type: "button", className: "btn btn-sm btn-secondary", disabled: locked, onClick: onClose }, "Close")),
+        h(window.Cleanup.ReviewTick, { kind: "performer", name: p.name }),
         P.FillBox ? h(P.FillBox, { key: "f" + p.id, p, onSaved, setLocked }) : null,
         h(EditBox, { key: "e" + JSON.stringify([p.id, p.name, p.aliases, p.gender, p.birthdate, p.country, p.ethnicity, p.rating, p.favorite, p.tags.map((t) => t.id)]),
           p, list, onSaved }),

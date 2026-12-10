@@ -140,6 +140,7 @@
             h("h5", null, "Modify scene"),
             h("small", { className: "cu-scenes-muted" }, scene.name)),
           h("button", { type: "button", className: "btn btn-sm btn-secondary", disabled: locked, onClick: onClose }, "Close")),
+        h(window.Cleanup.ReviewTick, { kind: "scene", name: scene.name }),
         h(EditBox, { key: "e" + scene.id, scene, onSaved }),
         h(PlaysBox, { key: "p" + scene.id, scene, onPlays }),
         h(DeleteBox, { key: "d" + scene.id, scene, onDeleted, setLocked })));

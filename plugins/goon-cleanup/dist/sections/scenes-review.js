@@ -27,10 +27,17 @@
     ["filesize", "Size"], ["rating", "Rating"], ["o_counter", "O's"], ["play_count", "Plays"], ["organized", "Organized"]];
   const PER_PAGE = [100, 250, 500, 1000];
   const BLANK = { lenMin: "", lenMax: "", rateMin: "", rateMax: "", unrated: false, organized: "any", studio: "any", tags: "any", performers: "any",
-    hasTags: [], hasMode: "all", notTags: [] };
-  const CFG = { view: "scenesReviewView", dir: "scenesReviewDir", per: "scenesReviewPerPage" };
+    hasTags: [], hasMode: "all", notTags: [], review: false };
+  const CFG = { all: "scenesReviewDefault", view: "scenesReviewView", dir: "scenesReviewDir", per: "scenesReviewPerPage" };
   const plural = (n, w) => `${Number(n).toLocaleString()} ${w}${n === 1 ? "" : "s"}`;
   const viewOf = (id) => VIEWS.find((v) => v.id === id) || VIEWS[0];
+  // one page state, always in the same shape (so "is this the default?" is a plain compare)
+  function snap(view, sort, per, f) {
+    const v = viewOf(view);
+    const k = sort && SORTS.some(([x]) => x === sort[0]) ? sort[0] : v.sort[0];
+    const dir = sort && (sort[1] === "asc" || sort[1] === "desc") ? sort[1] : v.sort[1];
+    return { view: v.id, sort: [k, dir], per: PER_PAGE.includes(Number(per)) ? Number(per) : 100, f: Object.assign({}, BLANK, f || {}) };
+  }
 
   // ----------------------------------------------------------- pieces --
 
@@ -164,7 +171,11 @@
     const [f, setF] = useState(BLANK);
     const [search, setSearch] = useState("");
     const [q, setQ] = useState("");
-    const [saved, setSaved] = useState({ view: "recent", dir: "desc", per: 100 });
+    const [saved, setSaved] = useState(snap("recent", null, 100, BLANK));
+    const rv = C.useReview("scene");
+    const rvNames = f.review && rv ? [...rv].sort() : null;
+    const rvKey = rvNames ? rvNames.join("\n") : "";
+    const waitRv = f.review && !rv;   // the list waits for review_me.txt
     const [data, setData] = useState(props.initialData || null);   // { count, filesize, duration, scenes, page }
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
@@ -183,11 +194,16 @@
       if (props.initialData) return;
       C.getConfig().then((cfg) => {
         if (touched.current) return;
-        const v = viewOf(cfg[CFG.view]).id;
-        const dir = cfg[CFG.dir] === "asc" ? "asc" : cfg[CFG.dir] === "desc" ? "desc" : viewOf(v).sort[1];
-        const p = PER_PAGE.includes(Number(cfg[CFG.per])) ? Number(cfg[CFG.per]) : 100;
-        setSaved({ view: v, dir, per: p });
-        setView(v); setSort([viewOf(v).sort[0], dir]); setPer(p);
+        const d = C.readDefault(cfg, CFG.all);
+        let st;
+        if (d) st = snap(d.view, d.sort, d.per, d.f);
+        else {   // older versions saved only view, direction and per page
+          const v = viewOf(cfg[CFG.view]).id;
+          const dir = cfg[CFG.dir] === "asc" ? "asc" : cfg[CFG.dir] === "desc" ? "desc" : viewOf(v).sort[1];
+          st = snap(v, [viewOf(v).sort[0], dir], cfg[CFG.per], BLANK);
+        }
+        setSaved(st);
+        apply(st);
       }).catch(() => {}).finally(() => setReady(true));
     }, []);
 
@@ -198,28 +214,28 @@
     }, [search]);
 
     const extra = viewOf(view).extra;
-    const opts = (page) => ({ page, perPage: per, sort: sort[0], dir: sort[1], q, f, extra });
+    const opts = (page) => ({ page, perPage: per, sort: sort[0], dir: sort[1], q, f, extra, review: rvNames });
 
     // first page whenever the list changes
     useEffect(() => {
-      if (!ready || props.initialData) return;
+      if (!ready || props.initialData || waitRv) return;
       const id = ++req.current;
       setLoading(true); setError(null);
       S.loadPage(opts(1)).then((r) => {
         if (id === req.current) setData(Object.assign(r, { page: 1 }));
       }).catch((e) => { if (id === req.current) setError("Could not load scenes: " + e.message); })
         .finally(() => { if (id === req.current) setLoading(false); });
-    }, [ready, view, sort, per, q, f]);
+    }, [ready, view, sort, per, q, f, rvKey, waitRv]);
 
     // quick-view counts (with the current filters and search)
     useEffect(() => {
-      if (!ready || props.initialData) return undefined;
+      if (!ready || props.initialData || waitRv) return undefined;
       let alive = true;
-      Promise.all(VIEWS.map((v) => S.countOnly(f, v.extra, q).catch(() => null))).then((ns) => {
+      Promise.all(VIEWS.map((v) => S.countOnly(f, v.extra, q, rvNames).catch(() => null))).then((ns) => {
         if (alive) setCounts(Object.fromEntries(VIEWS.map((v, i) => [v.id, ns[i]])));
       });
       return () => { alive = false; };
-    }, [ready, q, f]);
+    }, [ready, q, f, rvKey, waitRv]);
 
     function more() {
       const id = ++req.current;
@@ -319,15 +335,18 @@
     const pickView = (id) => { touched.current = true; setView(id); setSort(viewOf(id).sort); };
     const setFilter = (patch) => { touched.current = true; setF((cur) => Object.assign({}, cur, patch)); };
 
+    // Make default keeps the whole sidebar: quick view, sort, per page and every filter
+    function apply(st) { setView(st.view); setSort(st.sort); setPer(st.per); setF(st.f); }
+    const current = snap(view, sort, per, f);
     async function makeDefault() {
       setNote(null);
       try {
-        await C.setConfig({ [CFG.view]: view, [CFG.dir]: sort[1], [CFG.per]: per });
-        setSaved({ view, dir: sort[1], per });
-        setNote(`Default saved: ${viewOf(view).label} (${sort[1] === "asc" ? "oldest/smallest first" : "newest/biggest first"}), ${per} per page.`);
+        await C.saveDefault(CFG.all, current);
+        setSaved(current);
+        setNote(`Default saved: ${viewOf(view).label}, ${per} per page, with the current sort and filters.`);
       } catch (e) { setNote("Could not save the default: " + e.message); }
     }
-    const isDefault = saved.view === view && saved.dir === sort[1] && saved.per === per && sort[0] === viewOf(view).sort[0];
+    const isDefault = C.sameState(current, saved);
 
     // ------------------------------------------------------- sidebar --
     const side = h("div", { className: "cu-scenes-side" },
@@ -361,6 +380,9 @@
           [1, 2, 3, 4, 5].map((n) => h("option", { key: n, value: n }, "★".repeat(n)))))),
       h("label", { className: "cu-scenes-check" },
         h("input", { type: "checkbox", checked: f.unrated, onChange: (e) => setFilter({ unrated: e.target.checked }) }), " Unrated only"),
+      h("label", { className: "cu-scenes-check" },
+        h("input", { type: "checkbox", checked: f.review, onChange: (e) => setFilter({ review: e.target.checked }) }), " Needs review",
+        h("span", { className: "cu-scenes-muted" }, rv ? ` (${rv.size})` : "")),
       h(Toggle3, { label: "Organized", value: f.organized, names: ["Yes", "No"], onChange: (v) => setFilter({ organized: v }) }),
       h(Toggle3, { label: "Studio", value: f.studio, onChange: (v) => setFilter({ studio: v }) }),
       h(Toggle3, { label: "Tags", value: f.tags, onChange: (v) => setFilter({ tags: v }) }),
@@ -391,7 +413,7 @@
         onChange: (e) => { touched.current = true; setPer(Number(e.target.value)); } },
         PER_PAGE.map((n) => h("option", { key: n, value: n }, n))),
       h("button", { type: "button", className: "btn btn-sm btn-outline-secondary w-100 mt-3",
-        onClick: () => { setF(BLANK); setSearch(""); setSort(viewOf(view).sort); } }, "Reset filters"));
+        title: "Back to your saved default", onClick: () => { touched.current = true; apply(saved); setSearch(""); } }, "Reset filters"));
 
     // ---------------------------------------------------------- main --
     let main;

@@ -22,6 +22,7 @@
     { id: "plays", label: "Most plays", sort: ["plays", "desc"] },
     { id: "rated", label: "Highest rated", sort: ["rating", "desc"] },
     { id: "fav", label: "Favorites", sort: ["name", "asc"] },
+    { id: "unorg", label: "Unorganized", sort: ["created", "desc"] },
     { id: "all", label: "All performers", sort: ["name", "asc"] },
   ];
   const SORTS = [["name", "Name"], ["created", "Added"], ["scenes", "Scenes"], ["os", "O's"], ["plays", "Plays"],
@@ -29,12 +30,20 @@
   const GENDERS = ["F", "T", "M", "N"];
   const PAGE = 100;
   const DEFAULT_FEW = 3;
-  const CFG = { view: "performersReviewView", dir: "performersReviewDir", few: "performersReviewFew" };
+  const CFG = { all: "performersReviewDefault", view: "performersReviewView", dir: "performersReviewDir", few: "performersReviewFew" };
   const BLANK = { genders: { M: true, F: true, T: true, N: true }, ageMin: "", ageMax: "", rateMin: "", rateMax: "",
-    unrated: false, scenesMin: "", scenesMax: "", favorites: false, country: "", ethnicity: "", image: "any" };
+    unrated: false, scenesMin: "", scenesMax: "", favorites: false, country: "", ethnicity: "", image: "any", review: false };
   const num = (v) => (v === "" || v == null || isNaN(Number(v)) ? null : Number(v));
   const plural = (n, w) => `${Number(n).toLocaleString()} ${w}${n === 1 ? "" : "s"}`;
   const viewOf = (id) => VIEWS.find((v) => v.id === id) || VIEWS[0];
+  // one page state, always in the same shape (so "is this the default?" is a plain compare)
+  function snap(view, sort, few, f) {
+    const v = viewOf(view);
+    const k = sort && SORTS.some(([x]) => x === sort[0]) ? sort[0] : v.sort[0];
+    const dir = sort && (sort[1] === "asc" || sort[1] === "desc") ? sort[1] : v.sort[1];
+    return { view: v.id, sort: [k, dir], few: Math.max(1, num(few) || DEFAULT_FEW),
+      f: Object.assign({}, BLANK, f || {}, { genders: Object.assign({}, BLANK.genders, (f && f.genders) || {}) }) };
+  }
 
   function inView(view, p, ctx) {
     switch (view) {
@@ -43,11 +52,13 @@
       case "plays": return !ctx.plays || (ctx.plays.get(p.id) || 0) > 0;
       case "rated": return p.rating != null;
       case "fav": return p.favorite;
+      case "unorg": return p.unorganized;
       default: return true;
     }
   }
 
-  function passFilters(p, f) {
+  function passFilters(p, f, rv) {
+    if (f.review && !(rv && rv.has(window.Cleanup.reviewKey(p.name)))) return false;
     if (!f.genders[p.g]) return false;
     const aMin = num(f.ageMin), aMax = num(f.ageMax);
     if ((aMin != null || aMax != null) && p.age == null) return false;
@@ -179,7 +190,8 @@
     const [f, setF] = useState(BLANK);
     const [search, setSearch] = useState("");
     const [shown, setShown] = useState(PAGE);
-    const [saved, setSaved] = useState({ view: "recent", dir: "desc", few: DEFAULT_FEW });
+    const [saved, setSaved] = useState(snap("recent", viewOf("recent").sort, DEFAULT_FEW, BLANK));
+    const rv = C.useReview("performer");
     const [note, setNote] = useState(null);
     const [modify, setModify] = useState(null);   // performer whose Modify panel is open
     const [queries, setQueries] = useState(new Map());   // lowercase name -> identifiers in query_me.txt
@@ -191,11 +203,16 @@
       let alive = true;
       C.getConfig().then((cfg) => {
         if (!alive) return;
-        const v = viewOf(cfg[CFG.view]).id;
-        const dir = cfg[CFG.dir] === "asc" || cfg[CFG.dir] === "desc" ? cfg[CFG.dir] : viewOf(v).sort[1];
-        const n = num(cfg[CFG.few]) || DEFAULT_FEW;
-        setSaved({ view: v, dir, few: n });
-        if (!touched.current) { setView(v); setSort([viewOf(v).sort[0], dir]); setFew(String(n)); }
+        const d = C.readDefault(cfg, CFG.all);
+        let st;
+        if (d) st = snap(d.view, d.sort, d.few, d.f);
+        else {   // older versions saved only view, direction and the few-scenes number
+          const v = viewOf(cfg[CFG.view]).id;
+          const dir = cfg[CFG.dir] === "asc" || cfg[CFG.dir] === "desc" ? cfg[CFG.dir] : viewOf(v).sort[1];
+          st = snap(v, [viewOf(v).sort[0], dir], cfg[CFG.few], BLANK);
+        }
+        setSaved(st);
+        if (!touched.current) apply(st);
       }).catch(() => {});
       P.queryList().then((m) => { if (alive) setQueries(m); }).catch(() => {});
       P.loadPerformers().then((ps) => {
@@ -214,14 +231,14 @@
     const counts = useMemo(() => {
       if (!list) return {};
       const ctx = { few: fewN, plays };
-      return Object.fromEntries(VIEWS.map((v) => [v.id, list.filter((p) => inView(v.id, p, ctx) && passFilters(p, f) && matches(p, q)).length]));
-    }, [list, fewN, plays, f, q]);
+      return Object.fromEntries(VIEWS.map((v) => [v.id, list.filter((p) => inView(v.id, p, ctx) && passFilters(p, f, rv) && matches(p, q)).length]));
+    }, [list, fewN, plays, f, q, rv]);
 
     const rows = useMemo(() => {
       if (!list) return [];
       const ctx = { few: fewN, plays };
-      return sortRows(list.filter((p) => inView(view, p, ctx) && passFilters(p, f) && matches(p, q)), sort[0], sort[1], plays);
-    }, [list, view, fewN, plays, f, q, sort]);
+      return sortRows(list.filter((p) => inView(view, p, ctx) && passFilters(p, f, rv) && matches(p, q)), sort[0], sort[1], plays);
+    }, [list, view, fewN, plays, f, q, sort, rv]);
 
     useEffect(() => { setShown(PAGE); }, [view, fewN, f, q, sort]);
 
@@ -257,16 +274,18 @@
     const setFilter = (patch) => setF((cur) => Object.assign({}, cur, patch));
     const flip = () => { touched.current = true; setSort([sort[0], sort[1] === "asc" ? "desc" : "asc"]); };
 
+    // Make default keeps the whole sidebar: quick view, sort, the few-scenes number and every filter
+    function apply(st) { setView(st.view); setSort(st.sort); setFew(String(st.few)); setF(st.f); }
+    const current = snap(view, sort, fewN, f);
     async function makeDefault() {
       setNote(null);
       try {
-        await C.setConfig({ [CFG.view]: view, [CFG.dir]: sort[1], [CFG.few]: fewN });
-        setSaved({ view, dir: sort[1], few: fewN });
-        setNote(`Default saved: ${viewOf(view).label}` + (view === "few" ? ` (≤ ${fewN})` : "") + `, ${sort[1] === "asc" ? "ascending" : "descending"}.`);
+        await C.saveDefault(CFG.all, current);
+        setSaved(current);
+        setNote(`Default saved: ${viewOf(view).label}` + (view === "few" ? ` (≤ ${fewN})` : "") + `, sorted by ${(SORTS.find(([k]) => k === sort[0]) || [0, sort[0]])[1]}, with the current filters.`);
       } catch (e) { setNote("Could not save the default: " + e.message); }
     }
-    const isDefault = saved.view === view && saved.dir === sort[1] && sort[0] === viewOf(view).sort[0]
-      && (view !== "few" || saved.few === fewN);
+    const isDefault = C.sameState(current, saved);
     const needsPlays = sort[0] === "plays" || view === "plays";
 
     // ------------------------------------------------------- sidebar --
@@ -319,6 +338,9 @@
         onClick: () => setFilter({ image: k }) }, l))),
       h("label", { className: "cu-perf-check mt-2" },
         h("input", { type: "checkbox", checked: f.favorites, onChange: (e) => setFilter({ favorites: e.target.checked }) }), " Favorites only"),
+      h("label", { className: "cu-perf-check" },
+        h("input", { type: "checkbox", checked: f.review, onChange: (e) => setFilter({ review: e.target.checked }) }), " Needs review",
+        h("span", { className: "cu-perf-count" }, rv ? ` (${rv.size})` : "")),
 
       h("label", { className: "cu-perf-label" }, "Sort"),
       pair(
@@ -328,7 +350,7 @@
         h("button", { type: "button", className: "btn btn-sm btn-secondary cu-perf-dirbtn", title: "Reverse", onClick: flip },
           sort[1] === "asc" ? "▲" : "▼")),
       h("button", { type: "button", className: "btn btn-sm btn-outline-secondary w-100 mt-3",
-        onClick: () => { setF(BLANK); setSearch(""); setSort(viewOf(view).sort); } }, "Reset filters"));
+        title: "Back to your saved default", onClick: () => { apply(saved); setSearch(""); } }, "Reset filters"));
 
     // ---------------------------------------------------------- main --
     let main;

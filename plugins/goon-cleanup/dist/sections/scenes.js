@@ -33,16 +33,16 @@
     const d = await withTagFallback(() => window.Cleanup.gql(
       `query($f: FindFilterType, $sf: SceneFilterType) {
         findScenes(filter: $f, scene_filter: $sf) { count filesize duration scenes { ${FIELDS} } } }`,
-      { f: S.findFilter(opts), sf: S.sceneFilter(opts.f || {}, opts.extra) }));
+      { f: S.findFilter(opts), sf: S.sceneFilter(opts.f || {}, opts.extra, opts.review) }));
     const r = d.findScenes;
     return { count: r.count, filesize: r.filesize || 0, duration: r.duration || 0, scenes: r.scenes.map(S.shape) };
   };
 
   // how many scenes match (for the quick-view counts)
-  S.countOnly = async function countOnly(f, extra, q) {
+  S.countOnly = async function countOnly(f, extra, q, review) {
     const d = await withTagFallback(() => window.Cleanup.gql(
       "query($f: FindFilterType, $sf: SceneFilterType) { findScenes(filter: $f, scene_filter: $sf) { count } }",
-      { f: Object.assign({ per_page: 1, page: 1 }, q ? { q } : {}), sf: S.sceneFilter(f, extra) }));
+      { f: Object.assign({ per_page: 1, page: 1 }, q ? { q } : {}), sf: S.sceneFilter(f, extra, review) }));
     return d.findScenes.count;
   };
 
@@ -55,7 +55,9 @@
   //        organized, studio, tags, performers: "any" | "yes" | "no",
   //        hasTags [{id,name}], hasMode "all" | "any", notTags [{id,name}] }   (no sub-tags)
   //   extra: a view's own filter (e.g. O's > 0)
-  S.sceneFilter = function sceneFilter(f, extra) {
+  //   review: names in review_me.txt (used when f.review is on): title is one of them, or - for a
+  //   scene listed by its file name - the path contains it
+  S.sceneFilter = function sceneFilter(f, extra, review) {
     const sf = Object.assign({}, extra || {});
     const num = (v) => (v === "" || v == null || isNaN(Number(v)) ? null : Number(v));
     const lo = num(f.lenMin), hi = num(f.lenMax);
@@ -87,6 +89,15 @@
     else if (exc.length) sf.tags = { value: exc, modifier: "EXCLUDES", depth: 0 };
     if (f.performers === "yes") sf.performer_count = { modifier: "GREATER_THAN", value: 0 };
     if (f.performers === "no") sf.performer_count = { modifier: "EQUALS", value: 0 };
+    if (f.review) {
+      // one OR chain: (title = a) OR (title = b) OR (path contains "c.mp4") ...; nothing listed = no scenes
+      let chain = { id: { modifier: "EQUALS", value: 0 } };
+      for (const n of [...(review || [])].reverse()) {
+        const one = /\.[a-z0-9]{2,4}$/i.test(n) ? { path: { modifier: "INCLUDES", value: n } } : { title: { modifier: "EQUALS", value: n } };
+        chain = Object.assign(one, { OR: chain });
+      }
+      if (sf.AND) sf.AND = Object.assign({}, sf.AND, { AND: chain }); else sf.AND = chain;
+    }
     return sf;
   };
 
@@ -276,6 +287,7 @@
     order: 10,
     pages: [
       { id: "review", label: "Review", component: page("Review") },
+      { id: "files", label: "Files" },   // librarian / file manager - under construction
     ],
   });
 })();

@@ -37,9 +37,19 @@
   const CFG_OLD_HIDE = "tagsReviewHideKept";   // older versions: true = "not"
   const KEPT_VALUES = ["any", "only", "not"];
   const BLANK = { scenesMin: "", scenesMax: "", osMin: "", osMax: "", image: "any", family: "any",
-    favorites: false, kept: "any", withSubs: false };
+    favorites: false, kept: "any", withSubs: false, review: false };
+  const CFG_ALL = "tagsReviewDefault";   // the whole sidebar, saved by "Make default" (1.0.2+)
 
   const num = (v) => (v === "" || v == null || isNaN(Number(v)) ? null : Number(v));
+  // one page state, always in the same shape (so "is this the default?" is a plain compare)
+  function snap(view, sort, few, f) {
+    const v = VIEWS.find((x) => x.id === view) || VIEWS.find((x) => x.id === DEFAULT_VIEW);
+    const k = sort && SORTS.some(([x]) => x === sort[0]) ? sort[0] : v.sort[0];
+    const dir = sort && (sort[1] === "asc" || sort[1] === "desc") ? sort[1] : v.sort[1];
+    const ff = Object.assign({}, BLANK, f || {});
+    if (!KEPT_VALUES.includes(ff.kept)) ff.kept = "any";
+    return { view: v.id, sort: [k, dir], few: Math.max(1, num(few) || DEFAULT_FEW), f: ff };
+  }
   const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
   // does a tag belong in a quick view?
@@ -59,7 +69,8 @@
     return true;
   }
 
-  function passFilters(t, f, totals) {
+  function passFilters(t, f, totals, rv) {
+    if (f.review && !(rv && rv.has(window.Cleanup.reviewKey(t.name)))) return false;
     const sMin = num(f.scenesMin), sMax = num(f.scenesMax);
     if (sMin != null && t.scenes < sMin) return false;
     if (sMax != null && t.scenes > sMax) return false;
@@ -209,7 +220,8 @@
     const [stats, setStats] = useState(props.initialStats || null);
     const [error, setError] = useState(null);
     const [statsError, setStatsError] = useState(null);
-    const [saved, setSaved] = useState({ view: DEFAULT_VIEW, few: DEFAULT_FEW, kept: "any", dir: VIEWS.find((x) => x.id === DEFAULT_VIEW).sort[1] });
+    const [saved, setSaved] = useState(snap(DEFAULT_VIEW, null, DEFAULT_FEW, BLANK));
+    const rv = C.useReview("tag");
     const [view, setView] = useState(props.initialView || DEFAULT_VIEW);
     const [few, setFew] = useState(String(DEFAULT_FEW));
     const [search, setSearch] = useState("");
@@ -227,17 +239,19 @@
       let alive = true;
       C.getConfig().then((cfg) => {
         if (!alive) return;
-        const v = VIEWS.some((x) => x.id === cfg[CFG_VIEW]) ? cfg[CFG_VIEW] : DEFAULT_VIEW;
-        const n = num(cfg[CFG_FEW]) || DEFAULT_FEW;
-        const kept = KEPT_VALUES.includes(cfg[CFG_KEPT]) ? cfg[CFG_KEPT]
-          : (cfg[CFG_OLD_HIDE] === true || cfg[CFG_OLD_HIDE] === "true") ? "not" : "any";
-        const vs = VIEWS.find((x) => x.id === v).sort;
-        const dir = cfg[CFG_DIR] === "asc" || cfg[CFG_DIR] === "desc" ? cfg[CFG_DIR] : vs[1];
-        setSaved({ view: v, few: n, kept, dir });
-        if (!touched.current) {
-          setView(v); setFew(String(n)); setSort([vs[0], dir]);
-          setF((cur) => Object.assign({}, cur, { kept }));
+        const d = C.readDefault(cfg, CFG_ALL);
+        let st;
+        if (d) st = snap(d.view, d.sort, d.few, d.f);
+        else {   // older versions saved view, few, kept and direction only
+          const v = VIEWS.some((x) => x.id === cfg[CFG_VIEW]) ? cfg[CFG_VIEW] : DEFAULT_VIEW;
+          const kept = KEPT_VALUES.includes(cfg[CFG_KEPT]) ? cfg[CFG_KEPT]
+            : (cfg[CFG_OLD_HIDE] === true || cfg[CFG_OLD_HIDE] === "true") ? "not" : "any";
+          const vs = VIEWS.find((x) => x.id === v).sort;
+          const dir = cfg[CFG_DIR] === "asc" || cfg[CFG_DIR] === "desc" ? cfg[CFG_DIR] : vs[1];
+          st = snap(v, [vs[0], dir], cfg[CFG_FEW], { kept });
         }
+        setSaved(st);
+        if (!touched.current) apply(st);
       }).catch(() => {});
       T.loadTags().then((ts) => {
         if (!alive) return;
@@ -266,9 +280,9 @@
       if (!tags) return [];
       const ctx = { few: fewN, groupOf: dupes.groupOf };
       const list = tags.filter((t) => keptOk(t, f.kept) && inView(view, t, ctx)
-        && matchesSearch(t, q) && passFilters(t, f, totals));
+        && matchesSearch(t, q) && passFilters(t, f, totals, rv));
       return sortRows(list, sort[0], sort[1], totals, dupes.groupOf);
-    }, [tags, view, fewN, dupes, q, f, totals, sort]);
+    }, [tags, view, fewN, dupes, q, f, totals, sort, rv]);
 
     // a new list starts at the top
     useEffect(() => { setShown(PAGE); }, [view, fewN, q, f, sort]);
@@ -280,13 +294,15 @@
     };
     const setFilter = (patch) => setF((cur) => Object.assign({}, cur, patch));
 
+    // Make default keeps the whole sidebar: quick view, sort, the few-scenes number and every filter
+    function apply(st) { setView(st.view); setSort(st.sort); setFew(String(st.few)); setF(st.f); }
+    const current = snap(view, sort, fewN, f);
     async function makeDefault() {
       setNote(null);
       try {
-        await C.setConfig({ [CFG_VIEW]: view, [CFG_FEW]: fewN, [CFG_KEPT]: f.kept, [CFG_DIR]: sort[1] });
-        setSaved({ view, few: fewN, kept: f.kept, dir: sort[1] });
-        setNote(`Default saved: ${VIEWS.find((v) => v.id === view).label}` + (view === "few" ? ` (≤ ${fewN})` : "")
-          + `, Kept: ${{ any: "Any", only: "Only kept", not: "Not kept" }[f.kept]}.`);
+        await C.saveDefault(CFG_ALL, current);
+        setSaved(current);
+        setNote(`Default saved: ${VIEWS.find((v) => v.id === view).label}` + (view === "few" ? ` (≤ ${fewN})` : "") + ", with the current sort and filters.");
       } catch (e) { setNote("Could not save the default: " + e.message); }
     }
     // ------------------------------------------------------- actions --
@@ -344,8 +360,7 @@
       return ok;
     }
 
-    const isDefault = saved.view === view && (view !== "few" || saved.few === fewN) && saved.kept === f.kept
-      && saved.dir === sort[1] && sort[0] === VIEWS.find((x) => x.id === view).sort[0];
+    const isDefault = C.sameState(current, saved);
     const needsStats = ["os", "plays"].includes(sort[0]) || num(f.osMin) != null || num(f.osMax) != null;
 
     // ------------------------------------------------------- sidebar --
@@ -394,6 +409,8 @@
         h("option", { value: "neither" }, "Neither")),
       h("div", { className: "cu-tags-checks" },
         h("label", null, h("input", { type: "checkbox", checked: f.favorites, onChange: (e) => setFilter({ favorites: e.target.checked }) }), " Favorites only"),
+        h("label", null, h("input", { type: "checkbox", checked: f.review, onChange: (e) => setFilter({ review: e.target.checked }) }), " Needs review",
+          h("span", { className: "cu-tags-count" }, rv ? ` (${rv.size})` : "")),
         h("label", { title: "A scene's O's and plays also count for the parent tags of its tags" },
           h("input", { type: "checkbox", checked: f.withSubs, onChange: (e) => setFilter({ withSubs: e.target.checked }) }), " Include sub-tags in O's & plays"),
       ),
@@ -411,7 +428,7 @@
         h("button", { type: "button", className: "btn btn-sm btn-secondary cu-tags-dir", title: "Reverse",
           onClick: () => setSort([sort[0], sort[1] === "asc" ? "desc" : "asc"]) }, sort[1] === "asc" ? "▲" : "▼")),
       h("button", { type: "button", className: "btn btn-sm btn-outline-secondary w-100 mt-3",
-        onClick: () => { setF(Object.assign({}, BLANK, { kept: saved.kept })); setSearch(""); setSort(VIEWS.find((v) => v.id === view).sort); } }, "Reset filters"));
+        title: "Back to your saved default", onClick: () => { apply(saved); setSearch(""); } }, "Reset filters"));
 
     // ---------------------------------------------------------- main --
     let main;
