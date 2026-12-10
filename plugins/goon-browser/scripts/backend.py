@@ -7,7 +7,11 @@ stdin: {"server_connection": {...}, "args": {"mode": ..., ...}}.
 
 Modes (quick, run as operations):
   sites      list the site folders in the plugin's sites/
-  settings   this plugin's settings, with defaults filled in (site logins left out)
+  settings   this plugin's settings, with defaults filled in
+  options    the page's Options: default tags + sites with login status (never passwords)
+  options_save   save the default tags (quickTags list)
+  login_save     save one site's login (site, username, password; empty password = keep)
+  login_delete   delete one site's login (site)
   search     run a search on one site
   details    performers / tags / suggested tags / date for one video URL
   resolve    a pasted URL: details if the site is known, else basic info from yt-dlp
@@ -43,7 +47,6 @@ SETTING_DEFAULTS = {
     "downloadFolder": "/collection/Downloads",
     "detailsConcurrency": 4,
     "skipOrganized": False,
-    "quickTags": "Gay, Trans",
 }
 
 
@@ -67,14 +70,14 @@ def get_settings(stash):
     out = dict(SETTING_DEFAULTS)
     for k, v in raw.items():
         if sitekit.is_secret_setting(k):
-            continue   # logins stay on the server
+            continue   # old login settings: never sent to the page
         if v not in (None, ""):
             out[k] = v
     try:
         out["detailsConcurrency"] = max(1, min(10, int(out["detailsConcurrency"])))
     except (TypeError, ValueError):
         out["detailsConcurrency"] = SETTING_DEFAULTS["detailsConcurrency"]
-    out["quickTags"] = sitekit.split_list(out.get("quickTags"))
+    out.pop("quickTags", None)   # moved to the page's Options (options.json)
     return out
 
 
@@ -146,13 +149,26 @@ def fetch_preview(url, page_url):
 def handle(args, conn):
     mode = args.get("mode")
     stash = importer.Stash(conn)
-    sitekit.SETTINGS_LOADER = stash.plugin_settings   # site logins, read only when needed
 
     if mode == "sites":
         return {"sites": sitekit.list_sites()}
 
     if mode == "settings":
         return get_settings(stash)
+
+    if mode == "options":
+        return sitekit.get_options()
+
+    if mode == "options_save":
+        return sitekit.save_options(args.get("quickTags") or [])
+
+    if mode == "login_save":
+        sitekit.save_login(args.get("site") or "", args.get("username"), args.get("password"))
+        return sitekit.get_options()
+
+    if mode == "login_delete":
+        sitekit.delete_login(args.get("site") or "")
+        return sitekit.get_options()
 
     if mode == "search":
         return sitekit.search(args.get("site"), args.get("keywords", ""), args.get("performers", ""),

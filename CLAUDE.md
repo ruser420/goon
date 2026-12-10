@@ -53,9 +53,10 @@ plugins/goon-<name>/
 - The version lives ONLY in `goon-<name>.yml` (code that needs it reads the yml).
 - Numbering: MAJOR.MINOR.PATCH. All plugins started at **1.0.0** (switchover, 2026-12-09;
   fixes made while the switchover is being verified stay 1.0.0 - counting starts after that).
-  - PATCH (1.0.1): bug fix, wording, small tweak.
-  - MINOR (1.1.0): new feature, page or setting.
-  - MAJOR (2.0.0): something the user must act on (data moved, setting renamed/removed).
+  - Every release is a PATCH bump (1.0.1, 1.0.2, ...), whatever it changes - new
+    features and removed settings included.
+  - MINOR (1.1.0) or MAJOR (2.0.0) only when the user says so (they decide when a set of
+    updates is done). (User's rule, 2026-12-10.)
 - Stash shows `1.0.0-<commit>`; build.py adds the commit, so every push shows as an update.
 - Release = bump the version + update the README + commit + push to `main`. GitHub builds
   and publishes in ~1 minute. The user then clicks Settings > Plugins > Check for updates >
@@ -74,7 +75,11 @@ plugins/goon-<name>/
 - Writing a file the user or another plugin also uses: read it fresh right before writing,
   keep the previous version as `<file>.bak`, write `<file>.tmp` then `os.replace` (a reader
   never sees half a file).
-- Settings (incl. logins) go in Stash's plugin settings, not in files.
+- Settings go in Stash's plugin settings, not in files. Exceptions (user's choice,
+  2026-12-10): site logins go in the hidden global file `/plugins/data/global/.logins.json`
+  (mode 600, no .bak, entered in the plugin's own options page, the password never sent back
+  to the page; Python constant `LOGINS_FILE = os.environ.get("GOON_LOGINS_FILE", ...)`), and
+  options a plugin edits on its own page (e.g. Browser default tags) may live in its data folder.
 
 ## 6. The shared search list: /plugins/data/global/query_me.txt
 

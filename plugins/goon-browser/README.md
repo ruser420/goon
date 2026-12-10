@@ -27,20 +27,19 @@ Settings > Plugins > Goon Browser:
 | Download Quality | best / 1080p / 720p / 480p - highest available up to that |
 | Download Folder | where finished videos go; must be inside a Stash library path. Default `/collection/Downloads` |
 | Details Loaded at Once | how many result cards fill in performers/tags at the same time (1-10, default 4) |
-| Quick Tags | tick boxes on every card, comma separated (default `Gay, Trans`) |
-| Eporner Username / Password | your eporner login (see Getting eporner working below) |
 | Don't Mark as Organized | off = downloaded scenes are marked organized |
+
+Default tags and site logins are in the Browser's own **Options** (see Pages > Options).
 
 ### Getting eporner working
 
 eporner only lets logged-in users search and download properly.
 
 1. Make a free account on eporner.com.
-2. In Stash: **Settings > Plugins > Goon Browser**, fill in **Eporner Username** and
-   **Eporner Password**.
-   - The login stays on the server: it's never sent to the Browser page.
-   - Stash shows plugin settings in plain text on that settings page.
-3. Open the Browser, pick **Eporner** and search. The first search logs in and keeps the
+2. Open the Browser, click the **cog** at the bottom of the sidebar, and under **Sites**
+   click the red **Login not set** button next to Eporner. Enter the username and password
+   and Save; the button turns blue.
+3. Pick **Eporner** and search. The first search logs in and keeps the
    cookies in the data folder; the login is re-checked every 30 minutes.
 
 If eporner downloads fail with "Unable to extract hash", the login didn't work: check the
@@ -56,7 +55,7 @@ One page, `/browser`: search sidebar on the left, result cards on the right.
 ### The result cards
 
 - Tags on a card are the site's tags. **Suggested** are extra site keywords; click to add.
-  Quick-tag tick boxes add your Quick Tags.
+  The tick boxes add your default tags (set in Options).
 - Tags and performers are matched against your Stash (name or alias). The card shows only
   names that will be used, under their real Stash name, each with × (remove from this video).
 - Everything from the site that is NOT in Stash, plus anything you removed, goes to the
@@ -71,6 +70,18 @@ One page, `/browser`: search sidebar on the left, result cards on the right.
     - you typed a new name → it's created, with the site's name as its alias.
 
   Because Stash matches aliases, merged names are recognised on every site from then on.
+
+### Options
+
+The cog at the bottom of the sidebar opens Options (click it again or Close to hide it).
+A red dot on the cog means a site needs a login that isn't saved yet.
+
+- **Default tags**: the tick boxes on every result card. Add, remove (x) and reorder
+  (arrows); saved as you change them. Starts as `Gay, Trans`.
+- **Sites**: every site with its login button. Red = needs a login and none is saved,
+  blue = saved (shows the username). Click it to enter, change or delete the login.
+  When changing, leave the password empty to keep the saved one. The password is
+  never shown or sent back to the page. A new login takes effect on the next search.
 
 ### Tag & performer rules
 
@@ -119,13 +130,16 @@ Kept outside the plugin folder, so updates and reinstalls never touch it:
 ```
 /plugins/data/goon/goon-browser/ private data
   tag_rules.txt                  skip lists for every site (see Pages > Tag & performer rules)
+  options.json                   default tags (Options)
   <site>/cookies.txt             login cookies, created/refreshed automatically
   <site>/.categories.json        site caches
   _unsupported/<domain>.txt      report when a pasted URL from an unknown site fails
 
 /plugins/data/global/query_me.txt   search list shared with Goon Cleanup
+/plugins/data/global/.logins.json   site logins (Options > Sites); hidden, readable
+                                    only by the user Stash runs as
 ```
-Settings (including the eporner login) are kept in Stash's own plugin settings.
+The other settings are kept in Stash's own plugin settings.
 Unfinished downloads sit in `/tmp/goon-browser` until complete, so a cancelled download
 never becomes a broken scene.
 
@@ -162,8 +176,7 @@ $K search eporner --keywords "beach" --sort recent
 $K details "<video url>"              performers / tags / suggestions
 $I "<video url>" --quality 480p       full download + import
 ```
-On the command line the login comes from the plugin settings when Stash is reachable
-(set `STASH_API_KEY` if Stash has a password), otherwise from
+On the command line the login comes from Options (`.logins.json`), otherwise from
 `/plugins/data/goon/goon-browser/<site>/login.conf` (`username=...` / `password=...`).
 
 ## Sites included
@@ -193,8 +206,8 @@ To add a site:
    `search()`, `details()`. Give each result a `key` (a short stable piece of the URL) so
    the Browser can spot videos already in Stash. `sites/eporner` (login) and
    `sites/xvideos` (no login) are complete working examples.
-2. If it needs a login, add `<site>Username` and `<site>Password` settings to
-   `goon-browser.yml` (copy the eporner ones).
+2. If it needs a login, set `needs_login: True` in `INFO`; the site then gets a login
+   button in Options. Nothing to add to `goon-browser.yml`.
 3. Optional: `sites/<site>/yt-dlp-fixes/yt_dlp_plugins/extractor/<fix>.py`.
 4. Test with `$K sites / login / search / details`, then use the Browser.
 

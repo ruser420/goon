@@ -115,3 +115,22 @@
 .sb-qdd-foot { display: flex; gap: 0.4rem; margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid rgba(255,255,255,0.1); }
 .sb-qe-top { max-width: 440px; }
 .sb-qe-text { white-space: pre; overflow-x: auto; }
+
+/* Options (cog at the bottom of the sidebar) */
+.goon-browser .sb-cog-row { display: flex; justify-content: flex-end; margin-top: 0.75rem; }
+.goon-browser .sb-cog { position: relative; color: inherit; opacity: 0.7; padding: 0.2rem 0.4rem; }
+.goon-browser .sb-cog:hover, .goon-browser .sb-cog-on { opacity: 1; background: rgba(255,255,255,0.1); }
+.goon-browser .sb-cog-dot { position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: #dc3545; }
+.goon-browser .sb-opt-head { display: flex; justify-content: space-between; align-items: center; }
+.goon-browser .sb-opt-tags { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.5rem; }
+.goon-browser .sb-opt-tag { display: inline-flex; align-items: center; gap: 0.15rem; border: 1px solid rgba(255,255,255,0.25);
+  border-radius: 12px; padding: 0 0.3rem; font-size: 0.85rem; }
+.goon-browser .sb-opt-mini { background: transparent; border: 0; color: inherit; opacity: 0.6; padding: 0 0.2rem; cursor: pointer; }
+.goon-browser .sb-opt-mini:hover:not(:disabled) { opacity: 1; }
+.goon-browser .sb-opt-mini:disabled { opacity: 0.2; cursor: default; }
+.goon-browser .sb-opt-add { max-width: 360px; }
+.goon-browser .sb-opt-add .btn { flex: 0 0 auto; }
+.goon-browser .sb-opt-site { border-top: 1px solid rgba(255,255,255,0.08); padding: 0.5rem 0; max-width: 480px; }
+.goon-browser .sb-opt-siterow { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.goon-browser .sb-opt-sitename { font-weight: 600; }
+.goon-browser .sb-opt-login { display: flex; flex-direction: column; gap: 0.35rem; margin-top: 0.5rem; }

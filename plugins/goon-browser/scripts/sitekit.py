@@ -18,8 +18,9 @@ Layout
         cookies.txt, .lock, .last_ok         created automatically
         login.conf                 username=... / password=...  (only a fallback
                                    for terminal tests; normally the login comes
-                                   from the plugin settings <site>Username /
-                                   <site>Password)
+                                   from LOGINS_FILE, entered in the page's Options)
+    LOGINS_FILE  (global, hidden, mode 600)  {"sites": {"<site>": {"username", "password"}}}
+    OPTIONS_FILE (DATA_DIR/options.json)     {"quickTags": [...]}  - the page's Options
 
 site.py contract
 ----------------
@@ -52,9 +53,8 @@ site.py contract
     `session` is a requests.Session with the site's cookies already loaded.
     SITE_DATA_DIR (set by sitekit before site.py runs) = the site's private data folder;
     put caches there, never next to site.py (the plugin folder is replaced on updates).
-    A site that needs a login also needs two settings in goon-browser.yml:
-    <site>Username and <site>Password (e.g. epornerUsername / epornerPassword).
-    Missing values may be None / empty.
+    A site with needs_login gets a Login button in the page's Options (the cog at the
+    bottom of the sidebar); nothing to add to goon-browser.yml.
 
 Command line (inside the container) for testing:
     python3 sitekit.py sites
@@ -79,6 +79,11 @@ SITES_DIR = os.path.join(PLUGIN_DIR, "sites")
 DATA_DIR = os.environ.get("GOON_BROWSER_DATA", "/plugins/data/goon/goon-browser")
 # Shared with Goon Cleanup.
 QUERY_FILE = os.environ.get("GOON_QUERY_FILE", "/plugins/data/global/query_me.txt")
+# Site logins, entered in the page's Options. Hidden, readable only by the Stash user.
+LOGINS_FILE = os.environ.get("GOON_LOGINS_FILE", "/plugins/data/global/.logins.json")
+# The page's Options (default tags).
+OPTIONS_FILE = os.path.join(DATA_DIR, "options.json")
+DEFAULT_QUICK_TAGS = ["Gay", "Trans"]
 LOGIN_RECHECK_SECONDS = 30 * 60
 USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) "
               "Gecko/20100101 Firefox/140.0")
@@ -87,15 +92,11 @@ log = logging.getLogger("goon-browser")
 
 _site_cache = {}
 
-# Logins from the plugin settings: {"<site>username": .., "<site>password": ..} (keys lowercased).
-# backend.py sets SETTINGS_LOADER so they're only read from Stash when a login is really needed.
-# Empty on the command line without Stash -> DATA_DIR/<site>/login.conf.
-SETTINGS = {}
-SETTINGS_LOADER = None
 
 
 def is_secret_setting(key):
-    """Settings that must never be sent to the page (site logins)."""
+    """Old login settings (<site>Username / <site>Password) that Stash may still hold:
+    never sent to the page."""
     k = str(key).lower()
     return k.endswith("username") or k.endswith("password")
 
@@ -202,22 +203,93 @@ def cookie_file(site_id):
     return os.path.join(site_dir(site_id), "cookies.txt")
 
 
-def use_settings(raw):
-    """Take the logins from the plugin settings (keys like "epornerUsername")."""
-    SETTINGS.clear()
-    SETTINGS.update({str(k).lower(): v for k, v in (raw or {}).items() if isinstance(v, str)})
+def _write_json(path, data, private=False):
+    """Atomic write (.tmp + os.replace), previous version kept as .bak (CLAUDE.md section 5).
+    private (the logins file): mode 600 and no .bak, so a deleted login is really gone."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    mode = 0o600 if private else 0o644
+    if os.path.exists(path) and not private:
+        with open(path, "rb") as f:
+            old = f.read()
+        bak = path + ".bak"
+        with open(os.open(bak, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode), "wb") as f:
+            f.write(old)
+        os.chmod(bak, mode)
+    tmp = path + ".tmp"
+    with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode), "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=1)
+        f.write("\n")
+    os.chmod(tmp, mode)
+    os.replace(tmp, path)
+
+
+def _read_json(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as e:
+        raise RuntimeError(f"Could not read {path}: {e}")
+
+
+def _logins():
+    sites = _read_json(LOGINS_FILE).get("sites")
+    return sites if isinstance(sites, dict) else {}
+
+
+def login_status():
+    """{site: {"set": bool, "username": str}} - never the password."""
+    return {k: {"set": bool(v.get("username") and v.get("password")), "username": v.get("username") or ""}
+            for k, v in _logins().items() if isinstance(v, dict)}
+
+
+def _forget_session(site_id):
+    """Drop cookies + the 'recently OK' stamp so the next call logs in with the new login."""
+    for name in ("cookies.txt", ".last_ok"):
+        try:
+            os.remove(os.path.join(site_dir(site_id), name))
+        except FileNotFoundError:
+            pass
+
+
+def save_login(site_id, username, password):
+    """Save (or change) one site's login. An empty password keeps the saved one."""
+    if site_id not in {s["id"] for s in list_sites()}:
+        raise RuntimeError(f"Unknown site: {site_id}")
+    username = (username or "").strip()
+    data = _read_json(LOGINS_FILE)          # read fresh right before writing
+    sites = data.get("sites") if isinstance(data.get("sites"), dict) else {}
+    old = sites.get(site_id) if isinstance(sites.get(site_id), dict) else {}
+    password = password or old.get("password") or ""
+    if not username or not password:
+        raise RuntimeError("Enter both the username and the password.")
+    sites[site_id] = {"username": username, "password": password}
+    data["sites"] = sites
+    _write_json(LOGINS_FILE, data, private=True)
+    _forget_session(site_id)
+    log.info(f"[{site_id}] login saved")
+    return login_status()
+
+
+def delete_login(site_id):
+    data = _read_json(LOGINS_FILE)
+    sites = data.get("sites") if isinstance(data.get("sites"), dict) else {}
+    if sites.pop(site_id, None) is not None:
+        data["sites"] = sites
+        _write_json(LOGINS_FILE, data, private=True)
+        _forget_session(site_id)
+        log.info(f"[{site_id}] login deleted")
+    return login_status()
 
 
 def login_for(site_id):
-    """(username, password): the plugin settings <site>Username / <site>Password,
-    or DATA_DIR/<site>/login.conf when run from the command line."""
-    if not SETTINGS and SETTINGS_LOADER:
-        try:
-            use_settings(SETTINGS_LOADER())
-        except Exception as e:
-            log.warning(f"Could not read the plugin settings: {e}")
-    user = (SETTINGS.get(f"{site_id}username") or "").strip()
-    pw = SETTINGS.get(f"{site_id}password") or ""
+    """(username, password): from LOGINS_FILE (the page's Options),
+    or DATA_DIR/<site>/login.conf as a fallback for terminal tests."""
+    entry = _logins().get(site_id) or {}
+    user = (entry.get("username") or "").strip()
+    pw = entry.get("password") or ""
     if user and pw:
         return user, pw
     conf_path = os.path.join(site_dir(site_id), "login.conf")
@@ -225,8 +297,33 @@ def login_for(site_id):
         conf = _read_conf(conf_path)
         if conf.get("username") and conf.get("password"):
             return conf["username"], conf["password"]
-    raise RuntimeError(f"{site_id}: needs a login - enter it in Settings > Plugins > Goon Browser "
-                       f"({_site_name(site_id)} Username / Password)")
+    raise RuntimeError(f"{_site_name(site_id)} needs a login - click the cog at the bottom of the "
+                       f"Goon Browser sidebar and enter it under Sites.")
+
+
+# ---------------------------------------------------------------- options --
+
+def get_options():
+    """The page's Options: default tags + the site list with login status."""
+    data = _read_json(OPTIONS_FILE)
+    tags = data.get("quickTags")
+    status = login_status()
+    sites = [{"id": s["id"], "name": s["name"], "needs_login": s["needs_login"],
+              "login": status.get(s["id"], {"set": False, "username": ""})} for s in list_sites()]
+    return {"quickTags": split_list(tags) if isinstance(tags, list) else list(DEFAULT_QUICK_TAGS),
+            "sites": sites}
+
+
+def save_options(quick_tags):
+    data = _read_json(OPTIONS_FILE)
+    seen, tags = set(), []
+    for t in split_list(quick_tags):
+        if t.lower() not in seen:
+            seen.add(t.lower())
+            tags.append(t)
+    data["quickTags"] = tags
+    _write_json(OPTIONS_FILE, data)
+    return get_options()
 
 
 def _site_name(site_id):

@@ -233,7 +233,7 @@ def _write_unsupported_report(url, output):
         f.write(f"Domain: {domain}\n")
         f.write(f"Reason: {_classify_failure(output)}\n\n")
         f.write("To add this site, create sites/{0}/site.py in the plugin (see README: 'Adding a new site').\n".format(domain.split(".")[0]))
-        f.write("If it needs a login, also add {0}Username / {0}Password settings to goon-browser.yml.\n\n".format(domain.split(".")[0]))
+        f.write("If it needs a login, set INFO needs_login and enter the login in the page's Options (cog).\n\n")
         f.write("----- yt-dlp output -----\n")
         f.write(output[-20000:])
     return path
@@ -440,7 +440,6 @@ def _cli():
     meta = {k: getattr(a, k) for k in ("title", "performers", "tags", "description") if getattr(a, k) is not None}
     stash = Stash()
     settings = stash.plugin_settings()
-    sitekit.use_settings(settings)   # site logins
     if a.quality:
         settings["downloadQuality"] = a.quality
     if a.folder:

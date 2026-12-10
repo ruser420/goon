@@ -3,7 +3,7 @@
  *
  * Plain JavaScript using Stash's built-in React (window.PluginApi), no build step.
  * Talks to scripts/backend.py through Stash:
- *   runPluginOperation  -> quick calls (sites, settings, search, details, resolve, cleanup)
+ *   runPluginOperation  -> quick calls (sites, settings, options, logins, search, details, resolve, cleanup)
  *   runPluginTask       -> downloads (show up in Stash's job queue with progress)
  */
 (function () {
@@ -824,13 +824,115 @@
         h("button", { type: "button", className: "btn btn-secondary btn-sm", onClick: onClose }, "Cancel")));
   }
 
+  // ------------------------------------------------------------ options --
+
+  // One site row: Login button red (not set) / blue (set); the form pops out under it.
+  function SiteLoginRow({ site, onSave, onDelete }) {
+    const [open, setOpen] = useState(false);
+    const [user, setUser] = useState(site.login.username || "");
+    const [pw, setPw] = useState("");
+    const [busy, setBusy] = useState(false);
+    const isSet = site.login.set;
+    async function run(fn) {
+      setBusy(true);
+      try { await fn(); setOpen(false); setPw(""); } catch (e) { /* shown by the panel */ }
+      setBusy(false);
+    }
+    return h("div", { className: "sb-opt-site" },
+      h("div", { className: "sb-opt-siterow" },
+        h("span", { className: "sb-opt-sitename" }, site.name),
+        site.needs_login || isSet
+          ? h("button", { type: "button", className: "btn btn-sm " + (isSet ? "btn-primary" : "btn-danger"),
+              title: isSet ? "Login saved - click to change or delete" : "No login yet - click to enter it",
+              onClick: () => { setUser(site.login.username || ""); setPw(""); setOpen(!open); } },
+              isSet ? `Login: ${site.login.username}` : "Login not set")
+          : h("small", { className: "sb-hint m-0" }, "No login needed")),
+      open ? h("div", { className: "sb-opt-login" },
+        h("input", { className: "form-control form-control-sm", placeholder: "Username", value: user, autoComplete: "off",
+          onChange: (e) => setUser(e.target.value) }),
+        h("input", { className: "form-control form-control-sm", type: "password", autoComplete: "new-password",
+          placeholder: isSet ? "Password (saved - type to change)" : "Password", value: pw,
+          onChange: (e) => setPw(e.target.value),
+          onKeyDown: (e) => { if (e.key === "Enter") run(() => onSave(site.id, user, pw)); } }),
+        h("div", { className: "sb-row" },
+          h("button", { type: "button", className: "btn btn-primary btn-sm", disabled: busy || !user.trim() || (!isSet && !pw),
+            onClick: () => run(() => onSave(site.id, user, pw)) }, busy ? "Saving..." : "Save"),
+          isSet ? h("button", { type: "button", className: "btn btn-outline-danger btn-sm", disabled: busy,
+            onClick: () => run(() => onDelete(site.id)) }, "Delete") : null,
+          h("button", { type: "button", className: "btn btn-secondary btn-sm", onClick: () => setOpen(false) }, "Cancel")))
+        : null);
+  }
+
+  // The Options panel (cog at the bottom of the sidebar): default tags + site logins.
+  function OptionsPanel({ options, onChange, onClose, onError, onMessage }) {
+    const [newTag, setNewTag] = useState("");
+    const tags = options.quickTags || [];
+
+    async function saveTags(list) {
+      try { onChange(await op({ mode: "options_save", quickTags: list })); onError(null); }
+      catch (e) { onError("Could not save the default tags: " + e.message); }
+    }
+    function addTag() {
+      const t = newTag.trim();
+      if (!t) return;
+      setNewTag("");
+      if (!tags.some((x) => x.toLowerCase() === t.toLowerCase())) saveTags(tags.concat([t]));
+    }
+    function move(i, d) {
+      const j = i + d;
+      if (j < 0 || j >= tags.length) return;
+      const l = tags.slice();
+      [l[i], l[j]] = [l[j], l[i]];
+      saveTags(l);
+    }
+    async function saveLogin(site, username, password) {
+      try {
+        onChange(await op({ mode: "login_save", site, username, password }));
+        onError(null); onMessage("Login saved.");
+      } catch (e) { onError("Could not save the login: " + e.message); throw e; }
+    }
+    async function deleteLogin(site) {
+      try {
+        onChange(await op({ mode: "login_delete", site }));
+        onError(null); onMessage("Login deleted.");
+      } catch (e) { onError("Could not delete the login: " + e.message); throw e; }
+    }
+
+    return h("div", { className: "sb-editor sb-options" },
+      h("div", { className: "sb-opt-head" },
+        h("h5", { className: "m-0" }, "Options"),
+        h("button", { type: "button", className: "btn btn-secondary btn-sm", onClick: onClose }, "Close")),
+
+      h("h6", { className: "mt-3" }, "Default tags"),
+      h("small", { className: "sb-hint" }, "Tick boxes shown on every result card. Ticked ones are added to that video's tags. Saved as you change them."),
+      h("div", { className: "sb-opt-tags" },
+        tags.length ? tags.map((t, i) => h("span", { key: t, className: "sb-opt-tag" },
+          h("button", { type: "button", className: "sb-opt-mini", title: "Move left", disabled: i === 0, onClick: () => move(i, -1) }, "‹"),
+          t,
+          h("button", { type: "button", className: "sb-opt-mini", title: "Move right", disabled: i === tags.length - 1, onClick: () => move(i, 1) }, "›"),
+          h("button", { type: "button", className: "sb-opt-mini", title: "Remove", onClick: () => saveTags(tags.filter((x) => x !== t)) }, "×")))
+          : h("small", { className: "sb-hint" }, "No default tags.")),
+      h("div", { className: "sb-row mt-2 sb-opt-add" },
+        h("input", { className: "form-control form-control-sm", placeholder: "Add a tag", value: newTag,
+          onChange: (e) => setNewTag(e.target.value), onKeyDown: (e) => { if (e.key === "Enter") addTag(); } }),
+        h("button", { type: "button", className: "btn btn-primary btn-sm", disabled: !newTag.trim(), onClick: addTag }, "Add")),
+
+      h("h6", { className: "mt-4" }, "Sites"),
+      h("small", { className: "sb-hint" }, "Red = this site needs a login and none is saved. Blue = login saved. " +
+        "Logins are kept in a hidden file on the server; the password is never shown or sent back to this page."),
+      (options.sites || []).map((s) => h(SiteLoginRow, { key: s.id + (s.login.set ? "1" : "0") + s.login.username, site: s,
+        onSave: saveLogin, onDelete: deleteLogin })));
+  }
+
   // ------------------------------------------------------------- page --
 
   function SiteBrowserPage() {
     // Always start fresh: no remembered search
     const saved = {};
     const [sites, setSites] = useState([]);
-    const [settings, setSettings] = useState({ detailsConcurrency: 4, quickTags: ["Gay", "Trans"] });
+    const [settings, setSettings] = useState({ detailsConcurrency: 4 });
+    const [options, setOptions] = useState({ quickTags: [], sites: [] });   // the cog's Options
+    const [showOptions, setShowOptions] = useState(false);
     const [site, setSite] = useState(saved.site || "");
     const [keywords, setKeywords] = useState(saved.keywords || "");
     const [performers, setPerformers] = useState(saved.performers || "");
@@ -890,6 +992,7 @@
         if (list.length && !list.some((s) => s.id === site)) setSite(list[0].id);
       }).catch((e) => setError("Could not list sites: " + e.message));
       op({ mode: "settings" }).then((s) => s && setSettings(s)).catch(() => {});
+      op({ mode: "options" }).then((o) => o && setOptions(o)).catch(() => {});
       op({ mode: "tag_rules" }).then((r) => setRules(parseRules(r))).catch(() => {});
       loadQuery().catch(() => {});
       refreshIndex();
@@ -913,7 +1016,7 @@
     async function openQueryEditor() {
       try {
         const r = await loadQuery();
-        setEditor(null);
+        setEditor(null); setShowOptions(false);
         setQEditor(r);
       } catch (e) { setError("Could not read query_me.txt: " + e.message); }
     }
@@ -926,7 +1029,7 @@
     }
 
     async function openEditor() {
-      setQEditor(null);
+      setQEditor(null); setShowOptions(false);
       try {
         const r = await op({ mode: "tag_rules" });
         setRules(parseRules(r));
@@ -1194,10 +1297,24 @@
           h("button", { type: "button", className: "btn btn-secondary btn-sm w-100 mt-2", onClick: openEditor },
             `Tag & performer rules (${rules.skip.size + rules.pskip.size} skipped)`),
           h("button", { type: "button", className: "btn btn-outline-warning btn-sm w-100 mt-2", onClick: cleanup }, "Clean up downloads"),
-          h("small", { className: "sb-hint" }, "Removes leftover partial downloads, and finished videos in the download folder that aren't in Stash (older than 1 hour).")
+          h("small", { className: "sb-hint" }, "Removes leftover partial downloads, and finished videos in the download folder that aren't in Stash (older than 1 hour)."),
+          h("div", { className: "sb-cog-row" },
+            h("button", { type: "button", className: "btn btn-sm sb-cog" + (showOptions ? " sb-cog-on" : ""), title: "Options",
+              onClick: () => {
+                if (showOptions) { setShowOptions(false); return; }
+                setEditor(null); setQEditor(null); setShowOptions(true);
+                op({ mode: "options" }).then((o) => o && setOptions(o)).catch((e) => setError("Could not read the options: " + e.message));
+              } },
+              h("svg", { xmlns: "http://www.w3.org/2000/svg", width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
+                strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" },
+                h("circle", { cx: 12, cy: 12, r: 3 }),
+                h("path", { d: "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" })),
+              (options.sites || []).some((x) => x.needs_login && !x.login.set) ? h("span", { className: "sb-cog-dot", title: "A site needs a login" }) : null))
         ),
 
         h("div", { className: "sb-main" },
+          showOptions ? h(OptionsPanel, { options, onChange: setOptions, onClose: () => setShowOptions(false),
+            onError: setError, onMessage: setMessage }) : null,
           qEditor ? h(QueryEditor, { key: qEditor.stamp, initial: qEditor,
             onSaved: (r) => { setQuery(r); setQEditor(null); setError(null); setMessage("query_me.txt saved."); },
             onClose: () => setQEditor(null), onError: setError }) : null,
@@ -1238,7 +1355,7 @@
             (visible.length === cards.length ? `${cards.length} results` : `${visible.length} of ${cards.length} results fit the length filter`)
             + (loadingCount ? ` · loading details...` : "")) : null,
           h("div", { className: "sb-grid" },
-            visible.map((c) => h(Card, { key: c.url, card: c, quickTags: settings.quickTags || [], onChange: updateCard, onDownload: download,
+            visible.map((c) => h(Card, { key: c.url, card: c, quickTags: options.quickTags || [], onChange: updateCard, onDownload: download,
               rules, tagIndex, perfIndex, onOpenPanel: (url, kind) => setPanel({ url, kind }) }))),
           hasMore ? h("button", { type: "button", className: "btn btn-secondary w-100 my-3", disabled: busy, onClick: () => doSearch(page + 1) },
             busy ? "Loading..." : "Load more") : null
