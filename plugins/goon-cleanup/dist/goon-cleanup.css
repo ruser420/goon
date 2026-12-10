@@ -46,3 +46,18 @@
 .cu-review-tick label { cursor: pointer; margin: 0; }
 .cu-review-muted { opacity: 0.6; font-size: 0.8rem; }
 .cu-review-err { color: #ea868f; font-size: 0.8rem; }
+
+/* ⚙ settings link, right end of the page bar */
+.cleanup-page .cu-nav-gear { margin-left: auto; font-size: 1.2rem; }
+
+/* Settings page (dist/sections/settings.js) */
+.cleanup-page .cu-set { max-width: 680px; }
+.cleanup-page .cu-set-box { background: rgba(255,255,255,0.04); border-radius: 8px; padding: 1rem 1.1rem; margin-bottom: 1rem; }
+.cleanup-page .cu-set-box h5 { margin: 0 0 0.3rem; }
+.cleanup-page .cu-set-label { display: block; font-size: 0.85rem; opacity: 0.8; margin: 0.8rem 0 0.25rem; }
+.cleanup-page .cu-set-help { font-size: 0.78rem; opacity: 0.6; margin-top: 0.2rem; }
+.cleanup-page .cu-set-row { display: flex; gap: 0.4rem; align-items: center; }
+.cleanup-page .cu-set-num { max-width: 8rem; }
+.cleanup-page .cu-set-ok { color: #75b798; font-size: 0.85rem; margin-top: 0.4rem; }
+.cleanup-page .cu-set-err { color: #ea868f; font-size: 0.85rem; margin-top: 0.4rem; }
+.cleanup-page .cu-set-foot { display: flex; gap: 0.6rem; align-items: center; }

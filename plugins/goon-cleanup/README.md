@@ -10,11 +10,22 @@ source. Paths below are **inside the Stash container**.
 
 - Stash with Python 3 available to plugins (no extra Python modules needed).
 - Fill from… and Coverart use the stash-boxes you have set up in Stash (StashDB, PornDB, …).
+- Coverart's Web source needs your own SearXNG server (Settings above).
   Name scrapers (AdultEmpire, Freeones, IAFD) are not used.
 
 ## Settings
 
-Goon Cleanup has no settings of its own on the Settings > Plugins page. Each Review page's
+On Settings > Plugins > Goon Cleanup, or on Cleanup's own **⚙ Settings** page (right end of the
+page bar, `/cleanup/settings`):
+
+| Setting | What it does | Default |
+|---|---|---|
+| SearXNG Server | your SearXNG server as Stash reaches it, e.g. `http://searxng:8080` (its json format must be on); **Test** checks it | empty = web search off |
+| Web Search Words | added to every performer web search | nude photoshoot |
+| Web Image Minimum Height | smaller web images are hidden (pixels) | 600 |
+| Web Results | web images per search (1-100) | 20 |
+
+Each Review page's
 **★ Make default** saves that page's whole sidebar (quick view, sort and direction, every filter;
 not the search box) in Stash's plugin settings, and the page opens that way. **Reset filters**
 goes back to it.
@@ -123,6 +134,11 @@ Find and set performer images.
 - Grid of cards: image, name, scene count, **ⓘ** (details, and "Undo last image change" when
   there is a saved earlier image) and **Modify**.
 - **Modify** takes the place of the grid (← Back or Esc returns to it):
+  - **Web** chip (first in the row): not loaded until you click it. Then it asks your SearXNG
+    server for "<name> <Web Search Words>" and shows up to Web Results images in a Web
+    section: original files only (never thumbnails), no GIFs, and anything shorter than the
+    minimum height is hidden (by the size SearXNG reports, and again once loaded). Images that
+    won't load in the browser are hidden too. A new search re-runs it.
   - Top: **Search** (the performer's name; change it and search again, e.g. for an alias),
     **Paste image URL** and **Upload file**.
   - It searches every stash-box set up in Stash straight away. A source
@@ -198,10 +214,11 @@ The log also gets REVIEW+ / REVIEW- lines for the Needs review tickbox.
 goon-cleanup.yml         plugin definition
 dist/goon-cleanup.js     button, page, category bar, shared helpers
 dist/goon-cleanup.css    (styles for the page frame)
+dist/sections/settings.js  ⚙ Settings page
 dist/sections/*.js/.css  one file pair per category
 dist/sections/tags-*.js  one file per Tags page (tags.js = shared tag data)
 dist/sections/performers-coverart.js  Performers › Coverart
 scripts/backend.py       dispatcher: mode "<section>.<action>"
 scripts/common.py        shared server helpers (log file, Stash GraphQL)
-scripts/sections/*.py    server code per category
+scripts/sections/*.py    server code per category (review.py: review_me.txt, web.py: SearXNG)
 ```

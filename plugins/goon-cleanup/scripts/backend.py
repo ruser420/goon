@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common  # noqa: E402
 
 # sections that have server-side code (add "scenes", "performers", "studios" when they do)
-SECTIONS = ("tags", "scenes", "performers", "studios", "review")
+SECTIONS = ("tags", "scenes", "performers", "studios", "review", "web")
 
 
 def handle(args, conn):

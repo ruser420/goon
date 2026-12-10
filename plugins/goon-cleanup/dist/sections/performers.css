@@ -216,3 +216,8 @@
 .cu-perf-cov-cbox .cu-perf-small { font-size: 0.75rem; }
 .cu-perf-cov-cbox .cu-perf-err { color: #ea868f; font-size: 0.85rem; }
 .cu-perf-cov-cfoot { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
+.cleanup-page .cu-perf-cov-webchip { background: transparent; color: inherit; cursor: pointer; font: inherit; }
+.cleanup-page .cu-perf-cov-webchip:hover:not(:disabled) { background: rgba(255,255,255,0.06); }
+.cleanup-page .cu-perf-cov-src-idle { border-color: rgba(13,202,240,0.6); }
+.cleanup-page .cu-perf-cov-web { margin-top: 1.5rem; }
+.cleanup-page .cu-perf-cov-web h5 { margin: 0 0 0.5rem; font-size: 1rem; }

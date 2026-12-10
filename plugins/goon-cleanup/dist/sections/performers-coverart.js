@@ -161,15 +161,21 @@
   // ----------------------------------------------------------- pieces --
 
   // an image tile: picture + source + size; click = pick
-  function Tile({ url, label, onPick, onRemove, title }) {
+  // minHeight: hide it once loaded if it's smaller (web thumbnails)
+  function Tile({ url, label, onPick, onRemove, title, minHeight, onHidden }) {
     const { useState } = window.Cleanup.React;
     const [dims, setDims] = useState(null);
     const [bad, setBad] = useState(false);
     if (bad) return null;
+    const loaded = (e) => {
+      const t = e.target;
+      if (minHeight && t.naturalHeight < minHeight) { setBad(true); if (onHidden) onHidden(url); return; }
+      setDims(`${t.naturalWidth}×${t.naturalHeight}`);
+    };
     return h("div", { className: "cu-perf-cov-tile", title: title || label },
       h("button", { type: "button", className: "cu-perf-cov-tilepick", onClick: () => onPick(dims) },
         h("img", { src: url, alt: "", referrerPolicy: "no-referrer", loading: "lazy",
-          onLoad: (e) => setDims(`${e.target.naturalWidth}×${e.target.naturalHeight}`), onError: () => setBad(true) }),
+          onLoad: loaded, onError: () => { setBad(true); if (onHidden) onHidden(url); } }),
         h("div", { className: "cu-perf-cov-tilecap" }, h("span", null, label), h("span", { className: "cu-perf-cov-dim" }, dims || ""))),
       onRemove ? h("button", { type: "button", className: "cu-perf-cov-x", title: "Remove this saved image", onClick: onRemove }, "✕") : null);
   }
@@ -227,6 +233,10 @@
     const [paste, setPaste] = useState("");
     const [pick, setPick] = useState(null);
     const [history, setHistory] = useState(null);
+    const [cfg, setCfg] = useState(null);           // plugin settings (SearXNG server etc.)
+    const [web, setWeb] = useState(null);           // null = not asked | { status, images, error, skipped }
+    const [webHidden, setWebHidden] = useState({}); // web images hidden in the page (too small / won't load)
+    const webRun = useRef(0);
     const [clearAsk, setClearAsk] = useState(false);
     const [histErr, setHistErr] = useState(null);
     const run = useRef(0);
@@ -286,6 +296,22 @@
       })().catch(() => { if (me === run.current) setSources([]); });
     }, [p.id, runQuery]);
 
+    useEffect(() => { C.getSettings().then(setCfg).catch(() => setCfg(Object.assign({}, C.SETTINGS_DEFAULTS))); }, []);
+
+    // Web (SearXNG): only when the Web chip is clicked; a new search re-runs it if it was loaded
+    async function loadWeb() {
+      if (!cfg) return;
+      if (!cfg.searxngUrl) { C.navigate(C.BASE + "/settings"); return; }
+      const me = ++webRun.current;
+      setWeb({ status: "loading", images: [] }); setWebHidden({});
+      try {
+        const r = await C.op("web.search", { url: cfg.searxngUrl, query: `${runQuery} ${cfg.webSearchWords}`.trim(),
+          count: cfg.webResults, min_height: cfg.webMinHeight, gifs: "false" });
+        if (me === webRun.current) setWeb({ status: "done", images: r.images || [], skipped: r.skipped || 0 });
+      } catch (e) { if (me === webRun.current) setWeb({ status: "error", images: [], error: e.message }); }
+    }
+    useEffect(() => { if (web) loadWeb(); }, [runQuery]);   // eslint-disable-line
+
     async function loadNear(i, s, r, k) {
       patch(i, (x) => ({ loaded: Object.assign({}, x.loaded, { [k]: "loading" }) }));
       const me = run.current;
@@ -320,6 +346,15 @@
     }
 
     const WHY = { linked: "linked", name: "match", alias: "alias match" };
+    const webQuery = `${runQuery} ${cfg ? cfg.webSearchWords : ""}`.trim();
+    const webShown = web ? web.images.filter((x) => !webHidden[x.url]) : [];
+    const webChip = h("button", { key: "web", type: "button", disabled: !cfg || (web && web.status === "loading"),
+      className: "cu-perf-cov-src cu-perf-cov-webchip cu-perf-cov-src-" + (!web ? "idle" : web.status === "error" ? "err" : web.status === "loading" ? "wait" : webShown.length ? "ok" : "near"),
+      title: cfg && !cfg.searxngUrl ? "Set up your SearXNG server in Cleanup's Settings" : web && web.error ? web.error
+        : `Search the web for "${webQuery}"`,
+      onClick: loadWeb },
+      "Web ", !cfg ? "" : !cfg.searxngUrl ? "· set up in ⚙" : !web ? "· load" : web.status === "loading" ? "…"
+        : web.status === "error" ? "failed" : `✓ ${webShown.length}`);
     const status = sources == null ? h("span", { className: "cu-perf-muted" }, "Finding your stash-boxes…")
       : !sources.length ? h("span", { className: "cu-perf-muted" }, "No stash-boxes are set up in Stash (Settings > Metadata Providers).")
         : sources.map((s) => h("span", { key: s.src.name, className: "cu-perf-cov-src cu-perf-cov-src-" + (s.status === "error" ? "err" : s.matches.length ? "ok" : s.status === "loading" ? "wait" : "near"),
@@ -349,13 +384,24 @@
           h("input", { type: "file", accept: "image/*", ref: fileRef, style: { display: "none" }, onChange: upload }),
           h("button", { type: "button", className: "btn btn-sm btn-secondary", onClick: () => fileRef.current && fileRef.current.click() }, "Upload file…"))),
 
-      h("div", { className: "cu-perf-cov-status" }, status),
+      h("div", { className: "cu-perf-cov-status" }, webChip, status),
 
       h("div", { className: "cu-perf-cov-grid cu-perf-cov-imgs" },
         images.map((x) => h(Tile, { key: x.url, url: x.url, label: x.src, title: `${x.src}: ${x.entry}`,
           onPick: () => setPick({ url: x.url, source: `${x.src} (${x.entry}): ${x.url}` }) }))),
       sources && sources.length && !images.length && sources.every((s) => s.status !== "loading")
         ? h("div", { className: "cu-perf-muted mt-2" }, "No images yet. Pick one of the near results below, or search for another name.") : null,
+
+      web ? h("div", { className: "cu-perf-cov-web" },
+        h("h5", null, "Web", h("span", { className: "cu-perf-muted cu-perf-small" },
+          web.status === "loading" ? " searching…" : web.status === "error" ? "" : ` · "${webQuery}" · ${webShown.length} shown`
+            + (web.skipped + Object.keys(webHidden).length ? `, ${web.skipped + Object.keys(webHidden).length} too small or blocked` : ""))),
+        web.status === "error" ? h("div", { className: "cu-perf-err" }, web.error) : null,
+        h("div", { className: "cu-perf-cov-grid" }, web.images.map((x) => h(Tile, { key: x.url, url: x.url, minHeight: cfg.webMinHeight,
+          label: shortUrl(x.page || x.url), title: `${x.title || ""}\n${x.page || x.url}`,
+          onHidden: (u) => setWebHidden((m) => (m[u] ? m : Object.assign({}, m, { [u]: true }))),
+          onPick: () => setPick({ url: x.url, source: `Web (${shortUrl(x.page || x.url)}): ${x.url}` }) }))),
+        web.status === "done" && !webShown.length ? h("div", { className: "cu-perf-muted" }, "No web images big enough. Try another search name, or lower the minimum height in ⚙ Settings.") : null) : null,
 
       nearSources.length ? h("div", { className: "cu-perf-cov-near" },
         h("h5", null, "Near results"),

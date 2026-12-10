@@ -73,6 +73,19 @@
     return next;
   }
 
+  // the plugin's settings (Settings > Plugins, or Cleanup's own ⚙ page), with their defaults
+  const SETTINGS_DEFAULTS = { searxngUrl: "", webSearchWords: "nude photoshoot", webMinHeight: 600, webResults: 20 };
+  async function getSettings() {
+    const c = await getConfig();
+    const out = {};
+    for (const [k, d] of Object.entries(SETTINGS_DEFAULTS)) {
+      const v = c[k];
+      if (typeof d === "number") out[k] = v === "" || v == null || isNaN(Number(v)) || Number(v) <= 0 ? d : Number(v);
+      else out[k] = v == null ? d : String(v);
+    }
+    return out;
+  }
+
   function navigate(path, replace) {
     if (replace) window.history.replaceState({}, "", path);
     else window.history.pushState({}, "", path);
@@ -294,7 +307,9 @@
         pages.map((p) => h(Link, {
           key: p.id, to: `${BASE}/${sec.id}/${p.id}`,
           className: "cu-nav-link" + (p.id === pageId ? " active" : ""),
-        }, p.label))) : null);
+        }, p.label))) : null,
+      h(Link, { to: `${BASE}/settings`, className: "cu-nav-link cu-nav-gear" + (!sec && pageId === "settings" ? " active" : "") },
+        h("span", { title: "Cleanup settings" }, "⚙")));
   }
 
   function CleanupPage() {
@@ -312,6 +327,7 @@
     const page = sec && parts[1] ? pages.find((p) => p.id === parts[1]) || null : null;
 
     // /cleanup -> default page; /cleanup/<section> -> its first page
+    const isSettings = parts[0] === "settings" && parts.length === 1;
     let redirect = null;
     if (!parts.length) redirect = DEFAULT_PATH;
     else if (sec && pages.length && !parts[1]) redirect = `${BASE}/${sec.id}/${pages[0].id}`;
@@ -319,7 +335,10 @@
 
     let body;
     if (redirect) body = null;
-    else if (!sec || (parts[1] && !page) || parts.length > 2) {
+    else if (isSettings) {
+      const S = window.CleanupSettings && window.CleanupSettings.Page;
+      body = h(ErrorBoundary, { key: path }, S ? h(S, null) : h(UnderConstruction, { title: "Settings" }));
+    } else if (!sec || (parts[1] && !page) || parts.length > 2) {
       body = h("div", { className: "cu-construction" },
         h("h4", null, "Page not found"),
         h(Link, { to: DEFAULT_PATH }, "Back to Cleanup"));
@@ -330,7 +349,7 @@
     }
 
     return h("div", { className: "cleanup-page container-fluid" },
-      h(NavBar, { sec, pageId: page ? page.id : null }),
+      h(NavBar, { sec, pageId: isSettings ? "settings" : page ? page.id : null }),
       h("div", { className: "cu-body" }, body));
   }
 
@@ -340,7 +359,7 @@
     PLUGIN_ID, BASE, React, h,
     gql, op, getConfig, setConfig, navigate, usePath, Link, UnderConstruction, ErrorBoundary,
     NamePicker, searchNames, createTag, QueryPopup,
-    readDefault, saveDefault, sameState, useReview, ReviewTick, reviewKey, reviewLoad, reviewSet,
+    getSettings, SETTINGS_DEFAULTS, readDefault, saveDefault, sameState, useReview, ReviewTick, reviewKey, reviewLoad, reviewSet,
   };
 
   api.register.route(BASE, CleanupPage);
