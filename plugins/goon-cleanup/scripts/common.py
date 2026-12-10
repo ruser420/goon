@@ -9,6 +9,7 @@ import re
 import sys
 import urllib.request
 
+PLUGIN_ID = "goon-cleanup"
 PLUGIN_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Private data, outside the plugin folder so updates and reinstalls never touch it
 # (paths inside the Stash container) - the ONE place to change it.

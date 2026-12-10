@@ -1,11 +1,21 @@
 name: Goon Cleanup
 description: Review and clean up tags, scenes, performers and studios - merge, keep, organize.
-version: 1.0.8
+version: 1.0.9
 
 exec:
   - python
   - "{pluginDir}/scripts/backend.py"
 interface: raw
+
+# Scenes › Files: moves an organized scene's files where they belong when it's saved
+# (only when Settings › Files › Auto-rename is on; otherwise it returns straight away).
+hooks:
+  - name: Files auto-rename
+    description: Moves a saved scene's files where Cleanup's Files settings say (only when Auto-rename is on in Cleanup's settings).
+    triggeredBy:
+      - Scene.Update.Post
+    defaultArgs:
+      mode: files.hook
 
 # Load order of the files below doesn't matter: sections queue themselves
 # and goon-cleanup.js picks them up whenever it loads.
@@ -17,6 +27,7 @@ ui:
     - dist/sections/scenes.js
     - dist/sections/scenes-review.js
     - dist/sections/scenes-modify.js
+    - dist/sections/scenes-files.js
     - dist/sections/performers.js
     - dist/sections/performers-review.js
     - dist/sections/performers-modify.js
@@ -35,6 +46,7 @@ ui:
     - dist/goon-cleanup.css
     - dist/sections/coverart.css
     - dist/sections/scenes.css
+    - dist/sections/files.css
     - dist/sections/performers.css
     - dist/sections/studios.css
     - dist/sections/tags.css

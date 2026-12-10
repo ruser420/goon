@@ -8,6 +8,7 @@
  *     Performers  webSearchWords, webMinHeight
  *     Studios     studioSearchWords, studioMinWidth, studioPngOnly (PNG only box starts ticked)
  *     Tags        tagSearchWords, tagMinWidth, tagGifOnly (GIF only box starts ticked)
+ *   Files tab      Scenes › Files patterns and auto-rename (scenes-files.js SettingsTab, files* keys)
  * Tabs across the top (CLAUDE.md section 10); the last tab and sub-tab used are remembered.
  * Every change saves on its own. "Test" asks the server from inside Stash (scripts/sections/web.py),
  * the same way searches do. Classes start with cu-set- (tabs: cu-tab, shared look).
@@ -17,7 +18,7 @@
   function h() { return window.Cleanup.React.createElement.apply(null, arguments); }
 
   // tabs across the top (CLAUDE.md section 10); the last ones used are remembered in this browser
-  const TABS = [{ id: "general", label: "General" }, { id: "coverart", label: "Coverart" }];
+  const TABS = [{ id: "general", label: "General" }, { id: "coverart", label: "Coverart" }, { id: "files", label: "Files" }];
   const SUBTABS = { coverart: [{ id: "performers", label: "Performers" }, { id: "studios", label: "Studios" }, { id: "tags", label: "Tags" }] };
   const TAB_KEY = "goon-cleanup-options-tab";
   const SUB_KEY = "goon-cleanup-options-subtab";
@@ -110,6 +111,8 @@
           "Empty = web search off. SearXNG needs the json format turned on in its settings.yml."),
         test ? h("div", { className: test.ok ? "cu-set-ok cu-set-under" : "cu-set-err cu-set-under" }, test.text) : null,
         row("Number of results", num("webResults"), `Web images loaded per search, on every Coverart page (1-100). Default: ${D.webResults}`));
+    } else if (tab === "files") {
+      body = window.CleanupFiles ? h(window.CleanupFiles.SettingsTab) : h("div", { className: "cu-set-help" }, "Files didn't load.");
     } else if (tab === "coverart") {
       let part;
       if (sub === "performers") {

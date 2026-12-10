@@ -287,7 +287,7 @@
     order: 10,
     pages: [
       { id: "review", label: "Review", component: page("Review") },
-      { id: "files", label: "Files" },   // librarian / file manager - under construction
+      { id: "files", label: "Files", component: page("Files") },   // scenes-files.js (replaces Librarian)
     ],
   });
 })();

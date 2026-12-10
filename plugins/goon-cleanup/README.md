@@ -17,8 +17,8 @@ source. Paths below are **inside the Stash container**.
 
 Only on Cleanup's own **⚙ Settings** page (right end of the page bar, `/cleanup/settings`;
 **✕ Close** or Esc returns to the page you were on). Nothing is listed on Stash's Settings >
-Plugins page. Tabs across the top: **General** and **Coverart** (with a sub-tab for Performers,
-Studios and Tags); the last tab and sub-tab used are remembered. Every change saves on its own
+Plugins page. Tabs across the top: **General**, **Coverart** (with a sub-tab for Performers,
+Studios and Tags) and **Files** (Scenes › Files, below); the last tab and sub-tab used are remembered. Every change saves on its own
 ("Saved." next to Close).
 
 | Tab | Setting | What it does | Default |
@@ -43,7 +43,7 @@ goes back to it.
 
 | Category | Pages |
 |---|---|
-| Scenes | Review, Files (under construction) |
+| Scenes | Review, Files |
 | Performers | Review, Coverart |
 | Studios | Review, Coverart |
 | Tags | Review, Hierarchy, Coverart |
@@ -106,6 +106,57 @@ Same layout as Tags › Review. Stash does the sorting, filtering and paging.
 - **Tick** scenes (or the header box = all shown) -> **Delete selected** (asks first, shows the
   total size; deletes one by one, a failure skips that scene and is listed).
 - **Query** - adds the scene to the shared search list (see below). "Added ✓" or "Already listed".
+
+### Scenes › Files
+
+A file browser for scene files that also renames and moves them where your patterns say. It
+replaces the Librarian plugin: same pattern language, so the same patterns give the same names.
+Files are only ever moved through Stash itself (its moveFiles), so Stash and the disk always
+agree, and nothing is ever overwritten - a clash is reported and the file stays put.
+
+- **Left:** the folder tree of each Stash library folder (files inside, all levels; ● = something
+  in there needs moving), **Check whole library**, **History / Undo**.
+- **Right:** the folder you're in (breadcrumb), its sub-folders, then its scene files: thumbnail,
+  name, size, length, resolution, organized, the scene's title, and where the file belongs:
+  "✓ where it belongs", "→ new path", "– not organized" or "⚠ problem" (e.g. no {title}).
+  Toolbar: filter by name or title, Include sub-folders, Show all / Needs moving / Problems,
+  **Empty folders…** (finds folders in here with no files at all and removes them on OK;
+  Stash forgets them at its next Clean task).
+- **Tick** files -> **Move where they belong** or **Move to folder…** (type or pick a folder; names
+  stay). **Move** on a row moves just that file, **✎** renames one by hand.
+- **Check whole library** works out every scene: how many are in place, to move, with problems,
+  skipped (not organized). **Move N scenes where they belong** moves them all (with progress).
+- After every move: **↶ Undo** in the note. **History** lists every run (auto-rename, moved,
+  by hand) with the files; **Undo** moves a whole run back (only files still where Cleanup put them).
+- **Auto-rename** (⚙ Settings › Files, off by default): every time a scene is saved in Stash (an
+  edit, the tagger, Cleanup), its files move where the patterns say. A scene that can't be
+  worked out (e.g. no title) is left alone and logged in Stash's log.
+
+**Settings › Files:** library folder, folder pattern, file name pattern, Organized only,
+Auto-rename, performer order, StashID source, what spaces become, longest name, and a live
+**Preview** of the 6 organized scenes changed last. The first time the tab opens, if Librarian
+is installed, its scene settings are copied in (Auto-rename stays off). **Copy settings from
+Librarian** does it again. Librarian's rules and exclusions are not copied (Files has none).
+
+**Patterns** (exactly Librarian's):
+- `{token}` required (a scene without that data is reported, not renamed); `{token?}` optional.
+- `<...>` is dropped when every optional token in it is empty; `<a|b>` uses the first alternative
+  that has data.
+- Modifiers, left to right: `|limit=2`, `|gender=female` (performers), `|disambiguate`,
+  `|uppercase`, `|lowercase`, `|titlecase`, `|compact`, `|regex=/find/replace/` ($1 for groups),
+  `|from=StashDB` (on `{stash_id}`) or `|from=studio` (on `{@Field}`).
+- Tokens: `{title} {code} {director} {date} {date_year} {date_month} {date_day} {rating}
+  {studio} {studio_root} {studio_hierarchy} {performers} {performers_not_in_title} {tags}
+  {group} {group_idx} {group_not_in_title} {stash_id} {@Field}` and, per file, `{resolution}
+  {width} {height} {orientation} {video_codec} {audio_codec} {bitrate} {fps} {phash} {oshash}`.
+- `{current}` alone keeps the current folder (folder pattern) or name (file name pattern);
+  folder `/` is the library folder itself. A file's extension is always kept; two files of one
+  scene with the same new name get " (2)".
+- Example: folder `/organized/`, name `<{performers|limit=4?} - >{title} [{resolution}]` ->
+  `organized/Jane Doe, Mary Major - Example Title [1080p].mp4`.
+
+Moving to Files from Librarian: open ⚙ Settings › Files (settings copied), check the Preview,
+then uninstall Librarian (or turn its auto-rename off) and turn Auto-rename on here.
 
 ### Performers › Review
 
@@ -234,6 +285,7 @@ Kept outside the plugin folder, so updates and reinstalls never touch it:
 /plugins/data/goon/goon-cleanup/cleanup_log.txt   every change (tags, scenes, performers, studios)
 /plugins/data/global/query_me.txt                 search list shared with Goon Browser
 /plugins/data/global/review_me.txt                "needs review" list
+/plugins/data/goon/goon-cleanup/files/moves.jsonl every file move (for History / Undo)
 /plugins/data/goon/goon-cleanup/coverart/performers/<id>/
 /plugins/data/goon/goon-cleanup/coverart/studios/<id>/
 /plugins/data/goon/goon-cleanup/coverart/tags/<id>/
@@ -242,7 +294,8 @@ Kept outside the plugin folder, so updates and reinstalls never touch it:
 ```
 "Make default" choices are kept in Stash's own plugin settings.
 
-The log also gets REVIEW+ / REVIEW- lines for the Needs review tickbox.
+The log also gets REVIEW+ / REVIEW- lines for the Needs review tickbox, and FILES lines for
+every move (MOVE / FAIL / UNDO / RMDIR).
 
 ## Troubleshooting
 
@@ -250,6 +303,9 @@ The log also gets REVIEW+ / REVIEW- lines for the Needs review tickbox.
 - After an update: Settings > Plugins > Reload Plugins, then a hard refresh of the browser.
 - A page shows "This page hit an error": the browser console has the details (`[Goon Cleanup]`).
 - Merges and deletes can't be undone - `cleanup_log.txt` records what was changed.
+- Files: a file that "can't be moved" usually has another file at the new path already
+  (duplicates?) - nothing is overwritten. Auto-rename runs Cleanup's Python on every scene save
+  (it stops straight away when Auto-rename is off).
 
 ## Files
 
@@ -264,7 +320,10 @@ dist/sections/coverart.js/.css  Coverart parts shared by Performers, Studios and
 dist/sections/performers-coverart.js  Performers › Coverart
 dist/sections/studios-coverart.js     Studios › Coverart
 dist/sections/tags-coverart.js        Tags › Coverart
+dist/sections/scenes-files.js + files.css  Scenes › Files and Settings › Files
 scripts/backend.py       dispatcher: mode "<section>.<action>"
 scripts/common.py        shared server helpers (log file, Stash GraphQL)
-scripts/sections/*.py    server code per category (review.py: review_me.txt, web.py: SearXNG)
+scripts/naming.py        Files: patterns -> where each scene file belongs (Librarian's rules)
+scripts/sections/*.py    server code per category (review.py: review_me.txt, web.py: SearXNG,
+                         files.py: Files moves, undo, auto-rename hook)
 ```
