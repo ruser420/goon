@@ -161,6 +161,47 @@
 
   // ------------------------------------------------------------- page --
 
+  // the filter fields of the Review sidebar (length ... Doesn't have tags); Scenes › Files uses them too
+  S.FilterFields = function FilterFields({ f, setFilter, rv }) {
+    return h("div", null,
+      h("label", { className: "cu-scenes-label" }, "Length (minutes)"),
+      h("div", { className: "cu-scenes-pair" },
+        h("input", { type: "number", min: 0, className: "form-control form-control-sm", placeholder: "From", value: f.lenMin,
+          onChange: (e) => setFilter({ lenMin: e.target.value }) }),
+        h("input", { type: "number", min: 0, className: "form-control form-control-sm", placeholder: "To", value: f.lenMax,
+          onChange: (e) => setFilter({ lenMax: e.target.value }) })),
+      h("label", { className: "cu-scenes-label" }, "Rating (stars)"),
+      h("div", { className: "cu-scenes-pair" },
+        ["rateMin", "rateMax"].map((k, i) => h("select", { key: k, className: "form-control form-control-sm", value: f[k],
+          disabled: f.unrated, onChange: (e) => setFilter({ [k]: e.target.value }) },
+          h("option", { value: "" }, i ? "To" : "From"),
+          [1, 2, 3, 4, 5].map((n) => h("option", { key: n, value: n }, "★".repeat(n)))))),
+      h("label", { className: "cu-scenes-check" },
+        h("input", { type: "checkbox", checked: f.unrated, onChange: (e) => setFilter({ unrated: e.target.checked }) }), " Unrated only"),
+      h("label", { className: "cu-scenes-check" },
+        h("input", { type: "checkbox", checked: f.review, onChange: (e) => setFilter({ review: e.target.checked }) }), " Needs review",
+        h("span", { className: "cu-scenes-muted" }, rv ? ` (${rv.size})` : "")),
+      h(Toggle3, { label: "Organized", value: f.organized, names: ["Yes", "No"], onChange: (v) => setFilter({ organized: v }) }),
+      h(Toggle3, { label: "Studio", value: f.studio, onChange: (v) => setFilter({ studio: v }) }),
+      h(Toggle3, { label: "Tags", value: f.tags, onChange: (v) => setFilter({ tags: v }) }),
+      h(Toggle3, { label: "Performers", value: f.performers, onChange: (v) => setFilter({ performers: v }) }),
+
+      h("label", { className: "cu-scenes-label" }, "Has tags",
+        f.hasTags.length > 1 ? h("span", { className: "cu-scenes-mode" },
+          [["all", "All"], ["any", "Any"]].map(([k, l]) => h("button", { key: k, type: "button",
+            className: f.hasMode === k ? "active" : "", title: k === "all" ? "Scene has every tag" : "Scene has at least one",
+            onClick: () => setFilter({ hasMode: k }) }, l))) : null),
+      tagChips(f.hasTags, (t) => setFilter({ hasTags: f.hasTags.filter((x) => x.id !== t.id) })),
+      h(S.Picker, { kind: "tag", placeholder: "add a tag…", exclude: f.hasTags.concat(f.notTags).map((t) => t.id),
+        onPick: (t) => setFilter({ hasTags: f.hasTags.concat([t]) }) }),
+      h("label", { className: "cu-scenes-label" }, "Doesn't have tags"),
+      tagChips(f.notTags, (t) => setFilter({ notTags: f.notTags.filter((x) => x.id !== t.id) })),
+      h(S.Picker, { kind: "tag", placeholder: "add a tag…", exclude: f.hasTags.concat(f.notTags).map((t) => t.id),
+        onPick: (t) => setFilter({ notTags: f.notTags.concat([t]) }) }));
+  };
+  // shared with Scenes › Files: quick views, sorts, per page, blank filters, one-state helper
+  S.reviewKit = { VIEWS, SORTS, PER_PAGE, BLANK, snap, viewOf };
+
   S.Review = function Review(props) {
     const C = window.Cleanup;
     const { useState, useEffect, useRef } = C.React;
@@ -366,40 +407,7 @@
       h("button", { type: "button", className: "btn btn-sm w-100 mt-2 " + (isDefault ? "btn-secondary" : "btn-outline-primary"),
         disabled: isDefault, onClick: makeDefault }, isDefault ? "★ This is the default view" : "★ Make default"),
 
-      h("label", { className: "cu-scenes-label" }, "Length (minutes)"),
-      h("div", { className: "cu-scenes-pair" },
-        h("input", { type: "number", min: 0, className: "form-control form-control-sm", placeholder: "From", value: f.lenMin,
-          onChange: (e) => setFilter({ lenMin: e.target.value }) }),
-        h("input", { type: "number", min: 0, className: "form-control form-control-sm", placeholder: "To", value: f.lenMax,
-          onChange: (e) => setFilter({ lenMax: e.target.value }) })),
-      h("label", { className: "cu-scenes-label" }, "Rating (stars)"),
-      h("div", { className: "cu-scenes-pair" },
-        ["rateMin", "rateMax"].map((k, i) => h("select", { key: k, className: "form-control form-control-sm", value: f[k],
-          disabled: f.unrated, onChange: (e) => setFilter({ [k]: e.target.value }) },
-          h("option", { value: "" }, i ? "To" : "From"),
-          [1, 2, 3, 4, 5].map((n) => h("option", { key: n, value: n }, "★".repeat(n)))))),
-      h("label", { className: "cu-scenes-check" },
-        h("input", { type: "checkbox", checked: f.unrated, onChange: (e) => setFilter({ unrated: e.target.checked }) }), " Unrated only"),
-      h("label", { className: "cu-scenes-check" },
-        h("input", { type: "checkbox", checked: f.review, onChange: (e) => setFilter({ review: e.target.checked }) }), " Needs review",
-        h("span", { className: "cu-scenes-muted" }, rv ? ` (${rv.size})` : "")),
-      h(Toggle3, { label: "Organized", value: f.organized, names: ["Yes", "No"], onChange: (v) => setFilter({ organized: v }) }),
-      h(Toggle3, { label: "Studio", value: f.studio, onChange: (v) => setFilter({ studio: v }) }),
-      h(Toggle3, { label: "Tags", value: f.tags, onChange: (v) => setFilter({ tags: v }) }),
-      h(Toggle3, { label: "Performers", value: f.performers, onChange: (v) => setFilter({ performers: v }) }),
-
-      h("label", { className: "cu-scenes-label" }, "Has tags",
-        f.hasTags.length > 1 ? h("span", { className: "cu-scenes-mode" },
-          [["all", "All"], ["any", "Any"]].map(([k, l]) => h("button", { key: k, type: "button",
-            className: f.hasMode === k ? "active" : "", title: k === "all" ? "Scene has every tag" : "Scene has at least one",
-            onClick: () => setFilter({ hasMode: k }) }, l))) : null),
-      tagChips(f.hasTags, (t) => setFilter({ hasTags: f.hasTags.filter((x) => x.id !== t.id) })),
-      h(S.Picker, { kind: "tag", placeholder: "add a tag…", exclude: f.hasTags.concat(f.notTags).map((t) => t.id),
-        onPick: (t) => setFilter({ hasTags: f.hasTags.concat([t]) }) }),
-      h("label", { className: "cu-scenes-label" }, "Doesn't have tags"),
-      tagChips(f.notTags, (t) => setFilter({ notTags: f.notTags.filter((x) => x.id !== t.id) })),
-      h(S.Picker, { kind: "tag", placeholder: "add a tag…", exclude: f.hasTags.concat(f.notTags).map((t) => t.id),
-        onPick: (t) => setFilter({ notTags: f.notTags.concat([t]) }) }),
+      h(S.FilterFields, { f, setFilter, rv }),
 
       h("label", { className: "cu-scenes-label" }, "Sort"),
       h("div", { className: "cu-scenes-pair" },

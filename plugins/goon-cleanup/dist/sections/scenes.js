@@ -29,6 +29,8 @@
     }
   }
 
+  S.withTagFallback = withTagFallback;
+
   S.loadPage = async function loadPage(opts) {
     const d = await withTagFallback(() => window.Cleanup.gql(
       `query($f: FindFilterType, $sf: SceneFilterType) {

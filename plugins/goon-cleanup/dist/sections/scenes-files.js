@@ -2,11 +2,12 @@
  * Cleanup - Scenes › Files: a file browser for scene files that renames / moves them where your
  * Files patterns say (replaces the Librarian plugin; same pattern language, scripts/naming.py).
  *
- * Left: folder tree of the library (file counts; ● = something in there needs moving once the
- * library has been checked), Check whole library, History (Undo).
- * Right: breadcrumb + toolbar (search, subfolders, show: all / needs moving / problems), sub-folders,
- * then files: thumbnail, name, size, length, resolution, organized, and where the file belongs
- * (worked out for the folder on screen). Tick files -> "Move where they belong" or "Move to folder…";
+ * Left: Check whole library, History (Undo), the folder tree (file counts; ● = a file shown from
+ * there needs moving), then the same filters as Scenes › Review (quick views, ★ Make default -
+ * the whole sidebar but search and folder -, every filter, Show all / needs moving / problems,
+ * sort, per page). Right: the scenes Stash finds (newest first by default), one row per file:
+ * thumbnail, name, its folder, size, length, resolution, organized, and where the file belongs.
+ * Picking a folder narrows the list to it (and its sub-folders when ticked) and lists its sub-folders. Tick files -> "Move where they belong" or "Move to folder…";
  * ✎ renames one file by hand. Every move goes through Stash (moveFiles) and can be undone.
  * Also: window.CleanupFiles.SettingsTab - the Files tab of Cleanup's ⚙ Settings.
  * Classes start with cu-files-.
@@ -54,19 +55,6 @@
   function rel(p, roots) {
     for (const r of roots) if (under(p, r) && p !== trimSep(r)) return p.slice(trimSep(r).length + 1);
     return p;
-  }
-
-  // every scene file Stash knows, as one flat list
-  async function loadFiles() {
-    const d = await C().gql(`{ findScenes(filter: { per_page: -1 }) { scenes { id title organized paths { screenshot }
-      files { id path size duration width height } } } }`);
-    const out = [];
-    for (const s of d.findScenes.scenes) for (const f of s.files || []) {
-      const sp = splitPath(f.path);
-      out.push({ id: String(f.id), path: f.path, folder: sp.folder, name: sp.name, size: f.size, duration: f.duration,
-        width: f.width, height: f.height, scene: { id: String(s.id), title: s.title || "", organized: !!s.organized, shot: s.paths && s.paths.screenshot } });
-    }
-    return out;
   }
 
   // folder tree: { path, name, children: Map, count (files inside, all levels) }
@@ -246,133 +234,208 @@
   }
 
   // ------------------------------------------------------------ page --
+  // Left: Files + Check whole library + History at the top, the folder tree, then the same
+  // filters as Scenes › Review (quick views with counts, ★ Make default, every filter, sort, per page).
+  // Right: the scenes Stash finds for those filters (newest first by default), one row per file;
+  // picking a folder in the tree narrows it to that folder (and its sub-folders if ticked).
+  const CFG_DEFAULT = "scenesFilesDefault";
+  const LIST_FIELDS = "id title organized paths { screenshot } files { id path size duration width height }";
+  const reEsc = (s) => String(s).replace(/[\\^$.|?*+()[\]{}]/g, "\\$&");
+  function folderFilter(folder, deep) {
+    if (!folder) return null;
+    const esc = reEsc(trimSep(folder)) + "/";
+    return { path: { modifier: "MATCHES_REGEX", value: deep ? "^" + esc : "^" + esc + "[^/]+$" } };
+  }
+  async function loadScenes(opts) {
+    const d = await S.withTagFallback(() => C().gql(
+      `query($f: FindFilterType, $sf: SceneFilterType) { findScenes(filter: $f, scene_filter: $sf) { count filesize duration scenes { ${LIST_FIELDS} } } }`,
+      { f: S.findFilter(opts), sf: S.sceneFilter(opts.f || {}, opts.extra, opts.review) }));
+    return d.findScenes;
+  }
+  // every folder with scene files (for the tree)
+  async function loadFolders() {
+    const d = await C().gql("{ findScenes(filter: { per_page: -1 }) { scenes { files { path } } } }");
+    const out = [];
+    for (const s of d.findScenes.scenes) for (const f of s.files || []) out.push({ folder: splitPath(f.path).folder });
+    return out;
+  }
+  function fileRows(scenes, folder, deep) {
+    const out = [];
+    for (const s of scenes) for (const f of s.files || []) {
+      const sp = splitPath(f.path);
+      if (folder && !(deep ? under(sp.folder, folder) : trimSep(sp.folder) === trimSep(folder))) continue;
+      out.push({ id: String(f.id), path: f.path, folder: sp.folder, name: sp.name, size: f.size, duration: f.duration,
+        width: f.width, height: f.height, scene: { id: String(s.id), title: s.title || "", organized: !!s.organized, shot: s.paths && s.paths.screenshot } });
+    }
+    return out;
+  }
+
   S.Files = function Files() {
     const { useState, useEffect, useMemo, useRef } = C().React;
-    const [files, setFiles] = useState(null);
-    const [roots, setRoots] = useState([]);
-    const [error, setError] = useState(null);
-    const [cur, setCur] = useState(null);
-    const [open, setOpenSet] = useState(new Set());
-    const [q, setQ] = useState("");
+    const K = S.reviewKit;
+    const snapAll = (view, sort, per, f, deep, show) => Object.assign(K.snap(view, sort, per, f), { deep: !!deep, show: show || "all" });
+    const [view, setView] = useState("recent");
+    const [sort, setSort] = useState(K.viewOf("recent").sort);
+    const [per, setPer] = useState(100);
+    const [f, setF] = useState(K.BLANK);
     const [deep, setDeep] = useState(false);
-    const [show, setShow] = useState("all");      // all | move | problems
-    const [plans, setPlans] = useState({});       // fileId -> { to, unchanged } | { problem }
+    const [show, setShow] = useState("all");      // all | move | problems (on the rows loaded)
+    const [saved, setSaved] = useState(snapAll("recent", null, 100, K.BLANK, false, "all"));
+    const [ready, setReady] = useState(false);
+    const [search, setSearch] = useState("");
+    const [q, setQ] = useState("");
+    const [folder, setFolder] = useState(null);
+    const rv = C().useReview("scene");
+    const rvNames = f.review && rv ? [...rv].sort() : null;
+    const rvKey = rvNames ? rvNames.join("\n") : "";
+    const waitRv = f.review && !rv;
+
+    const [data, setData] = useState(null);       // { count, filesize, duration, scenes, page }
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState(null);
+    const [counts, setCounts] = useState({});
+    const [folders, setFolders] = useState(null);
+    const [roots, setRoots] = useState([]);
+    const [open, setOpenSet] = useState(new Set());
+    const [plans, setPlans] = useState({});       // fileId -> { to, unchanged } | { problem, skipped }
     const [planning, setPlanning] = useState(false);
     const [sel, setSel] = useState(new Set());
     const [panel, setPanel] = useState(null);     // null | "history" | "check"
-    const [dialog, setDialog] = useState(null);   // { files } for Move to
+    const [dialog, setDialog] = useState(null);
     const [note, setNote] = useState(null);       // { text, run }
     const [busy, setBusy] = useState(false);
-    const [renaming, setRenaming] = useState(null); // { id, value }
-    const [empties, setEmpties] = useState(null);   // { folder, list }
-    const planRun = useRef(0);
+    const [renaming, setRenaming] = useState(null);
+    const [empties, setEmpties] = useState(null);
+    const req = useRef(0), planRun = useRef(0), touched = useRef(false);
 
-    const reload = () => loadFiles().then(setFiles).catch((e) => setError("Could not load your scene files: " + e.message));
     useEffect(() => {
-      C().op("files.roots", {}).then((r) => {
-        setRoots(r);
-        let start = null;
-        try { start = window.localStorage.getItem("goon-cleanup-files-folder"); } catch (e) { /* none */ }
-        setCur(start || r[0] || null);
-        if (r[0]) setOpenSet(new Set(r.map(trimSep)));
-      }).catch(() => {});
-      reload();
+      C().getConfig().then((cfg) => {
+        const d = C().readDefault(cfg, CFG_DEFAULT);
+        const st = d ? snapAll(d.view, d.sort, d.per, d.f, d.deep, d.show) : snapAll("recent", null, 100, K.BLANK, false, "all");
+        setSaved(st);
+        if (!touched.current) apply(st);
+      }).catch(() => {}).finally(() => setReady(true));
+      C().op("files.roots", {}).then((r) => { setRoots(r); setOpenSet(new Set(r.map(trimSep))); }).catch(() => {});
+      loadFolders().then(setFolders).catch(() => setFolders([]));
     }, []);
-    const pick = (p) => {
-      setCur(p); setSel(new Set()); setQ(""); setRenaming(null); setEmpties(null);
-      try { window.localStorage.setItem("goon-cleanup-files-folder", p); } catch (e) { /* none */ }
-      setOpenSet((s) => { const n = new Set(s); let x = p; while (x && !n.has(x)) { n.add(x); x = splitPath(x).folder; } return n; });
-    };
-    const setOpen = (p, on) => setOpenSet((s) => { const n = new Set(s); if (on) n.add(p); else n.delete(p); return n; });
+    useEffect(() => { const t = setTimeout(() => setQ(search.trim()), 300); return () => clearTimeout(t); }, [search]);
 
-    const tree = useMemo(() => (files ? buildTree(files, roots) : []), [files, roots]);
-    const node = cur ? findNode(tree, cur) : null;
-    const allFolders = useMemo(() => {
-      const out = [];
-      const walk = (n) => { out.push(n.path); n.children.forEach(walk); };
-      tree.forEach(walk);
-      return out.sort();
-    }, [tree]);
-
-    // files in the folder on screen
-    const here = useMemo(() => {
-      if (!files || !cur) return [];
-      const c = trimSep(cur);
-      return files.filter((f) => (deep ? under(f.folder, c) : trimSep(f.folder) === c));
-    }, [files, cur, deep]);
-
-    // work out where the files on screen belong
+    const extraFor = (v) => Object.assign({}, K.viewOf(v).extra || {}, folderFilter(folder, deep) || {});
+    const opts = (page) => ({ page, perPage: per, sort: sort[0], dir: sort[1], q, f, extra: extraFor(view), review: rvNames });
+    function load() {
+      const id = ++req.current;
+      setLoading(true); setError(null);
+      loadScenes(opts(1)).then((r) => { if (id === req.current) setData(Object.assign(r, { page: 1 })); })
+        .catch((e) => { if (id === req.current) setError("Could not load scenes: " + e.message); })
+        .finally(() => { if (id === req.current) setLoading(false); });
+    }
+    useEffect(() => { if (ready && !waitRv) { setSel(new Set()); load(); } }, [ready, view, sort, per, q, f, rvKey, waitRv, folder, deep]);   // eslint-disable-line
     useEffect(() => {
-      if (!here.length) return;
-      const ids = Array.from(new Set(here.map((f) => f.scene.id))).filter((id) => !here.some((f) => f.scene.id === id && plans[f.id]));
+      if (!ready || waitRv) return undefined;
+      let alive = true;
+      Promise.all(K.VIEWS.map((v) => S.countOnly(f, extraFor(v.id), q, rvNames).catch(() => null))).then((ns) => {
+        if (alive) setCounts(Object.fromEntries(K.VIEWS.map((v, i) => [v.id, ns[i]])));
+      });
+      return () => { alive = false; };
+    }, [ready, q, f, rvKey, waitRv, folder, deep]);   // eslint-disable-line
+    function more() {
+      const id = ++req.current;
+      setLoading(true);
+      loadScenes(opts(data.page + 1)).then((r) => {
+        if (id === req.current) setData(Object.assign({}, r, { scenes: data.scenes.concat(r.scenes), page: data.page + 1 }));
+      }).catch((e) => { if (id === req.current) setError("Could not load more: " + e.message); })
+        .finally(() => { if (id === req.current) setLoading(false); });
+    }
+    const refresh = () => { setPlans({}); load(); loadFolders().then(setFolders).catch(() => {}); };
+
+    const rowsAll = useMemo(() => (data ? fileRows(data.scenes, folder, deep) : []), [data, folder, deep]);
+    // work out where the loaded files belong
+    useEffect(() => {
+      const ids = Array.from(new Set(rowsAll.filter((r) => !plans[r.id]).map((r) => r.scene.id)));
       if (!ids.length) return;
       const me = ++planRun.current;
       setPlanning(true);
-      C().op("files.plan", { ids: ids.slice(0, PLAN_MAX) }).then((r) => {
-        if (me !== planRun.current) return;
+      (async () => {
         const next = {};
-        for (const p of r.plans) {
-          if (p.status === "ok") for (const f of p.files) next[f.fileId] = { to: f.to, folder: f.folder, unchanged: f.unchanged };
-          else for (const f of here.filter((x) => x.scene.id === p.sceneId)) next[f.id] = { skipped: p.status === "skipped", problem: p.message };
+        for (let i = 0; i < ids.length; i += 250) {
+          const r = await C().op("files.plan", { ids: ids.slice(i, i + 250) });
+          if (me !== planRun.current) return;
+          for (const p of r.plans) {
+            if (p.status === "ok") for (const x of p.files) next[x.fileId] = { to: x.to, unchanged: x.unchanged };
+            else for (const x of rowsAll.filter((y) => y.scene.id === p.sceneId)) next[x.id] = { skipped: p.status === "skipped", problem: p.message };
+          }
+          setPlans((cur) => Object.assign({}, cur, next));
         }
-        setPlans((cur2) => Object.assign({}, cur2, next));
-      }).catch((e) => setNote({ text: "Couldn't work out where files belong: " + e.message })).finally(() => { if (me === planRun.current) setPlanning(false); });
-    }, [here]);   // eslint-disable-line
+      })().catch((e) => setNote({ text: "Couldn't work out where files belong: " + e.message }))
+        .finally(() => { if (me === planRun.current) setPlanning(false); });
+    }, [rowsAll]);   // eslint-disable-line
 
-    const needs = (f) => plans[f.id] && plans[f.id].to && !plans[f.id].unchanged;
-    const flagged = useMemo(() => new Set(Object.entries(plans).filter(([, p]) => p.to && !p.unchanged).map(([id]) => {
-      const f = files && files.find((x) => x.id === id); return f ? f.folder : "";
-    }).filter(Boolean)), [plans, files]);
-    const ql = q.trim().toLowerCase();
-    const rows = here.filter((f) => (!ql || f.name.toLowerCase().includes(ql) || f.scene.title.toLowerCase().includes(ql))
-      && (show === "all" || (show === "move" ? needs(f) : plans[f.id] && plans[f.id].problem && !plans[f.id].skipped)))
-      .sort((a, b) => a.path.localeCompare(b.path, undefined, { sensitivity: "base" }));
-    const subs = node && !deep && !ql && show === "all" ? Array.from(node.children.values()).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })) : [];
-    const selFiles = rows.filter((f) => sel.has(f.id));
+    const needs = (r) => plans[r.id] && plans[r.id].to && !plans[r.id].unchanged;
+    const rows = rowsAll.filter((r) => show === "all" || (show === "move" ? needs(r) : plans[r.id] && plans[r.id].problem && !plans[r.id].skipped));
+    const tree = useMemo(() => (folders ? buildTree(folders, roots) : []), [folders, roots]);
+    const node = folder ? findNode(tree, folder) : null;
+    const subs = node && !deep ? Array.from(node.children.values()).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })) : [];
+    const allFolders = useMemo(() => { const out = []; const walk = (n) => { out.push(n.path); n.children.forEach(walk); }; tree.forEach(walk); return out.sort(); }, [tree]);
+    const flagged = useMemo(() => new Set(rowsAll.filter(needs).map((r) => r.folder)), [rowsAll, plans]);   // eslint-disable-line
+    const selFiles = rows.filter((r) => sel.has(r.id));
     const toggle = (id) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-    const allTicked = rows.length > 0 && rows.every((f) => sel.has(f.id));
+    const allTicked = rows.length > 0 && rows.every((r) => sel.has(r.id));
+
+    // sidebar state, Make default (the whole sidebar except the search box and the folder)
+    function apply(st) { setView(st.view); setSort(st.sort); setPer(st.per); setF(st.f); setDeep(st.deep); setShow(st.show); }
+    const current = snapAll(view, sort, per, f, deep, show);
+    const isDefault = C().sameState(current, saved);
+    async function makeDefault() {
+      try { await C().saveDefault(CFG_DEFAULT, current); setSaved(current); setNote({ text: `Default saved: ${K.viewOf(view).label}, ${per} per page, with the current sort and filters.` }); }
+      catch (e) { setNote({ text: "Could not save the default: " + e.message }); }
+    }
+    const pickView = (id) => { touched.current = true; setView(id); setSort(K.viewOf(id).sort); };
+    const setFilter = (patch) => { touched.current = true; setF((cur) => Object.assign({}, cur, patch)); };
+    const flip = () => { touched.current = true; setSort([sort[0], sort[1] === "asc" ? "desc" : "asc"]); };
+    const pickFolder = (p) => {
+      setPanel(null); setFolder(p); setRenaming(null); setEmpties(null);
+      if (p) setOpenSet((s) => { const n = new Set(s); let x = p; while (x && !n.has(x)) { n.add(x); x = splitPath(x).folder; } return n; });
+    };
+    const setOpen = (p, on) => setOpenSet((s) => { const n = new Set(s); if (on) n.add(p); else n.delete(p); return n; });
 
     function after(results, run) {
       const ok = results.filter((x) => x.ok).length, bad = results.filter((x) => !x.ok);
       setNote({ text: `${plural(ok, "file")} moved.` + (bad.length ? ` ${bad.length} not moved: ${bad[0].error}` : ""), run: ok ? run : null });
-      setSel(new Set()); setPlans({}); reload();
+      setSel(new Set()); refresh();
     }
     async function moveBelong(list) {
-      const ids = Array.from(new Set(list.filter(needs).map((f) => f.scene.id)));
+      const ids = Array.from(new Set(list.filter(needs).map((r) => r.scene.id)));
       if (!ids.length) { setNote({ text: "Those files are already where they belong." }); return; }
       setBusy(true); setNote(null);
       const run = newRun("bulk");
       const results = [];
       try {
         for (let i = 0; i < ids.length; i += BATCH) {
-          const r = await C().op("files.move", { ids: ids.slice(i, i + BATCH), files: list.map((f) => f.id), kind: "bulk", run });
+          const r = await C().op("files.move", { ids: ids.slice(i, i + BATCH), files: list.map((x) => x.id), kind: "bulk", run });
           results.push(...r.results);
         }
       } catch (e) { results.push({ ok: false, error: e.message }); }
       setBusy(false); after(results, run);
     }
-    async function rename(f, name) {
+    async function rename(r, name) {
       const n = name.trim();
       setRenaming(null);
-      if (!n || n === f.name) return;
+      if (!n || n === r.name) return;
       try {
-        const r = await C().op("files.move_file", { file: f.id, folder: f.folder, basename: n, from: f.path, scene: f.scene.id, title: f.scene.title });
-        after(r.results, r.run);
+        const res = await C().op("files.move_file", { file: r.id, folder: r.folder, basename: n, from: r.path, scene: r.scene.id, title: r.scene.title });
+        after(res.results, res.run);
       } catch (e) { setNote({ text: "Couldn't rename: " + e.message }); }
     }
     async function undoNote() {
-      const run = note && note.run;
-      if (!run) return;
       try {
-        const r = await C().op("files.undo", { run });
-        const bad = r.results.filter((x) => !x.ok);
+        const res = await C().op("files.undo", { run: note.run });
+        const bad = res.results.filter((x) => !x.ok);
         setNote({ text: "Moved back." + (bad.length ? ` ${bad.length} couldn't be: ${bad[0].error}` : "") });
-        setPlans({}); reload();
+        refresh();
       } catch (e) { setNote({ text: "Couldn't undo: " + e.message }); }
     }
     async function findEmpty() {
-      try { setEmpties({ folder: cur, list: await C().op("files.empty_dirs", { folder: cur }) }); }
-      catch (e) { setNote({ text: e.message }); }
+      try { setEmpties({ folder, list: await C().op("files.empty_dirs", { folder }) }); } catch (e) { setNote({ text: e.message }); }
     }
     async function removeEmpty() {
       try {
@@ -380,47 +443,76 @@
         setEmpties(null);
         setNote({ text: `${plural(r.removed.length, "empty folder")} removed.` + (r.failed.length ? ` ${r.failed.length} couldn't be: ${r.failed[0].error}` : "")
           + " Stash forgets them at its next Clean task." });
+        loadFolders().then(setFolders).catch(() => {});
       } catch (e) { setNote({ text: e.message }); }
     }
 
-    if (error) return h("div", { className: "alert alert-danger" }, error);
-
+    // ------------------------------------------------------- sidebar --
     const side = h("div", { className: "cu-files-side" },
       h("h4", null, "Files"),
-      !files ? h("div", { className: "cu-files-muted" }, "Loading…")
-        : h(Tree, { nodes: tree, cur, open, setOpen, onPick: (p) => { setPanel(null); pick(p); }, flagged }),
-      h("button", { type: "button", className: "btn btn-sm btn-outline-primary w-100 mt-3", onClick: () => setPanel("check") }, "Check whole library"),
-      h("button", { type: "button", className: "btn btn-sm btn-outline-secondary w-100 mt-2", onClick: () => setPanel("history") }, "History / Undo"),
+      h("div", { className: "cu-files-sidebtns" },
+        h("button", { type: "button", className: "btn btn-sm " + (panel === "check" ? "btn-primary" : "btn-outline-primary"), onClick: () => setPanel(panel === "check" ? null : "check") }, "Check whole library"),
+        h("button", { type: "button", className: "btn btn-sm " + (panel === "history" ? "btn-secondary" : "btn-outline-secondary"), onClick: () => setPanel(panel === "history" ? null : "history") }, "History / Undo")),
+      h("label", { className: "cu-scenes-label cu-files-folderlabel" }, "Folders",
+        folder ? h("button", { type: "button", className: "cu-files-allbtn", onClick: () => pickFolder(null) }, "All folders") : null),
+      h("div", { className: "cu-files-treebox" }, !folders ? h("div", { className: "cu-files-muted" }, "Loading…")
+        : h(Tree, { nodes: tree, cur: folder, open, setOpen, onPick: pickFolder, flagged })),
+      folder ? h("label", { className: "cu-scenes-check" },
+        h("input", { type: "checkbox", checked: deep, onChange: (e) => { touched.current = true; setDeep(e.target.checked); } }), " Include sub-folders") : null,
+
+      h("label", { className: "cu-scenes-label" }, "Search"),
+      h("input", { className: "form-control form-control-sm", value: search, placeholder: "Search titles & filenames…", onChange: (e) => setSearch(e.target.value) }),
+      h("label", { className: "cu-scenes-label" }, "Quick views"),
+      h("div", { className: "cu-scenes-views" },
+        K.VIEWS.map((v) => h("div", { key: v.id, className: "cu-scenes-view" + (view === v.id ? " active" : "") },
+          h("button", { type: "button", className: "cu-scenes-view-btn", onClick: () => pickView(v.id) },
+            h("span", null, v.label), h("span", { className: "cu-scenes-count" }, counts[v.id] == null ? "" : counts[v.id].toLocaleString())),
+          view === v.id ? h("button", { type: "button", className: "cu-scenes-dir", title: "Reverse order", onClick: flip }, sort[1] === "asc" ? "▲" : "▼") : null))),
+      h("button", { type: "button", className: "btn btn-sm w-100 mt-2 " + (isDefault ? "btn-secondary" : "btn-outline-primary"),
+        disabled: isDefault, onClick: makeDefault }, isDefault ? "★ This is the default view" : "★ Make default"),
+      h("label", { className: "cu-scenes-label" }, "Show"),
+      h("select", { className: "form-control form-control-sm", value: show, onChange: (e) => { touched.current = true; setShow(e.target.value); } },
+        h("option", { value: "all" }, "All files"), h("option", { value: "move" }, "Needs moving"), h("option", { value: "problems" }, "Problems")),
+      h(S.FilterFields, { f, setFilter, rv }),
+      h("label", { className: "cu-scenes-label" }, "Sort"),
+      h("div", { className: "cu-scenes-pair" },
+        h("select", { className: "form-control form-control-sm", value: sort[0], onChange: (e) => { touched.current = true; setSort([e.target.value, sort[1]]); } },
+          K.SORTS.map(([k, l]) => h("option", { key: k, value: k }, l))),
+        h("button", { type: "button", className: "btn btn-sm btn-secondary cu-scenes-dirbtn", title: "Reverse", onClick: flip }, sort[1] === "asc" ? "▲" : "▼")),
+      h("label", { className: "cu-scenes-label" }, "Per page"),
+      h("select", { className: "form-control form-control-sm", value: per, onChange: (e) => { touched.current = true; setPer(Number(e.target.value)); } },
+        K.PER_PAGE.map((n) => h("option", { key: n, value: n }, n))),
+      h("button", { type: "button", className: "btn btn-sm btn-outline-secondary w-100 mt-3", title: "Back to your saved default",
+        onClick: () => { touched.current = true; apply(saved); setSearch(""); } }, "Reset filters"),
       h("div", { className: "cu-files-muted cu-files-small mt-2" }, "Patterns: ⚙ Settings › Files."));
 
+    // ---------------------------------------------------------- main --
     let main;
-    if (panel === "history") main = h(History, { onBack: () => setPanel(null), onChanged: () => { setPlans({}); reload(); } });
-    else if (panel === "check") main = h(Check, { roots, onBack: () => setPanel(null), onMoved: () => { setPlans({}); reload(); } });
-    else if (!files) main = h("div", { className: "cu-files-muted" }, "Loading your scene files…");
-    else if (!cur) main = h("div", { className: "cu-files-muted" }, "No library folders with videos are set up in Stash.");
+    if (panel === "history") main = h(History, { onBack: () => setPanel(null), onChanged: refresh });
+    else if (panel === "check") main = h(Check, { roots, onBack: () => setPanel(null), onMoved: refresh });
+    else if (error) main = h("div", { className: "alert alert-danger" }, error);
+    else if (!data) main = h("div", { className: "cu-files-muted" }, "Loading scenes…");
     else {
-      // breadcrumb: library folder, then each folder below it
-      const root = tree.find((t) => under(cur, t.path));
+      const root = folder ? tree.find((t) => under(folder, t.path)) : null;
       const crumbs = [];
       if (root) {
         crumbs.push({ path: root.path, name: root.path });
         let acc = root.path;
-        for (const part of trimSep(cur).slice(root.path.length).replace(/^[\\/]+/, "").split(/[\\/]/).filter(Boolean)) {
+        for (const part of trimSep(folder).slice(root.path.length).replace(/^[\\/]+/, "").split(/[\\/]/).filter(Boolean)) {
           acc = acc + sepOf(root.path) + part; crumbs.push({ path: acc, name: part });
         }
       }
-      const pl = (f) => plans[f.id];
       main = h("div", null,
-        h("div", { className: "cu-files-crumbs" }, crumbs.map((c, i) => h("span", { key: c.path },
-          i ? h("span", { className: "cu-files-crumbsep" }, " › ") : null,
-          h("button", { type: "button", className: "cu-files-crumb" + (i === crumbs.length - 1 ? " active" : ""), onClick: () => pick(c.path) }, c.name)))),
+        h("div", { className: "cu-files-crumbs" },
+          h("button", { type: "button", className: "cu-files-crumb" + (folder ? "" : " active"), onClick: () => pickFolder(null) }, "All folders"),
+          crumbs.map((c, i) => h("span", { key: c.path }, h("span", { className: "cu-files-crumbsep" }, " › "),
+            h("button", { type: "button", className: "cu-files-crumb" + (i === crumbs.length - 1 ? " active" : ""), onClick: () => pickFolder(c.path) }, c.name)))),
         h("div", { className: "cu-files-toolbar" },
-          h("input", { className: "form-control form-control-sm cu-files-search", value: q, placeholder: "Filter names & titles…", onChange: (e) => setQ(e.target.value) }),
-          h("label", { className: "cu-files-check" }, h("input", { type: "checkbox", checked: deep, onChange: (e) => { setDeep(e.target.checked); setSel(new Set()); } }), " Include sub-folders"),
-          h("select", { className: "form-control form-control-sm cu-files-show", value: show, onChange: (e) => setShow(e.target.value) },
-            h("option", { value: "all" }, "Show all"), h("option", { value: "move" }, "Needs moving"), h("option", { value: "problems" }, "Problems")),
-          h("span", { className: "cu-files-muted cu-files-small" }, planning ? "working out where files belong…" : ""),
-          h("button", { type: "button", className: "btn btn-sm btn-outline-secondary ml-auto", title: "Find empty folders in here", onClick: findEmpty }, "Empty folders…")),
+          h("span", null, plural(data.count, "scene"), ` · ${S.fmtSize(data.filesize)} · ${S.fmtHours(data.duration)}`,
+            data.scenes.length < data.count ? ` · showing ${data.scenes.length.toLocaleString()}` : ""),
+          loading ? h("span", { className: "cu-files-muted cu-files-small" }, "loading…") : null,
+          planning ? h("span", { className: "cu-files-muted cu-files-small" }, "working out where files belong…") : null,
+          folder ? h("button", { type: "button", className: "btn btn-sm btn-outline-secondary ml-auto", title: "Find empty folders in here", onClick: findEmpty }, "Empty folders…") : null),
         empties ? h("div", { className: "alert alert-secondary py-1 cu-files-empties" },
           empties.list.length ? h("div", null, `${plural(empties.list.length, "empty folder")} in here: `,
             h("span", { className: "cu-files-small" }, empties.list.slice(0, 8).map((d) => rel(d, roots)).join(", ") + (empties.list.length > 8 ? "…" : "")), " ",
@@ -431,39 +523,41 @@
           note.run ? h("button", { type: "button", className: "btn btn-sm btn-outline-light ml-2", onClick: undoNote }, "↶ Undo") : null) : null,
         h("div", { className: "cu-files-actions" },
           h("label", { className: "cu-files-check" }, h("input", { type: "checkbox", checked: allTicked, disabled: !rows.length,
-            onChange: () => setSel(allTicked ? new Set() : new Set(rows.map((f) => f.id))) }), ` ${sel.size ? plural(selFiles.length, "file") + " ticked" : "Tick all"}`),
+            onChange: () => setSel(allTicked ? new Set() : new Set(rows.map((r) => r.id))) }), ` ${sel.size ? plural(selFiles.length, "file") + " ticked" : "Tick all shown"}`),
           h("button", { type: "button", className: "btn btn-sm btn-primary", disabled: busy || !selFiles.some(needs), onClick: () => moveBelong(selFiles) },
             busy ? "Moving…" : `Move where they belong${selFiles.some(needs) ? ` (${selFiles.filter(needs).length})` : ""}`),
           h("button", { type: "button", className: "btn btn-sm btn-secondary", disabled: busy || !selFiles.length, onClick: () => setDialog({ files: selFiles }) }, "Move to folder…")),
-        h("div", { className: "cu-files-list" },
-          subs.map((n) => h("button", { key: n.path, type: "button", className: "cu-files-row cu-files-folder", onClick: () => pick(n.path) },
+        h("div", { className: "cu-files-list" + (loading ? " cu-files-dim" : "") },
+          subs.map((n) => h("button", { key: n.path, type: "button", className: "cu-files-row cu-files-folder", onClick: () => pickFolder(n.path) },
             h("span", { className: "cu-files-icon" }, "📁"), h("span", { className: "cu-files-name" }, n.name),
-            flagged && Array.from(flagged).some((f) => under(f, n.path)) ? h("span", { className: "cu-files-dot" }) : null,
             h("span", { className: "cu-files-muted cu-files-small ml-auto" }, plural(n.count, "file")))),
-          rows.map((f) => {
-            const p = pl(f);
-            return h("div", { key: f.id, className: "cu-files-row" + (sel.has(f.id) ? " ticked" : "") },
-              h("input", { type: "checkbox", checked: sel.has(f.id), onChange: () => toggle(f.id) }),
-              f.scene.shot ? h("img", { className: "cu-files-thumb", src: f.scene.shot, loading: "lazy", alt: "" }) : h("span", { className: "cu-files-thumb" }),
+          rows.map((r) => {
+            const p = plans[r.id];
+            return h("div", { key: r.id, className: "cu-files-row" + (sel.has(r.id) ? " ticked" : "") },
+              h("input", { type: "checkbox", checked: sel.has(r.id), onChange: () => toggle(r.id) }),
+              r.scene.shot ? h("img", { className: "cu-files-thumb", src: r.scene.shot, loading: "lazy", alt: "" }) : h("span", { className: "cu-files-thumb" }),
               h("div", { className: "cu-files-main" },
-                renaming && renaming.id === f.id
-                  ? h("form", { className: "cu-files-renameform", onSubmit: (e) => { e.preventDefault(); rename(f, renaming.value); } },
+                renaming && renaming.id === r.id
+                  ? h("form", { className: "cu-files-renameform", onSubmit: (e) => { e.preventDefault(); rename(r, renaming.value); } },
                     h("input", { className: "form-control form-control-sm", value: renaming.value, autoFocus: true,
-                      onChange: (e) => setRenaming({ id: f.id, value: e.target.value }), onKeyDown: (e) => { if (e.key === "Escape") setRenaming(null); } }),
+                      onChange: (e) => setRenaming({ id: r.id, value: e.target.value }), onKeyDown: (e) => { if (e.key === "Escape") setRenaming(null); } }),
                     h("button", { type: "submit", className: "btn btn-sm btn-primary" }, "Rename"),
                     h("button", { type: "button", className: "btn btn-sm btn-secondary", onClick: () => setRenaming(null) }, "Cancel"))
-                  : h("div", { className: "cu-files-name" }, deep ? rel(f.path, [cur]) : f.name),
+                  : h("div", { className: "cu-files-name" }, r.name),
                 h("div", { className: "cu-files-muted cu-files-small" },
-                  [fmtSize(f.size), fmtDur(f.duration), resLabel(f.width, f.height), f.scene.organized ? "organized" : "not organized"].filter(Boolean).join(" · "), " · ",
-                  h("a", { href: "/scenes/" + f.scene.id, target: "_blank", rel: "noreferrer" }, f.scene.title || "scene " + f.scene.id)),
+                  h("button", { type: "button", className: "cu-files-inlink", title: "Open this folder", onClick: () => pickFolder(r.folder) }, "📁 " + rel(r.folder, roots)), " · ",
+                  [fmtSize(r.size), fmtDur(r.duration), resLabel(r.width, r.height), r.scene.organized ? "organized" : "not organized"].filter(Boolean).join(" · "), " · ",
+                  h("a", { href: "/scenes/" + r.scene.id, target: "_blank", rel: "noreferrer" }, r.scene.title || "scene " + r.scene.id)),
                 !p ? null : p.to ? (p.unchanged ? h("div", { className: "cu-files-ok cu-files-small" }, "✓ where it belongs")
                   : h("div", { className: "cu-files-to cu-files-small" }, "→ " + rel(p.to, roots)))
                   : h("div", { className: (p.skipped ? "cu-files-muted" : "cu-files-warn") + " cu-files-small" }, (p.skipped ? "– " : "⚠ ") + p.problem)),
               h("div", { className: "cu-files-rowbtns" },
-                needs(f) ? h("button", { type: "button", className: "btn btn-sm btn-outline-primary", disabled: busy, title: "Move this file where it belongs", onClick: () => moveBelong([f]) }, "Move") : null,
-                h("button", { type: "button", className: "btn btn-sm btn-outline-secondary", title: "Rename by hand", onClick: () => setRenaming({ id: f.id, value: f.name }) }, "✎")));
+                needs(r) ? h("button", { type: "button", className: "btn btn-sm btn-outline-primary", disabled: busy, title: "Move this file where it belongs", onClick: () => moveBelong([r]) }, "Move") : null,
+                h("button", { type: "button", className: "btn btn-sm btn-outline-secondary", title: "Rename by hand", onClick: () => setRenaming({ id: r.id, value: r.name }) }, "✎")));
           }),
-          !subs.length && !rows.length ? h("div", { className: "cu-files-muted p-3" }, ql || show !== "all" ? "Nothing matches." : "This folder has no scene files.") : null));
+          !subs.length && !rows.length ? h("div", { className: "cu-files-muted p-3" }, "No files match.") : null),
+        data.scenes.length < data.count ? h("button", { type: "button", className: "btn btn-secondary w-100 my-3", disabled: loading, onClick: more },
+          loading ? "Loading…" : `Show ${Math.min(per, data.count - data.scenes.length).toLocaleString()} more scenes`) : null);
     }
 
     return h("div", null,

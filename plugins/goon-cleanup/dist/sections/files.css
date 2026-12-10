@@ -23,6 +23,17 @@
 .cleanup-page .cu-files-count { margin-left: auto; opacity: 0.55; font-size: 0.75rem; }
 .cleanup-page .cu-files-dot { flex: 0 0 7px; width: 7px; height: 7px; border-radius: 50%; background: #f0ad4e; display: inline-block; }
 
+/* sidebar: Check / History buttons, folder tree box, filters below */
+.cleanup-page .cu-files-folderlabel { display: flex; align-items: baseline; gap: 0.5rem; width: 100%; }
+.cleanup-page .cu-files-sidebtns { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.5rem 0 0.75rem; }
+.cleanup-page .cu-files-treebox { max-height: 260px; overflow-y: auto; border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 0.25rem; }
+.cleanup-page .cu-files-treebox > .cu-files-tree { padding-left: 0; }
+.cleanup-page .cu-files-allbtn { background: transparent; border: 0; color: #48aff0; padding: 0; font-size: 0.8rem; margin-left: auto; }
+.cleanup-page .cu-files-allbtn:hover { text-decoration: underline; }
+.cleanup-page .cu-files-inlink { background: transparent; border: 0; color: inherit; padding: 0; text-align: left; word-break: break-all; }
+.cleanup-page .cu-files-inlink:hover { text-decoration: underline; opacity: 1; }
+.cleanup-page .cu-files-dim { opacity: 0.55; pointer-events: none; }
+
 /* breadcrumb + toolbar */
 .cleanup-page .cu-files-crumbs { font-size: 1rem; margin-bottom: 0.5rem; word-break: break-all; }
 .cleanup-page .cu-files-crumb { background: transparent; border: 0; color: inherit; padding: 0 0.15rem; opacity: 0.75; }

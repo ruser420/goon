@@ -114,14 +114,20 @@ replaces the Librarian plugin: same pattern language, so the same patterns give 
 Files are only ever moved through Stash itself (its moveFiles), so Stash and the disk always
 agree, and nothing is ever overwritten - a clash is reported and the file stays put.
 
-- **Left:** the folder tree of each Stash library folder (files inside, all levels; ● = something
-  in there needs moving), **Check whole library**, **History / Undo**.
-- **Right:** the folder you're in (breadcrumb), its sub-folders, then its scene files: thumbnail,
-  name, size, length, resolution, organized, the scene's title, and where the file belongs:
-  "✓ where it belongs", "→ new path", "– not organized" or "⚠ problem" (e.g. no {title}).
-  Toolbar: filter by name or title, Include sub-folders, Show all / Needs moving / Problems,
-  **Empty folders…** (finds folders in here with no files at all and removes them on OK;
-  Stash forgets them at its next Clean task).
+- **Left, top:** **Check whole library**, **History / Undo**, and the folder tree of each Stash
+  library folder (● = something in there needs moving; **All folders** goes back to everything).
+  With a folder picked, **Include sub-folders** takes in the levels below it.
+- **Left, below:** the same filters as Scenes › Review: search (titles and file names), quick
+  views with counts (**Recently added** first, newest on top), Show all / Needs moving / Problems,
+  length, rating, Needs review, organized, studio, tags, performers, has / doesn't have tags, sort,
+  per page, **Reset filters**. **★ Make default** saves the current view, filters, sort, Show and
+  Include sub-folders as what the page opens with (not the folder).
+- **Right:** the folder you're in (breadcrumb), its sub-folders, then the scene files the filters
+  find: thumbnail, name, folder (click to open it), size, length, resolution, organized, the
+  scene's title, and where the file belongs: "✓ where it belongs", "→ new path",
+  "– not organized" or "⚠ problem" (e.g. no {title}). **Show N more scenes** loads the next page.
+  **Empty folders…** (with a folder picked) finds folders in there with no files at all and
+  removes them on OK; Stash forgets them at its next Clean task.
 - **Tick** files -> **Move where they belong** or **Move to folder…** (type or pick a folder; names
   stay). **Move** on a row moves just that file, **✎** renames one by hand.
 - **Check whole library** works out every scene: how many are in place, to move, with problems,
@@ -134,8 +140,9 @@ agree, and nothing is ever overwritten - a clash is reported and the file stays 
 
 **Settings › Files:** library folder, folder pattern, file name pattern, Organized only,
 Auto-rename, performer order, StashID source, what spaces become, longest name, and a live
-**Preview** of the 6 organized scenes changed last. The first time the tab opens, if Librarian
-is installed, its scene settings are copied in (Auto-rename stays off). **Copy settings from
+**Preview** of the 6 organized scenes changed last. The first time Files is used, if Librarian
+is installed, its scene settings are copied into Cleanup's own settings (Auto-rename stays off),
+so they stay when Librarian is uninstalled. **Copy settings from
 Librarian** does it again. Librarian's rules and exclusions are not copied (Files has none).
 
 **Patterns** (exactly Librarian's):

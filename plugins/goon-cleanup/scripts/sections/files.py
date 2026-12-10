@@ -45,8 +45,31 @@ def _bool(v, d):
     return v is True or str(v).lower() == "true"
 
 
+def _adopt_librarian(ctx, raw):
+    """First use with no Files settings saved: copy Librarian's into Cleanup's own settings and
+    save them, so they stay when Librarian is uninstalled. Auto-rename stays off (turn it on in
+    Settings › Files once Librarian is gone, so the two never both rename a scene)."""
+    if any(k in raw for k in naming.DEFAULTS):
+        return raw
+    try:
+        lib = librarian(ctx)
+    except Exception:  # noqa: BLE001 - Librarian not installed / unreadable
+        lib = None
+    if not lib:
+        return raw
+    new = dict(raw)
+    for k in naming.DEFAULTS:
+        if k in lib:
+            new[k] = lib[k]
+    new["filesAutoRename"] = False
+    ctx.gql("mutation($p: ID!, $i: Map!) { configurePlugin(plugin_id: $p, input: $i) }",
+            {"p": common.PLUGIN_ID, "i": new})
+    common.log("i", "Files settings copied from Librarian")
+    return new
+
+
 def settings(ctx, override=None):
-    raw = dict(_plugin_cfg(ctx, common.PLUGIN_ID))
+    raw = _adopt_librarian(ctx, dict(_plugin_cfg(ctx, common.PLUGIN_ID)))
     if override:
         raw.update(override)
     out = {}
