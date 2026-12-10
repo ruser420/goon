@@ -15,8 +15,9 @@ source. Paths below are **inside the Stash container**.
 
 ## Settings
 
-On Settings > Plugins > Goon Cleanup, or on Cleanup's own **⚙ Settings** page (right end of the
-page bar, `/cleanup/settings`):
+Only on Cleanup's own **⚙ Settings** page (right end of the page bar, `/cleanup/settings`;
+**✕ Close** or Esc returns to the page you were on). Nothing is listed on Stash's Settings >
+Plugins page.
 
 | Setting | What it does | Default |
 |---|---|---|
@@ -40,6 +41,8 @@ goes back to it.
 | Tags | Review, Hierarchy |
 
 Addresses look like `http://<your-stash>/cleanup/tags/review`.
+The Cleanup button (and `/cleanup`) opens the category and page you had open last (remembered
+in this browser; Tags › Review the first time).
 
 Everywhere: **Save changes** (and Fill from's **Update performer**) saves and closes the Modify panel.
 

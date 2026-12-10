@@ -21,6 +21,14 @@
   const PLUGIN_ID = "goon-cleanup";   // the plugin id (folder + <id>.yml) - used for operations and settings
   const BASE = "/cleanup";
   const DEFAULT_PATH = "/cleanup/tags/review";
+  // the last category / page opened is where the Cleanup button and /cleanup go next time
+  // (kept in this browser)
+  const LAST_KEY = "goon-cleanup-last";
+  function lastPath() {
+    try { const p = window.localStorage.getItem(LAST_KEY); if (p && /^\/cleanup\/[a-z]+\/[a-z]+$/.test(p)) return p; } catch (e) { /* no storage */ }
+    return DEFAULT_PATH;
+  }
+  function rememberPath(p) { try { window.localStorage.setItem(LAST_KEY, p); } catch (e) { /* no storage */ } }
 
   const api = window.PluginApi;
   if (!api) {
@@ -73,7 +81,8 @@
     return next;
   }
 
-  // the plugin's settings (Settings > Plugins, or Cleanup's own ⚙ page), with their defaults
+  // Cleanup's settings (only on its own ⚙ page - kept in Stash's plugin settings store, not
+  // listed on Settings > Plugins), with their defaults
   const SETTINGS_DEFAULTS = { searxngUrl: "", webSearchWords: "nude photoshoot", webMinHeight: 600, webResults: 20 };
   async function getSettings() {
     const c = await getConfig();
@@ -329,15 +338,17 @@
     // /cleanup -> default page; /cleanup/<section> -> its first page
     const isSettings = parts[0] === "settings" && parts.length === 1;
     let redirect = null;
-    if (!parts.length) redirect = DEFAULT_PATH;
+    if (!parts.length) redirect = lastPath();
     else if (sec && pages.length && !parts[1]) redirect = `${BASE}/${sec.id}/${pages[0].id}`;
     useEffect(() => { if (redirect) navigate(redirect, true); }, [redirect]);
+    const here = sec && page && parts.length === 2 ? `${BASE}/${sec.id}/${page.id}` : null;
+    useEffect(() => { if (here) rememberPath(here); }, [here]);
 
     let body;
     if (redirect) body = null;
     else if (isSettings) {
       const S = window.CleanupSettings && window.CleanupSettings.Page;
-      body = h(ErrorBoundary, { key: path }, S ? h(S, null) : h(UnderConstruction, { title: "Settings" }));
+      body = h(ErrorBoundary, { key: path }, S ? h(S, { onExit: () => navigate(lastPath()) }) : h(UnderConstruction, { title: "Settings" }));
     } else if (!sec || (parts[1] && !page) || parts.length > 2) {
       body = h("div", { className: "cu-construction" },
         h("h4", null, "Page not found"),
@@ -392,7 +403,7 @@
       '<path d="M10.5 9.5l4 4-2 2c-1 3.5-4 6-8.5 6.5.5-4.5 3-7.5 6.5-8.5z"/>' +
       '<path d="M7 17.5l2-2"/><path d="M9.5 19.5l1.5-1.5"/></svg>' +
       "<span>Cleanup</span>";
-    b.addEventListener("click", () => navigate(DEFAULT_PATH));
+    b.addEventListener("click", () => navigate(lastPath()));
     bar.insertBefore(b, after ? after.nextSibling : bar.firstChild);
   }
   addNavButton();

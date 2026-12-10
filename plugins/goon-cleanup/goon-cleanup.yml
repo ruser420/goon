@@ -1,30 +1,11 @@
 name: Goon Cleanup
 description: Review and clean up tags, scenes, performers and studios - merge, keep, organize.
-version: 1.0.3
+version: 1.0.4
 
 exec:
   - python
   - "{pluginDir}/scripts/backend.py"
 interface: raw
-
-# Also editable on Cleanup's own Settings page (⚙ at the right of the page bar).
-settings:
-  searxngUrl:
-    displayName: SearXNG Server
-    description: "Address of your SearXNG server as Stash reaches it, e.g. http://searxng:8080 (JSON format turned on). Default: empty = web search off"
-    type: STRING
-  webSearchWords:
-    displayName: Web Search Words
-    description: "Added to every performer web image search. Default: nude photoshoot"
-    type: STRING
-  webMinHeight:
-    displayName: Web Image Minimum Height
-    description: "Smaller web images are hidden, in pixels. Default: 600"
-    type: NUMBER
-  webResults:
-    displayName: Web Results
-    description: "How many web images to load per search (1-100). Default: 20"
-    type: NUMBER
 
 # Load order of the files below doesn't matter: sections queue themselves
 # and goon-cleanup.js picks them up whenever it loads.

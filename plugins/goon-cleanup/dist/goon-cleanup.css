@@ -61,3 +61,4 @@
 .cleanup-page .cu-set-ok { color: #75b798; font-size: 0.85rem; margin-top: 0.4rem; }
 .cleanup-page .cu-set-err { color: #ea868f; font-size: 0.85rem; margin-top: 0.4rem; }
 .cleanup-page .cu-set-foot { display: flex; gap: 0.6rem; align-items: center; }
+.cleanup-page .cu-set-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.8rem; }

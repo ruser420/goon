@@ -1,6 +1,6 @@
 /*
  * Cleanup - Settings page (⚙ at the right end of the page bar, address /cleanup/settings).
- * The same settings as Settings > Plugins > Goon Cleanup (kept in Stash's plugin settings):
+ * The only place to change them (stored in Stash's plugin settings store, not shown on Settings > Plugins):
  *   searxngUrl      SearXNG server as Stash reaches it (web image search; empty = off)
  *   webSearchWords  words added to every performer web search
  *   webMinHeight    smaller web images are hidden (px)
@@ -12,7 +12,7 @@
   "use strict";
   function h() { return window.Cleanup.React.createElement.apply(null, arguments); }
 
-  function Page() {
+  function Page({ onExit }) {
     const C = window.Cleanup;
     const { useState, useEffect } = C.React;
     const D = C.SETTINGS_DEFAULTS;
@@ -22,6 +22,11 @@
     const [note, setNote] = useState(null);     // { ok, text }
     const [test, setTest] = useState(null);     // { ok, text }
 
+    useEffect(() => {
+      const esc = (e) => { if (e.key === "Escape" && onExit) onExit(); };
+      window.addEventListener("keydown", esc);
+      return () => window.removeEventListener("keydown", esc);
+    }, [onExit]);
     useEffect(() => {
       C.getSettings().then((s) => { const x = { searxngUrl: s.searxngUrl, webSearchWords: s.webSearchWords,
         webMinHeight: String(s.webMinHeight), webResults: String(s.webResults) }; setV(x); setSaved(x); })
@@ -54,7 +59,10 @@
     }
 
     return h("div", { className: "cu-set" },
-      h("h4", null, "Cleanup settings"),
+      h("div", { className: "cu-set-head" },
+        h("h4", { className: "m-0" }, "Cleanup settings"),
+        h("button", { type: "button", className: "btn btn-sm btn-secondary", title: "Back to the page you came from (Esc)",
+          onClick: onExit }, "✕ Close")),
       h("div", { className: "cu-set-box" },
         h("h5", null, "Web image search (SearXNG)"),
         h("div", { className: "cu-set-help" }, "Used by Performers › Coverart's Web source. Searches run from inside Stash, so use the address Stash reaches the server at."),
