@@ -75,13 +75,16 @@ One page, `/browser`: search sidebar on the left, result cards on the right.
 ### Options
 
 The cog at the bottom of the sidebar opens Options (click it again or Close to hide it).
-A red dot on the cog means a site needs a login that isn't saved yet.
+A red dot on the cog (and on the Sites tab) means a site needs a login that isn't saved yet.
+Two tabs; the last one used opens next time.
 
-- **Downloads**: quality, download folder, details loaded at once, mark as organized
-  (see Settings).
-- **Default tags**: the tick boxes on every result card; empty at first. Type to find one
-  of your Stash tags and click it; if it doesn't exist, **Add new tag "..." to Stash**
-  creates it. Remove (x) and reorder (arrows); saved as you change them.
+- **General > Downloads**: quality, download folder, details loaded at once, mark as
+  organized (see Settings).
+- **General > Default tags**: the tick boxes on every result card; empty at first. Below
+  them is a scrolling list of all your Stash tags (with scene counts); the search box
+  matches names and aliases. Click a tag to add it, click again to remove it. If nothing
+  matches, **Add "..." to Stash** creates the tag. Reorder with the arrows on each chip.
+  Saved as you change them.
 - **Sites**: every site with its login button. Red = needs a login and none is saved,
   blue = saved (shows the username). Click it to enter, change or delete the login.
   When changing, leave the password empty to keep the saved one. The password is

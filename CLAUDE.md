@@ -131,3 +131,28 @@ grep -rnoiE '\b([0-9]{1,3}\.){3}[0-9]{1,3}\b|/mnt/|/etc/stash|/opt/|@[a-z0-9-]+\
 5. Push. The user installs it from Settings > Plugins > Available Plugins > goon.
 6. Give the plugin its own chat with a handoff doc in the project
    (`claude/<NAME>_HANDOFF.md`) that points to this file.
+
+## 10. Settings page (every plugin looks the same)
+
+User's choice, 2026-12-10. Goon Browser is the reference (`dist/goon-browser.js` OptionsPanel,
+`.sb-tabs` in `dist/goon-browser.css`).
+- Opened by a cog (⚙) in the plugin's own page; Close button top right of the settings panel.
+- Tabs across the top, first tab **General**, others per topic (Browser: General, Sites).
+  The last-used tab is remembered (localStorage key `goon-<name>-options-tab`); it is NOT
+  part of the address (Cleanup may keep its `/cleanup/settings` route - one address, tab
+  inside the page).
+- Tab bar markup: `div.<p>-tabs > button.<p>-tab` (+ `.<p>-tab-on` for the active one),
+  `<p>` = the plugin's CSS prefix. Look, copied exactly:
+  ```
+  .<p>-tabs { display:flex; gap:.25rem; margin-top:.75rem; border-bottom:1px solid rgba(255,255,255,.12); padding-bottom:.35rem; }
+  .<p>-tab { background:transparent; border:0; color:inherit; opacity:.75; padding:.3rem .8rem; border-radius:6px; font-size:.9rem; }
+  .<p>-tab:hover { opacity:1; background:rgba(255,255,255,.06); }
+  .<p>-tab-on { opacity:1; background:rgba(255,255,255,.12); font-weight:600; }
+  ```
+  A red dot (`.<p>-tab-dot`, 7px, #dc3545) on a tab = something there needs the user.
+- Inside a tab: `h6` section headings; label/field rows in a two-column grid; every change
+  saves at once (no page-wide Save button); short grey hint under a section.
+- Long pick lists (tags, performers): one search box (name AND alias) over a scrolling list
+  (max-height ~280px) with the scene count on the right; click to add/remove; a missing item
+  gets an "Add ... to Stash" button.
+

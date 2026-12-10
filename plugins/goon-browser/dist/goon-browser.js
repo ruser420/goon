@@ -863,40 +863,82 @@
         : null);
   }
 
-  // Default-tag picker: your Stash tags as you type; a missing tag can be created in Stash.
-  function TagPicker({ have, onAdd }) {
+  // Default-tag picker: a scrolling list of ALL your Stash tags, filtered by name or alias.
+  // Click a tag to add it (click again to remove). A tag that doesn't exist can be created in Stash.
+  function TagPicker({ have, index, onToggle, onCreated }) {
     const [value, setValue] = useState("");
     const [busy, setBusy] = useState(false);
     const [err, setErr] = useState(null);
-    const [matches, exact] = useStashMatches("tag", value);
-    const v = value.trim();
+    const v = value.trim().toLowerCase();
     const owned = (n) => have.some((x) => x.toLowerCase() === n.toLowerCase());
-    function pick(name) { setValue(""); setErr(null); if (!owned(name)) onAdd(name); }
+    const rows = React.useMemo(() => {
+      const list = (index && index.list) || [];
+      const out = [];
+      for (const t of list) {
+        const n = t.name.toLowerCase();
+        let rank = -1, alias = null;
+        if (!v) rank = 2;
+        else if (n === v) rank = 0;
+        else if (n.startsWith(v)) rank = 1;
+        else if (n.includes(v)) rank = 2;
+        else {
+          alias = t.aliases.find((a) => a.toLowerCase().includes(v)) || null;
+          if (alias) rank = alias.toLowerCase() === v ? 0 : 3;
+        }
+        if (rank >= 0) out.push({ t, rank, alias });
+      }
+      out.sort((a, b) => a.rank - b.rank || b.t.scenes - a.t.scenes || a.t.name.localeCompare(b.t.name));
+      return out;
+    }, [index, v]);
+    const exact = rows.find((r) => r.rank === 0);
+    const SHOW = 300;
+
     async function create() {
+      const name = value.trim();
       setBusy(true); setErr(null);
       try {
-        const d = await gql("mutation($n: String!) { tagCreate(input: { name: $n }) { name } }", { n: v });
-        pick(d.tagCreate.name);
+        const d = await gql("mutation($n: String!) { tagCreate(input: { name: $n }) { name } }", { n: name });
+        setValue("");
+        onToggle(d.tagCreate.name);
+        onCreated();
       } catch (e) { setErr("Could not create the tag: " + e.message); }
       setBusy(false);
     }
+
     return h("div", { className: "sb-opt-picker" },
-      h("input", { className: "form-control form-control-sm", placeholder: "Type to find a Stash tag", value,
-        onChange: (e) => setValue(e.target.value),
-        onKeyDown: (e) => { if (e.key === "Enter" && exact) { e.preventDefault(); pick(exact.name); } } }),
-      v.length >= 2 ? h("div", { className: "sb-opt-matches" },
-        matches.filter((m) => !owned(m.name)).map((m) => h("button", { key: m.name, type: "button", className: "sb-chip",
-          title: m.aliases.length ? "Aliases: " + m.aliases.join(", ") : "", onClick: () => pick(m.name) }, "+ " + m.name)),
-        !exact ? h("button", { type: "button", className: "btn btn-outline-success btn-sm", disabled: busy, onClick: create },
-          busy ? "Creating..." : `Add new tag "${v}" to Stash`) : null,
-        exact && owned(exact.name) ? h("small", { className: "sb-hint m-0" }, `"${exact.name}" is already in the list.`) : null)
-        : null,
+      h("div", { className: "sb-row" },
+        h("input", { className: "form-control form-control-sm", placeholder: "Search your tags (name or alias)", value,
+          onChange: (e) => setValue(e.target.value),
+          onKeyDown: (e) => { if (e.key === "Enter" && exact && !owned(exact.t.name)) { e.preventDefault(); onToggle(exact.t.name); setValue(""); } } }),
+        v && !exact ? h("button", { type: "button", className: "btn btn-outline-success btn-sm sb-opt-fit", disabled: busy, onClick: create },
+          busy ? "Creating..." : `Add "${value.trim()}" to Stash`) : null),
+      h("div", { className: "sb-opt-list" },
+        index === null ? h("div", { className: "sb-hint m-1" }, "Loading your Stash tags...")
+          : rows.length === 0 ? h("div", { className: "sb-hint m-1" }, "No tag matches - add it to Stash with the button above.")
+          : rows.slice(0, SHOW).map(({ t, alias }) => {
+            const on = owned(t.name);
+            return h("button", { key: t.id, type: "button", className: "sb-opt-row" + (on ? " sb-opt-row-on" : ""),
+              title: [t.aliases.length ? "Aliases: " + t.aliases.join(", ") : "", t.desc].filter(Boolean).join("\n"),
+              onClick: () => onToggle(t.name) },
+              h("span", { className: "sb-opt-rowcheck" }, on ? "✓" : "+"),
+              h("span", { className: "sb-opt-rowname" }, t.name, alias ? h("small", null, ` (alias: ${alias})`) : null),
+              h("span", { className: "sb-opt-rowcount" }, String(t.scenes)));
+          })),
+      rows.length > SHOW ? h("small", { className: "sb-hint" }, `Showing ${SHOW} of ${rows.length} tags - type to narrow it down.`)
+        : rows.length ? h("small", { className: "sb-hint" }, `${rows.length} tag${rows.length === 1 ? "" : "s"}. Number = scenes. Click to add or remove.`) : null,
       err ? h("div", { className: "sb-err small" }, err) : null);
   }
 
   // The Options panel (cog at the bottom of the sidebar): every setting of the plugin.
-  function OptionsPanel({ options, onChange, onClose, onError, onMessage }) {
+  const OPTION_TABS = [["general", "General"], ["sites", "Sites"]];
+
+  function OptionsPanel({ options, tagIndex, onTagCreated, onChange, onClose, onError, onMessage }) {
     const tags = options.quickTags || [];
+    const [tab, setTabState] = useState(() => {
+      const t = load("goon-browser-options-tab", "general");
+      return OPTION_TABS.some(([id]) => id === t) ? t : "general";
+    });
+    const setTab = (t) => { setTabState(t); save("goon-browser-options-tab", t); };
     const [folder, setFolder] = useState(options.downloadFolder || "");
     const [conc, setConc] = useState(String(options.detailsConcurrency || 4));
     useEffect(() => { setFolder(options.downloadFolder || ""); setConc(String(options.detailsConcurrency || 4)); },
@@ -930,13 +972,18 @@
       } catch (e) { onError("Could not delete the login: " + e.message); throw e; }
     }
 
+    const needLogin = (options.sites || []).some((x) => x.needs_login && !x.login.set);
     return h("div", { className: "sb-editor sb-options" },
       h("div", { className: "sb-opt-head" },
         h("h5", { className: "m-0" }, "Options"),
         h("button", { type: "button", className: "btn btn-secondary btn-sm", onClick: onClose }, "Close")),
+      h("div", { className: "sb-tabs" }, OPTION_TABS.map(([id, label]) =>
+        h("button", { key: id, type: "button", className: "sb-tab" + (tab === id ? " sb-tab-on" : ""), onClick: () => setTab(id) },
+          label, id === "sites" && needLogin ? h("span", { className: "sb-tab-dot", title: "A site needs a login" }) : null))),
 
-      h("h6", { className: "mt-3" }, "Downloads"),
-      h("div", { className: "sb-opt-form" },
+      tab === "general" ? [
+      h("h6", { key: "dh", className: "mt-3" }, "Downloads"),
+      h("div", { key: "df", className: "sb-opt-form" },
         h("label", null, "Quality"),
         h("select", { className: "form-control form-control-sm", value: options.downloadQuality,
           onChange: (e) => saveValues({ downloadQuality: e.target.value }, "Quality") },
@@ -958,23 +1005,27 @@
             onChange: (e) => saveValues({ markOrganized: e.target.checked }, "Mark as organized") }),
           " Downloaded scenes are marked organized")),
 
-      h("h6", { className: "mt-4" }, "Default tags"),
-      h("small", { className: "sb-hint" }, "Tick boxes shown on every result card; ticked ones are added to that video's tags. " +
-        "Pick from your Stash tags, or add a new one to Stash. Saved as you change them."),
-      h("div", { className: "sb-opt-tags" },
+      h("h6", { key: "th", className: "mt-4" }, "Default tags"),
+      h("small", { key: "tx", className: "sb-hint" }, "Tick boxes shown on every result card; ticked ones are added to that video's tags. " +
+        "Pick from your Stash tags below, or add a new one to Stash. Saved as you change them."),
+      h("div", { key: "tl", className: "sb-opt-tags" },
         tags.length ? tags.map((t, i) => h("span", { key: t, className: "sb-opt-tag" },
           h("button", { type: "button", className: "sb-opt-mini", title: "Move left", disabled: i === 0, onClick: () => move(i, -1) }, "‹"),
           t,
           h("button", { type: "button", className: "sb-opt-mini", title: "Move right", disabled: i === tags.length - 1, onClick: () => move(i, 1) }, "›"),
           h("button", { type: "button", className: "sb-opt-mini", title: "Remove", onClick: () => saveTags(tags.filter((x) => x !== t)) }, "×")))
           : h("small", { className: "sb-hint m-0" }, "No default tags yet.")),
-      h(TagPicker, { have: tags, onAdd: (name) => saveTags(tags.concat([name])) }),
+      h(TagPicker, { key: "tp", have: tags, index: tagIndex, onCreated: onTagCreated,
+        onToggle: (name) => saveTags(tags.some((x) => x.toLowerCase() === name.toLowerCase())
+          ? tags.filter((x) => x.toLowerCase() !== name.toLowerCase()) : tags.concat([name])) }),
+      ] : null,
 
-      h("h6", { className: "mt-4" }, "Sites"),
-      h("small", { className: "sb-hint" }, "Red = this site needs a login and none is saved. Blue = login saved. " +
+      tab === "sites" ? [
+      h("small", { key: "sx", className: "sb-hint mt-3" }, "Red = this site needs a login and none is saved. Blue = login saved. " +
         "Logins are kept in a hidden file on the server; the password is never shown or sent back to this page."),
       (options.sites || []).map((s) => h(SiteLoginRow, { key: s.id + (s.login.set ? "1" : "0") + s.login.username, site: s,
-        onSave: saveLogin, onDelete: deleteLogin })));
+        onSave: saveLogin, onDelete: deleteLogin })),
+      ] : null);
   }
 
   // ------------------------------------------------------------- page --
@@ -1364,7 +1415,7 @@
         ),
 
         h("div", { className: "sb-main" },
-          showOptions ? h(OptionsPanel, { options, onChange: setOptions, onClose: () => setShowOptions(false),
+          showOptions ? h(OptionsPanel, { options, tagIndex, onTagCreated: refreshIndex, onChange: setOptions, onClose: () => setShowOptions(false),
             onError: setError, onMessage: setMessage }) : null,
           qEditor ? h(QueryEditor, { key: qEditor.stamp, initial: qEditor,
             onSaved: (r) => { setQuery(r); setQEditor(null); setError(null); setMessage("query_me.txt saved."); },

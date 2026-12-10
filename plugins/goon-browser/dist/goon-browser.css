@@ -128,8 +128,24 @@
 .goon-browser .sb-opt-mini { background: transparent; border: 0; color: inherit; opacity: 0.6; padding: 0 0.2rem; cursor: pointer; }
 .goon-browser .sb-opt-mini:hover:not(:disabled) { opacity: 1; }
 .goon-browser .sb-opt-mini:disabled { opacity: 0.2; cursor: default; }
-.goon-browser .sb-opt-picker { max-width: 480px; margin-top: 0.5rem; }
-.goon-browser .sb-opt-matches { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; margin-top: 0.35rem; }
+.goon-browser .sb-opt-picker { max-width: 520px; margin-top: 0.6rem; }
+.goon-browser .sb-opt-list { max-height: 280px; overflow-y: auto; margin-top: 0.35rem; border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 6px; }
+.goon-browser .sb-opt-row { display: flex; width: 100%; align-items: center; gap: 0.5rem; background: transparent; border: 0;
+  color: inherit; text-align: left; padding: 0.2rem 0.5rem; font-size: 0.85rem; }
+.goon-browser .sb-opt-row:hover { background: rgba(255,255,255,0.08); }
+.goon-browser .sb-opt-row-on { background: rgba(13,110,253,0.18); }
+.goon-browser .sb-opt-rowcheck { flex: 0 0 1rem; opacity: 0.7; }
+.goon-browser .sb-opt-rowname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.goon-browser .sb-opt-rowname small { opacity: 0.6; }
+.goon-browser .sb-opt-rowcount { opacity: 0.5; font-size: 0.75rem; }
+/* Settings tabs - shared look for every Goon plugin (CLAUDE.md section 10) */
+.goon-browser .sb-tabs { display: flex; gap: 0.25rem; margin-top: 0.75rem; border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 0.35rem; }
+.goon-browser .sb-tab { position: relative; background: transparent; border: 0; color: inherit; opacity: 0.75; padding: 0.3rem 0.8rem;
+  border-radius: 6px; font-size: 0.9rem; }
+.goon-browser .sb-tab:hover { opacity: 1; background: rgba(255,255,255,0.06); }
+.goon-browser .sb-tab-on { opacity: 1; background: rgba(255,255,255,0.12); font-weight: 600; }
+.goon-browser .sb-tab-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #dc3545; margin-left: 0.35rem; vertical-align: middle; }
 .goon-browser .sb-opt-form { display: grid; grid-template-columns: 170px minmax(0, 320px); gap: 0.4rem 0.75rem; align-items: center; margin-top: 0.5rem; }
 .goon-browser .sb-opt-form > label { margin: 0; font-size: 0.85rem; opacity: 0.8; }
 .goon-browser .sb-opt-fit { flex: 0 0 auto !important; }
