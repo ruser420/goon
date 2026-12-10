@@ -1,11 +1,13 @@
 /*
- * Cleanup - Coverart parts shared by Performers › Coverart and Studios › Coverart.
+ * Cleanup - Coverart parts shared by Performers, Studios and Tags › Coverart.
  *
  *   window.CleanupCoverart = { Modify, Confirm, Tile, setCover, undoPick, ids, close, matchWhy, shortUrl }
  *
  * Each page passes an adapter `A` that says how its items work:
- *   A.section       "performers" | "studios"  (backend mode prefix: <section>.cover_*, <section>.log)
- *   A.noun          "performer" | "studio"
+ *   A.section       "performers" | "studios" | "tags"  (backend mode prefix: <section>.cover_*, <section>.log)
+ *   A.noun          "performer" | "studio" | "tag"
+ *   A.webOnly       true = no stash-boxes: the Web search runs straight away and is the only source
+ *                   (sources / search / full / stashIds / nearInfo not needed)
  *   A.logo          true = wide logo tiles (object-fit contain) instead of portrait photos
  *   A.getItem(id)   fresh item from Stash  ({ id, name, aliases, hasImage, imagePath, scenes, ... })
  *   A.setImage(id, url)   save the image on the item (URL or data: address)
@@ -16,7 +18,9 @@
  *   A.stashIds(item) -> [{ endpoint, stash_id }]
  *   A.headInfo(item) -> text under the name in Modify
  *   A.nearInfo(result) -> text on a near-result card
- *   A.web(cfg)      -> { words, minHeight, minWidth, png (default for the PNG only box) | null = no PNG box }
+ *   A.web(cfg)      -> { words, minHeight, minWidth, png, gif }
+ *                   png / gif: default for the PNG only / GIF only box; null = no such box
+ *                   (no GIF box = GIFs left out; GIF box unticked = GIFs and stills)
  *
  * Saved earlier images: data/goon/goon-cleanup/coverart/<section>/<id>/ (scripts/common.py).
  * Classes start with cu-cov-.
@@ -161,8 +165,8 @@
 
   // --------------------------------------------------------- Modify --
   // Takes the place of the page's sidebar + grid. Search box, Paste URL, Upload file; Web chip
-  // (SearXNG, only when clicked); every stash-box searched straight away; near results;
-  // Previously used.
+  // (SearXNG, only when clicked - straight away when A.webOnly) with its own editable search;
+  // every stash-box searched straight away; near results; Previously used.
   function Modify({ A, p, onBack, onSaved }) {
     const C = window.Cleanup;
     const { useState, useEffect, useRef } = C.React;
@@ -179,6 +183,9 @@
     const [web, setWeb] = useState(null);           // null = not asked | { status, images, error, skipped }
     const [webHidden, setWebHidden] = useState({}); // web images hidden in the page (too small / won't load)
     const [png, setPng] = useState(null);           // PNG only box (studios)
+    const [gif, setGif] = useState(null);           // GIF only box (tags)
+    const [webText, setWebText] = useState(null);   // the Web search as edited in its own box (null = name + search words)
+    const [webEdit, setWebEdit] = useState("");
     const run = useRef(0);
     const webRun = useRef(0);
     const fileRef = useRef(null);
@@ -197,6 +204,7 @@
         setCfg(s);
         const w = A.web(s);
         setPng(w.png == null ? null : !!w.png);
+        setGif(w.gif == null ? null : !!w.gif);
       });
       return () => { alive = false; };
     }, [p.id]);
@@ -214,7 +222,8 @@
     // search every stash-box; each fills in as it answers
     useEffect(() => {
       const me = ++run.current;
-      setImages([]); setSources(null);
+      setImages([]); setSources(A.webOnly ? [] : null);
+      if (A.webOnly) return;
       (async () => {
         let stashIds = [];
         try { stashIds = await A.stashIds(p); } catch (e) { /* none */ }
@@ -243,21 +252,36 @@
       })().catch(() => { if (me === run.current) setSources([]); });
     }, [p.id, runQuery]);
 
-    // Web (SearXNG): only when the Web chip is clicked; a new search / the PNG box re-runs it
-    async function loadWeb(pngNow) {
+    // Web (SearXNG): only when the Web chip is clicked (straight away when A.webOnly);
+    // a new search, the PNG / GIF box or the Web section's own search box re-runs it
+    const defaultWebQuery = (rq, c) => `${rq} ${c ? A.web(c).words : ""}`.trim();
+    async function loadWeb(o) {
+      o = o || {};
       if (!cfg) return;
       if (!cfg.searxngUrl) { C.navigate(C.BASE + "/settings"); return; }
       const w = A.web(cfg);
-      const usePng = pngNow == null ? png : pngNow;
+      const usePng = o.png == null ? png : o.png;
+      const useGif = o.gif == null ? gif : o.gif;
+      const q = o.query || (webText != null ? webText : defaultWebQuery(runQuery, cfg));
       const me = ++webRun.current;
-      setWeb({ status: "loading", images: [] }); setWebHidden({});
+      setWeb({ status: "loading", images: [], query: q }); setWebHidden({}); setWebEdit(q);
       try {
-        const r = await C.op("web.search", { url: cfg.searxngUrl, query: `${runQuery} ${w.words}`.trim(), count: cfg.webResults,
-          min_height: w.minHeight || 0, min_width: w.minWidth || 0, gifs: "false", png: usePng ? "true" : "false" });
-        if (me === webRun.current) setWeb({ status: "done", images: r.images || [], skipped: r.skipped || 0 });
-      } catch (e) { if (me === webRun.current) setWeb({ status: "error", images: [], error: e.message }); }
+        const r = await C.op("web.search", { url: cfg.searxngUrl, query: q, count: cfg.webResults,
+          min_height: w.minHeight || 0, min_width: w.minWidth || 0,
+          gifs: useGif == null ? "false" : useGif ? "true" : "any", png: usePng ? "true" : "false" });
+        if (me === webRun.current) setWeb({ status: "done", images: r.images || [], skipped: r.skipped || 0, query: q });
+      } catch (e) { if (me === webRun.current) setWeb({ status: "error", images: [], error: e.message, query: q }); }
     }
-    useEffect(() => { if (web) loadWeb(); }, [runQuery]);   // eslint-disable-line
+    // a new name search starts the Web search over from name + search words
+    useEffect(() => { setWebText(null); if (web) loadWeb({ query: defaultWebQuery(runQuery, cfg) }); }, [runQuery]);   // eslint-disable-line
+    // web-only pages (Tags) search the web as soon as the settings are in
+    useEffect(() => { if (A.webOnly && cfg && cfg.searxngUrl && !web) loadWeb(); }, [cfg]);   // eslint-disable-line
+    function searchWeb(e) {
+      e.preventDefault();
+      const q = webEdit.trim();
+      if (!q) return;
+      setWebText(q); loadWeb({ query: q });
+    }
 
     async function loadNear(i, s, r, k) {
       patch(i, (x) => ({ loaded: Object.assign({}, x.loaded, { [k]: "loading" }) }));
@@ -293,7 +317,7 @@
 
     const WHY = { linked: "linked", name: "match", alias: "alias match" };
     const w = cfg ? A.web(cfg) : null;
-    const webQuery = `${runQuery} ${w ? w.words : ""}`.trim();
+    const webQuery = web && web.query ? web.query : webText != null ? webText : defaultWebQuery(runQuery, cfg);
     const webMin = w ? { height: w.minHeight || 0, width: w.minWidth || 0 } : null;
     const webShown = web ? web.images.filter((x) => !webHidden[x.url]) : [];
     const webChip = h("button", { key: "web", type: "button", disabled: !cfg || (web && web.status === "loading"),
@@ -303,8 +327,11 @@
       "Web ", !cfg ? "" : !cfg.searxngUrl ? "· set up in ⚙" : !web ? "· load" : web.status === "loading" ? "…"
         : web.status === "error" ? "failed" : `✓ ${webShown.length}`);
     const pngBox = png == null ? null : h("label", { key: "png", className: "cu-cov-pngbox", title: "Web: only PNG files (logos with a transparent background)" },
-      h("input", { type: "checkbox", checked: png, onChange: (e) => { setPng(e.target.checked); if (web) loadWeb(e.target.checked); } }), " PNG only");
-    const status = sources == null ? h("span", { className: "cu-cov-muted" }, "Finding your stash-boxes…")
+      h("input", { type: "checkbox", checked: png, onChange: (e) => { setPng(e.target.checked); if (web) loadWeb({ png: e.target.checked }); } }), " PNG only");
+    const gifBox = gif == null ? null : h("label", { key: "gif", className: "cu-cov-pngbox", title: "Web: only GIF files (animated); untick for GIFs and still images" },
+      h("input", { type: "checkbox", checked: gif, onChange: (e) => { setGif(e.target.checked); if (web) loadWeb({ gif: e.target.checked }); } }), " GIF only");
+    const webNeedsSetup = A.webOnly && cfg && !cfg.searxngUrl;
+    const status = A.webOnly ? null : sources == null ? h("span", { className: "cu-cov-muted" }, "Finding your stash-boxes…")
       : !sources.length ? h("span", { className: "cu-cov-muted" }, "No stash-boxes are set up in Stash (Settings > Metadata Providers).")
         : sources.map((s) => h("span", { key: s.src.name, className: "cu-cov-src cu-cov-src-" + (s.status === "error" ? "err" : s.matches.length ? "ok" : s.status === "loading" ? "wait" : "near"),
           title: s.error || (s.matches.length ? s.matches.map((m) => `${m.r.name} (${WHY[m.why]})`).join(", ") : "") },
@@ -321,7 +348,7 @@
         h("div", null, h("h4", { className: "m-0" }, p.name), h("div", { className: "cu-cov-muted cu-cov-small" }, A.headInfo(p)))),
 
       h("div", { className: "cu-cov-tools" },
-        h("form", { className: "cu-cov-tool", onSubmit: (e) => { e.preventDefault(); if (query.trim()) setRunQuery(query.trim()); } },
+        A.webOnly ? h("div", { className: "cu-cov-tool" }) : h("form", { className: "cu-cov-tool", onSubmit: (e) => { e.preventDefault(); if (query.trim()) setRunQuery(query.trim()); } },
           h("input", { className: "form-control form-control-sm", value: query, placeholder: "Search name…", onChange: (e) => setQuery(e.target.value) }),
           h("button", { type: "submit", className: "btn btn-sm btn-primary" }, "Search")),
         h("form", { className: "cu-cov-tool", onSubmit: (e) => { e.preventDefault(); usePaste(); } },
@@ -331,26 +358,33 @@
           h("input", { type: "file", accept: "image/*", ref: fileRef, style: { display: "none" }, onChange: upload }),
           h("button", { type: "button", className: "btn btn-sm btn-secondary", onClick: () => fileRef.current && fileRef.current.click() }, "Upload file…"))),
 
-      h("div", { className: "cu-cov-status" }, webChip, pngBox, status),
+      h("div", { className: "cu-cov-status" }, webChip, pngBox, gifBox, status),
+      webNeedsSetup ? h("div", { className: "cu-cov-muted mt-2" }, "Images come from web search only: set up your SearXNG server in ⚙ Settings › General.") : null,
 
       h("div", { className: "cu-cov-grid cu-cov-imgs" + (A.logo ? " cu-cov-logos" : "") },
         images.map((x) => h(Tile, { key: x.url, url: x.url, label: x.src, title: `${x.src}: ${x.entry}`, logo: A.logo,
           onPick: () => setPick({ url: x.url, source: `${x.src} (${x.entry}): ${x.url}` }) }))),
-      sources && sources.length && !images.length && sources.every((s) => s.status !== "loading")
+      !A.webOnly && sources && sources.length && !images.length && sources.every((s) => s.status !== "loading")
         ? h("div", { className: "cu-cov-muted mt-2" }, "No images yet. Pick one of the near results below, try Web, or search for another name.") : null,
 
       web ? h("div", { className: "cu-cov-web" },
-        h("h5", null, "Web", h("span", { className: "cu-cov-muted cu-cov-small" },
-          web.status === "loading" ? " searching…" : web.status === "error" ? ""
-            : ` · "${webQuery}"${png ? " · PNG only" : ""} · ${webShown.length} shown`
-              + (web.skipped + Object.keys(webHidden).length ? `, ${web.skipped + Object.keys(webHidden).length} too small or blocked` : ""))),
+        h("div", { className: "cu-cov-webhead" },
+          h("h5", null, "Web"),
+          h("form", { className: "cu-cov-webq", onSubmit: searchWeb },
+            h("input", { className: "form-control form-control-sm", value: webEdit, title: "Exactly what is sent to SearXNG; change it and search again",
+              onChange: (e) => setWebEdit(e.target.value) }),
+            h("button", { type: "submit", className: "btn btn-sm btn-primary", disabled: web.status === "loading" || !webEdit.trim() }, "Search")),
+          h("span", { className: "cu-cov-muted cu-cov-small" },
+            web.status === "loading" ? "searching…" : web.status === "error" ? ""
+              : `${png ? "PNG only · " : ""}${gif ? "GIF only · " : ""}${webShown.length} shown`
+                + (web.skipped + Object.keys(webHidden).length ? `, ${web.skipped + Object.keys(webHidden).length} too small or blocked` : ""))),
         web.status === "error" ? h("div", { className: "cu-cov-err" }, web.error) : null,
         h("div", { className: "cu-cov-grid" + (A.logo ? " cu-cov-logos" : "") }, web.images.map((x) => h(Tile, { key: x.url, url: x.url, min: webMin, logo: A.logo,
           label: shortUrl(x.page || x.url), title: `${x.title || ""}\n${x.page || x.url}`,
           onHidden: (u) => setWebHidden((m) => (m[u] ? m : Object.assign({}, m, { [u]: true }))),
           onPick: () => setPick({ url: x.url, source: `Web (${shortUrl(x.page || x.url)}): ${x.url}` }) }))),
         web.status === "done" && !webShown.length ? h("div", { className: "cu-cov-muted" },
-          `No web images big enough (at least ${minText}${png ? ", PNG" : ""}). Try another search name${png ? ", untick PNG only" : ""}, or lower the minimum in ⚙ Settings.`) : null) : null,
+          `No web images${minText ? ` big enough (at least ${minText}${png ? ", PNG" : ""}${gif ? ", GIF" : ""})` : png ? " (PNG)" : gif ? " (GIF)" : ""}. Try another search${png ? ", untick PNG only" : ""}${gif ? ", untick GIF only" : ""}${minText ? ", or lower the minimum in ⚙ Settings" : ""}.`) : null) : null,
 
       nearSources.length ? h("div", { className: "cu-cov-near" },
         h("h5", null, "Near results"),

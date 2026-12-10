@@ -1,34 +1,42 @@
 /*
  * Cleanup - Settings page (⚙ at the right end of the page bar, address /cleanup/settings).
  * The only place to change them (stored in Stash's plugin settings store, not shown on Settings > Plugins):
- *   searxngUrl      SearXNG server as Stash reaches it (web image search; empty = off)
- *   webSearchWords  words added to every performer web search
- *   webMinHeight    smaller web images are hidden (px)
- *   webResults      web images per search
- *   studioSearchWords  words added to every studio search (default "logo")
- *   studioMinWidth     narrower studio web images are hidden (px)
- *   studioPngOnly      Studios › Coverart's "PNG only" box starts ticked
- * Tabs across the top (CLAUDE.md section 10): SearXNG (sections Server, Performers, Studios). Every change saves on its own.
- * "Test" asks the server from inside Stash (scripts/sections/web.py), the same way searches do.
- * Classes start with cu-set-.
+ *   General tab
+ *     searxngUrl         SearXNG server as Stash reaches it (web image search; empty = off)
+ *     webResults         web images per search (every Coverart page)
+ *   Coverart tab, one sub-tab per section
+ *     Performers  webSearchWords, webMinHeight
+ *     Studios     studioSearchWords, studioMinWidth, studioPngOnly (PNG only box starts ticked)
+ *     Tags        tagSearchWords, tagMinWidth, tagGifOnly (GIF only box starts ticked)
+ * Tabs across the top (CLAUDE.md section 10); the last tab and sub-tab used are remembered.
+ * Every change saves on its own. "Test" asks the server from inside Stash (scripts/sections/web.py),
+ * the same way searches do. Classes start with cu-set- (tabs: cu-tab, shared look).
  */
 (function () {
   "use strict";
   function h() { return window.Cleanup.React.createElement.apply(null, arguments); }
 
-  // tabs across the top (CLAUDE.md section 10); the last one used is remembered in this browser
-  const TABS = [{ id: "searxng", label: "SearXNG" }];
+  // tabs across the top (CLAUDE.md section 10); the last ones used are remembered in this browser
+  const TABS = [{ id: "general", label: "General" }, { id: "coverart", label: "Coverart" }];
+  const SUBTABS = { coverart: [{ id: "performers", label: "Performers" }, { id: "studios", label: "Studios" }, { id: "tags", label: "Tags" }] };
   const TAB_KEY = "goon-cleanup-options-tab";
-  function startTab() {
-    try { const t = window.localStorage.getItem(TAB_KEY); if (TABS.some((x) => x.id === t)) return t; } catch (e) { /* no storage */ }
-    return TABS[0].id;
+  const SUB_KEY = "goon-cleanup-options-subtab";
+  function remembered(key, list) {
+    try { const t = window.localStorage.getItem(key); if (list.some((x) => x.id === t)) return t; } catch (e) { /* no storage */ }
+    return list[0].id;
   }
+  function remember(key, id) { try { window.localStorage.setItem(key, id); } catch (e) { /* no storage */ } }
+
+  const NUMS = { webResults: [1, 100], webMinHeight: [0, 5000], studioMinWidth: [0, 5000], tagMinWidth: [0, 5000] };
+  const TEXTS = ["searxngUrl", "webSearchWords", "studioSearchWords", "tagSearchWords"];
+  const BOOLS = ["studioPngOnly", "tagGifOnly"];
 
   function Page({ onExit }) {
     const C = window.Cleanup;
     const { useState, useEffect, useRef } = C.React;
     const D = C.SETTINGS_DEFAULTS;
-    const [tab, setTab] = useState(startTab);
+    const [tab, setTab] = useState(() => remembered(TAB_KEY, TABS));
+    const [sub, setSub] = useState(() => remembered(SUB_KEY, SUBTABS.coverart));
     const [v, setV] = useState(null);
     const [state, setState] = useState(null);   // { ok, text } - "Saved." / error
     const [test, setTest] = useState(null);     // { ok, text }
@@ -40,24 +48,30 @@
       return () => window.removeEventListener("keydown", esc);
     }, [onExit]);
     useEffect(() => {
-      C.getSettings().then((s) => setV({ searxngUrl: s.searxngUrl, webSearchWords: s.webSearchWords,
-        webMinHeight: String(s.webMinHeight), webResults: String(s.webResults),
-        studioSearchWords: s.studioSearchWords, studioMinWidth: String(s.studioMinWidth), studioPngOnly: s.studioPngOnly }))
-        .catch((e) => setState({ ok: false, text: "Couldn't load the settings: " + e.message }));
+      C.getSettings().then((s) => {
+        const x = {};
+        TEXTS.forEach((k) => { x[k] = s[k]; });
+        Object.keys(NUMS).forEach((k) => { x[k] = String(s[k]); });
+        BOOLS.forEach((k) => { x[k] = !!s[k]; });
+        setV(x);
+      }).catch((e) => setState({ ok: false, text: "Couldn't load the settings: " + e.message }));
       return () => clearTimeout(timer.current);
     }, []);
-    const pickTab = (id) => { setTab(id); try { window.localStorage.setItem(TAB_KEY, id); } catch (e) { /* no storage */ } };
+    const pickTab = (id) => { setTab(id); remember(TAB_KEY, id); };
+    const pickSub = (id) => { setSub(id); remember(SUB_KEY, id); };
 
     // every change saves on its own, a moment after typing stops
     const n = (x, d, lo, hi) => { const y = parseInt(x, 10); return isNaN(y) ? d : Math.max(lo, Math.min(hi, y)); };
     function save(x) {
       clearTimeout(timer.current);
       timer.current = setTimeout(async () => {
+        const out = {};
+        TEXTS.forEach((k) => { out[k] = String(x[k] || "").trim(); });
+        out.searxngUrl = out.searxngUrl.replace(/\/+$/, "");
+        Object.entries(NUMS).forEach(([k, [lo, hi]]) => { out[k] = n(x[k], D[k], lo, hi); });
+        BOOLS.forEach((k) => { out[k] = !!x[k]; });
         try {
-          await C.setConfig({ searxngUrl: x.searxngUrl.trim().replace(/\/+$/, ""), webSearchWords: x.webSearchWords.trim(),
-            webMinHeight: n(x.webMinHeight, D.webMinHeight, 0, 5000), webResults: n(x.webResults, D.webResults, 1, 100),
-            studioSearchWords: x.studioSearchWords.trim(), studioMinWidth: n(x.studioMinWidth, D.studioMinWidth, 0, 5000),
-            studioPngOnly: !!x.studioPngOnly });
+          await C.setConfig(out);
           setState({ ok: true, text: "Saved." });
         } catch (e) { setState({ ok: false, text: "Couldn't save: " + e.message }); }
       }, 600);
@@ -75,34 +89,54 @@
     const row = (label, field, hint) => h("div", { className: "cu-set-row" },
       h("label", { className: "cu-set-label" }, label),
       h("div", null, field, hint ? h("div", { className: "cu-set-help" }, hint) : null));
+    const text = (k) => h("input", { className: "form-control form-control-sm", value: v[k], placeholder: D[k], onChange: set(k) });
+    const num = (k) => h("input", { type: "number", min: NUMS[k][0], max: NUMS[k][1], className: "form-control form-control-sm cu-set-num", value: v[k], onChange: set(k) });
+    const tick = (k, label) => h("label", { className: "cu-set-inline m-0" }, h("input", { type: "checkbox", checked: !!v[k], onChange: set(k) }), " " + label);
+    const words = (k, example, what) => row("Search words", text(k),
+      `Added to every ${what} search, e.g. "${example} ${String(v[k]).trim() || D[k]}". Default: ${D[k]}`);
+    const noServer = v && !v.searxngUrl.trim()
+      ? h("div", { className: "cu-set-help cu-set-intro" }, "Web search is off until the SearXNG server is set in General.") : null;
 
     let body;
     if (!v) body = h("div", { className: "cu-set-help" }, state ? state.text : "Loading…");
-    else if (tab === "searxng") {
+    else if (tab === "general") {
       body = h("div", null,
-        h("h6", null, "Server"),
-        h("div", { className: "cu-set-help cu-set-intro" }, "Used by the Web source in Performers › Coverart and Studios › Coverart. Searches run from inside Stash, so use the address Stash reaches the server at."),
+        h("h6", null, "SearXNG server"),
+        h("div", { className: "cu-set-help cu-set-intro" }, "Web image search for every Coverart page. Searches run from inside Stash, so use the address Stash reaches the server at."),
         row("Server address",
           h("div", { className: "cu-set-inline" },
             h("input", { className: "form-control form-control-sm", value: v.searxngUrl, placeholder: "http://searxng:8080", onChange: set("searxngUrl") }),
             h("button", { type: "button", className: "btn btn-sm btn-secondary", disabled: !v.searxngUrl.trim(), onClick: runTest }, "Test")),
           "Empty = web search off. SearXNG needs the json format turned on in its settings.yml."),
         test ? h("div", { className: test.ok ? "cu-set-ok cu-set-under" : "cu-set-err cu-set-under" }, test.text) : null,
-        h("h6", { className: "mt-3" }, "Performers"),
-        row("Search words", h("input", { className: "form-control form-control-sm", value: v.webSearchWords, placeholder: D.webSearchWords, onChange: set("webSearchWords") }),
-          `Added to every performer search, e.g. "Jane Doe ${v.webSearchWords.trim() || D.webSearchWords}". Default: ${D.webSearchWords}`),
-        row("Minimum height", h("input", { type: "number", min: 0, className: "form-control form-control-sm cu-set-num", value: v.webMinHeight, onChange: set("webMinHeight") }),
-          `Pixels; smaller images (thumbnails) are hidden. Default: ${D.webMinHeight}`),
-        row("Number of results", h("input", { type: "number", min: 1, max: 100, className: "form-control form-control-sm cu-set-num", value: v.webResults, onChange: set("webResults") }),
-          `Web images loaded per search, for performers and studios (1-100). Default: ${D.webResults}`),
-        h("h6", { className: "mt-3" }, "Studios"),
-        row("Search words", h("input", { className: "form-control form-control-sm", value: v.studioSearchWords, placeholder: D.studioSearchWords, onChange: set("studioSearchWords") }),
-          `Added to every studio search, e.g. "Example Studio ${v.studioSearchWords.trim() || D.studioSearchWords}". Default: ${D.studioSearchWords}`),
-        row("Minimum width", h("input", { type: "number", min: 0, className: "form-control form-control-sm cu-set-num", value: v.studioMinWidth, onChange: set("studioMinWidth") }),
-          `Pixels; narrower images are hidden (logos are wide, not tall). Default: ${D.studioMinWidth}`),
-        row("PNG only", h("label", { className: "cu-set-inline m-0" },
-            h("input", { type: "checkbox", checked: !!v.studioPngOnly, onChange: set("studioPngOnly") }), " Start with PNG only ticked"),
-          "Logos with a see-through background are usually PNGs. The box can still be changed on the Web results. Default: on"));
+        row("Number of results", num("webResults"), `Web images loaded per search, on every Coverart page (1-100). Default: ${D.webResults}`));
+    } else if (tab === "coverart") {
+      let part;
+      if (sub === "performers") {
+        part = h("div", null,
+          h("h6", null, "Performers › Coverart"), noServer,
+          words("webSearchWords", "Jane Doe", "performer"),
+          row("Minimum height", num("webMinHeight"), `Pixels; shorter images (thumbnails) are hidden. Default: ${D.webMinHeight}`));
+      } else if (sub === "studios") {
+        part = h("div", null,
+          h("h6", null, "Studios › Coverart"), noServer,
+          words("studioSearchWords", "Example Studio", "studio"),
+          row("Minimum width", num("studioMinWidth"), `Pixels; narrower images are hidden (logos are wide, not tall). Default: ${D.studioMinWidth}`),
+          row("PNG only", tick("studioPngOnly", "Start with PNG only ticked"),
+            "Logos with a see-through background are usually PNGs. The box can still be changed on the Web results. Default: on"));
+      } else {
+        part = h("div", null,
+          h("h6", null, "Tags › Coverart"), noServer,
+          h("div", { className: "cu-set-help cu-set-intro" }, "Tag images come from the web only (no stash-boxes); the search runs as soon as Modify opens."),
+          words("tagSearchWords", "Example Tag", "tag"),
+          row("Minimum width", num("tagMinWidth"), `Pixels; narrower images are hidden. Default: ${D.tagMinWidth}`),
+          row("GIF only", tick("tagGifOnly", "Start with GIF only ticked"),
+            "Unticked shows GIFs and still images. The box can still be changed on the Web results. Default: on"));
+      }
+      body = h("div", null,
+        h("div", { className: "cu-tabs cu-subtabs" }, SUBTABS.coverart.map((t) => h("button", { key: t.id, type: "button",
+          className: "cu-tab" + (sub === t.id ? " cu-tab-on" : ""), onClick: () => pickSub(t.id) }, t.label))),
+        part);
     }
 
     return h("div", { className: "cu-set" },

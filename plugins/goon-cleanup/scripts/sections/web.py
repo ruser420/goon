@@ -4,7 +4,7 @@ Called by backend.py for mode "web.<action>". The page passes the settings in.
 
   search   images for a search          args: url, query, count, min_height, min_width,
                                               png ("true" = PNGs only), gifs ("true" = GIFs only,
-                                              else GIFs are left out)
+                                              "any" = GIFs and stills, else GIFs are left out)
   test     can Stash reach the server?   args: url
 """
 import json
@@ -63,7 +63,7 @@ def search(args):
     min_h = int(args.get("min_height") or 0)
     min_w = int(args.get("min_width") or 0)
     png = str(args.get("png")).lower() == "true"
-    gifs = str(args.get("gifs")).lower() == "true"
+    gifs = str(args.get("gifs")).lower()   # "true" | "any" | anything else = no GIFs
     out, seen, skipped = [], set(), 0
     for page in (1, 2, 3, 4):
         data = _get(args.get("url"), query, page)
@@ -73,7 +73,7 @@ def search(args):
             if not src.startswith(("http://", "https://")) or src in seen:
                 continue
             seen.add(src)
-            if _is_gif(r) != gifs:
+            if gifs != "any" and _is_gif(r) != (gifs == "true"):
                 continue
             w, h = _size(r.get("resolution"))
             if png and not _is_png(r):

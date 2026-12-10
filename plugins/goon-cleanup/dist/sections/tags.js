@@ -333,7 +333,7 @@
     pages: [
       { id: "review", label: "Review", component: page("Review") },
       { id: "hierarchy", label: "Hierarchy", component: page("Hierarchy") },
-      { id: "coverart", label: "Coverart" },
+      { id: "coverart", label: "Coverart", component: page("Coverart") },
     ],
   });
 })();

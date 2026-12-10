@@ -59,6 +59,8 @@
 .cleanup-page .cu-tab-on { opacity:1; background:rgba(255,255,255,.12); font-weight:600; }
 .cleanup-page .cu-tab-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #dc3545; margin-left: 0.35rem; vertical-align: middle; }
 .cleanup-page .cu-set-body { padding-top: 0.9rem; }
+.cleanup-page .cu-subtabs { margin: -0.3rem 0 0.9rem; }
+.cleanup-page .cu-subtabs .cu-tab { font-size: 0.85rem; padding: 0.2rem 0.7rem; }
 .cleanup-page .cu-set-body h6 { margin: 0 0 0.2rem; font-weight: 600; }
 .cleanup-page .cu-set-intro { margin-bottom: 0.6rem; }
 .cleanup-page .cu-set-row { display: grid; grid-template-columns: 11rem 1fr; gap: 0.75rem; align-items: start; margin: 0.6rem 0; }

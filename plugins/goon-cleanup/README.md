@@ -17,18 +17,22 @@ source. Paths below are **inside the Stash container**.
 
 Only on Cleanup's own **⚙ Settings** page (right end of the page bar, `/cleanup/settings`;
 **✕ Close** or Esc returns to the page you were on). Nothing is listed on Stash's Settings >
-Plugins page. Tabs across the top (the last one used is remembered): **SearXNG** (sections
-Server, Performers, Studios). Every change saves on its own ("Saved." next to Close).
+Plugins page. Tabs across the top: **General** and **Coverart** (with a sub-tab for Performers,
+Studios and Tags); the last tab and sub-tab used are remembered. Every change saves on its own
+("Saved." next to Close).
 
-| Setting | What it does | Default |
-|---|---|---|
-| SearXNG Server | your SearXNG server as Stash reaches it, e.g. `http://searxng:8080` (its json format must be on); **Test** checks it | empty = web search off |
-| Web Search Words | added to every performer web search | nude photoshoot |
-| Web Image Minimum Height | smaller web images are hidden (pixels) | 600 |
-| Web Results | web images per search, performers and studios (1-100) | 20 |
-| Studio Search Words | added to every studio web search | logo |
-| Studio Minimum Width | narrower studio web images are hidden (pixels) | 300 |
-| Studio PNG Only | Studios › Coverart's **PNG only** box starts ticked (see-through logos are usually PNGs) | on |
+| Tab | Setting | What it does | Default |
+|---|---|---|---|
+| General | SearXNG Server | your SearXNG server as Stash reaches it, e.g. `http://searxng:8080` (its json format must be on); **Test** checks it | empty = web search off |
+| General | Number Of Results | web images per search, on every Coverart page (1-100) | 20 |
+| Coverart › Performers | Search Words | added to every performer web search | nude photoshoot |
+| Coverart › Performers | Minimum Height | shorter web images are hidden (pixels) | 600 |
+| Coverart › Studios | Search Words | added to every studio web search | logo |
+| Coverart › Studios | Minimum Width | narrower web images are hidden (pixels) | 300 |
+| Coverart › Studios | PNG Only | the **PNG only** box starts ticked (see-through logos are usually PNGs) | on |
+| Coverart › Tags | Search Words | added to every tag web search | gif |
+| Coverart › Tags | Minimum Width | narrower web images are hidden (pixels) | 200 |
+| Coverart › Tags | GIF Only | the **GIF only** box starts ticked (unticked = GIFs and stills) | on |
 
 Each Review page's
 **★ Make default** saves that page's whole sidebar (quick view, sort and direction, every filter;
@@ -42,7 +46,7 @@ goes back to it.
 | Scenes | Review, Files (under construction) |
 | Performers | Review, Coverart |
 | Studios | Review, Coverart |
-| Tags | Review, Hierarchy |
+| Tags | Review, Hierarchy, Coverart |
 
 Addresses look like `http://<your-stash>/cleanup/tags/review`.
 The Cleanup button (and `/cleanup`) opens the category and page you had open last (remembered
@@ -142,10 +146,12 @@ Find and set performer images.
   there is a saved earlier image) and **Modify**.
 - **Modify** takes the place of the grid (← Back or Esc returns to it):
   - **Web** chip (first in the row): not loaded until you click it. Then it asks your SearXNG
-    server for "<name> <Web Search Words>" and shows up to Web Results images in a Web
+    server for "<name> <Search Words>" and shows up to Number Of Results images in a Web
     section: original files only (never thumbnails), no GIFs, and anything shorter than the
     minimum height is hidden (by the size SearXNG reports, and again once loaded). Images that
-    won't load in the browser are hidden too. A new search re-runs it.
+    won't load in the browser are hidden too. A new search re-runs it. The Web section has its own
+    search box showing exactly what was sent to SearXNG: change it and press Search to search
+    again with other words.
   - Top: **Search** (the performer's name; change it and search again, e.g. for an alias),
     **Paste image URL** and **Upload file**.
   - It searches every stash-box set up in Stash straight away. A source
@@ -167,10 +173,22 @@ Find and set studio logos. Same layout and Modify as Performers › Coverart, wi
 - Wide cards; logos are shown whole on a light background, so see-through PNGs stay visible.
 - Each stash-box gives one logo per studio. A studio already linked by Stash ID is looked up by
   that ID as well as by name.
-- **Web** searches "<name> <Studio Search Words>". A **PNG only** box next to the Web chip keeps
-  just PNG files (ticked by default, Settings > Studio PNG Only); changing it re-runs the search.
-  Images narrower than Studio Minimum Width are hidden.
+- **Web** searches "<name> <Search Words>" (Settings › Coverart › Studios). A **PNG only** box next to the Web chip keeps
+  just PNG files (ticked by default; PNG Only setting); changing it re-runs the search.
+  Images narrower than Minimum Width are hidden.
 - Replaced logos are kept in `coverart/studios/<id>/` for Undo and Previously used.
+
+### Tags › Coverart
+
+Find and set tag images (GIFs by default) from the web. Same layout as Studios › Coverart, except:
+- Sidebar: quick views No image (default), Recently added, Most scenes, Has image, All tags;
+  scenes, favorites and parent / sub-tags filters; sort Name, Added, Scenes, O's, Plays.
+- **Modify** uses web search only (no stash-boxes): it searches SearXNG for "<name> <Search
+  Words>" as soon as it opens. The Web section's search box shows exactly what was searched;
+  edit it and press Search to try other words. A **GIF only** box (ticked by default) keeps just
+  GIFs; unticked shows GIFs and still images. Paste URL, Upload file and Previously used work as
+  on the other Coverart pages.
+- Replaced images are kept in `coverart/tags/<id>/` for Undo and Previously used.
 
 ### Studios › Review
 
@@ -215,6 +233,7 @@ Kept outside the plugin folder, so updates and reinstalls never touch it:
 /plugins/data/global/review_me.txt                "needs review" list
 /plugins/data/goon/goon-cleanup/coverart/performers/<id>/
 /plugins/data/goon/goon-cleanup/coverart/studios/<id>/
+/plugins/data/goon/goon-cleanup/coverart/tags/<id>/
                                                   earlier images (for Undo / Previously used),
                                                   index.json (where each came from), current.json
 ```
@@ -238,9 +257,10 @@ dist/goon-cleanup.css    (styles for the page frame)
 dist/sections/settings.js  ⚙ Settings page
 dist/sections/*.js/.css  one file pair per category
 dist/sections/tags-*.js  one file per Tags page (tags.js = shared tag data)
-dist/sections/coverart.js/.css  Coverart parts shared by Performers and Studios (Modify, Confirm)
+dist/sections/coverart.js/.css  Coverart parts shared by Performers, Studios and Tags (Modify, Confirm)
 dist/sections/performers-coverart.js  Performers › Coverart
 dist/sections/studios-coverart.js     Studios › Coverart
+dist/sections/tags-coverart.js        Tags › Coverart
 scripts/backend.py       dispatcher: mode "<section>.<action>"
 scripts/common.py        shared server helpers (log file, Stash GraphQL)
 scripts/sections/*.py    server code per category (review.py: review_me.txt, web.py: SearXNG)

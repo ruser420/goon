@@ -80,7 +80,10 @@
 .cleanup-page .cu-cov-webchip:hover:not(:disabled) { background: rgba(255,255,255,0.06); }
 .cleanup-page .cu-cov-src-idle { border-color: rgba(13,202,240,0.6); }
 .cleanup-page .cu-cov-web { margin-top: 1.5rem; }
-.cleanup-page .cu-cov-web h5 { margin: 0 0 0.5rem; font-size: 1rem; }
+.cleanup-page .cu-cov-web h5 { margin: 0; font-size: 1rem; }
+.cleanup-page .cu-cov-webhead { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
+.cleanup-page .cu-cov-webq { display: flex; gap: 0.3rem; flex: 0 1 28rem; min-width: 14rem; }
+.cleanup-page .cu-cov-webq input { flex: 1; }
 
 /* studio logos: wide tiles, the whole logo shown (transparent PNGs on a soft background) */
 .cleanup-page .cu-cov-cards.cu-cov-logocards { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
