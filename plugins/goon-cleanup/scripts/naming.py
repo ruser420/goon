@@ -36,6 +36,7 @@ DEFAULTS = {
     "filesFilenamePattern": "{current}",
     "filesOnlyOrganized": True,
     "filesAutoRename": False,
+    "filesRenameOnOrganized": False,
     "filesSort": "name",                  # comma list of favorite / rating, then name
     "filesStashBox": "",                  # default source for {stash_id}
     "filesSpaceReplacement": "",

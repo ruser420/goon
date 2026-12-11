@@ -134,15 +134,18 @@ agree, and nothing is ever overwritten - a clash is reported and the file stays 
   skipped (not organized). **Move N scenes where they belong** moves them all (with progress).
 - After every move: **↶ Undo** in the note. **History** lists every run (auto-rename, moved,
   by hand) with the files; **Undo** moves a whole run back (only files still where Cleanup put them).
-- **Auto-rename** (⚙ Settings › Files, off by default): when a scene is marked Organized (its
-  Organized button, a bulk edit, Identify), its files move where the patterns say. Other edits,
-  and saving a scene that was already organized, leave its files alone. A scene that can't be
+- **Auto-rename** (⚙ Settings › Files, off by default): every time a scene is saved in Stash (an
+  edit, the tagger, Cleanup), its files move where the patterns say.
+- **When marked Organized** (⚙ Settings › Files, off by default): only a save that turns Organized
+  on (the scene's Organized button, a bulk edit, Identify, a Goon Browser download) moves its
+  files; other edits, and saving a scene that was already organized, leave them alone.
+- Either way, a scene that can't be
   worked out (e.g. no title) is left alone and logged in Stash's log.
 
 **Settings › Files:** library folder, folder pattern, file name pattern, Organized only,
-Auto-rename, performer order, StashID source, what spaces become, longest name, and a live
+Auto-rename, When marked Organized, performer order, StashID source, what spaces become, longest name, and a live
 **Preview** of the 6 organized scenes changed last. Settings are kept in Cleanup's own plugin settings
-(Librarian isn't needed). Auto-rename is off until you turn it on.
+(Librarian isn't needed). Both rename options are off until you turn one on.
 
 **Patterns** (exactly Librarian's):
 - `{token}` required (a scene without that data is reported, not renamed); `{token?}` optional.
@@ -310,7 +313,7 @@ every move (MOVE / FAIL / UNDO / RMDIR).
 - Merges and deletes can't be undone - `cleanup_log.txt` records what was changed.
 - Files: a file that "can't be moved" usually has another file at the new path already
   (duplicates?) - nothing is overwritten. Auto-rename runs Cleanup's Python on every scene save
-  (it stops straight away unless Auto-rename is on and the save turned Organized on).
+  (it stops straight away when Auto-rename and When marked Organized are both off).
 
 ## Files
 

@@ -161,7 +161,7 @@
       } catch (e) { setErr(e.message); }
       setBusy(null);
     }
-    const KIND = { auto: "Auto-rename", bulk: "Moved", manual: "By hand", undo: "Undo" };
+    const KIND = { auto: "Auto-rename", bulk: "Moved", manual: "By hand", undo: "Undo", download: "Download (Goon Browser)" };
     return h("div", { className: "cu-files-panel" },
       h("div", { className: "cu-files-panelhead" },
         h("button", { type: "button", className: "btn btn-sm btn-secondary", onClick: onBack }, "← Back"),
@@ -569,7 +569,7 @@
   // ------------------------------------------------------------ settings tab --
   const SORTS = [["name", "Name (A to Z)"], ["favorite,name", "Favorites first"], ["rating,name", "Highest rated first"],
     ["favorite,rating,name", "Favorites, then highest rated"]];
-  const KEYS = ["filesRoot", "filesFolderPattern", "filesFilenamePattern", "filesOnlyOrganized", "filesAutoRename", "filesSort",
+  const KEYS = ["filesRoot", "filesFolderPattern", "filesFilenamePattern", "filesOnlyOrganized", "filesAutoRename", "filesRenameOnOrganized", "filesSort",
     "filesStashBox", "filesSpaceReplacement", "filesMaxLength", "filesPerformerDelimiter", "filesTagDelimiter"];
   const TOKENS_HELP = [
     ["{title} {code} {director} {date} {date_year} {date_month} {date_day} {rating}", "the scene's own data"],
@@ -652,8 +652,10 @@
 
       h("h6", { className: "mt-3" }, "Which scenes"),
       row("Organized only", h("label", { className: "cu-set-inline m-0" }, h("input", { type: "checkbox", checked: !!v.filesOnlyOrganized, onChange: set("filesOnlyOrganized") }), " Only move scenes marked Organized"), "Default: on"),
-      row("Auto-rename", h("label", { className: "cu-set-inline m-0" }, h("input", { type: "checkbox", checked: !!v.filesAutoRename, onChange: set("filesAutoRename") }), " Move a scene's files when it is marked Organized"),
-        "When a scene is marked Organized (its Organized button, a bulk edit, Identify), its files move where the patterns say. Other edits leave files alone. Default: off"),
+      row("Auto-rename", h("label", { className: "cu-set-inline m-0" }, h("input", { type: "checkbox", checked: !!v.filesAutoRename, onChange: set("filesAutoRename") }), " Move a scene's files every time it is saved"),
+        "Every save in Stash (edit, tagger, Cleanup) moves its files where the patterns say. Default: off"),
+      row("When marked Organized", h("label", { className: "cu-set-inline m-0" }, h("input", { type: "checkbox", checked: !!v.filesRenameOnOrganized, onChange: set("filesRenameOnOrganized") }), " Move a scene's files only when it is marked Organized"),
+        "Only a save that turns Organized on (its Organized button, a bulk edit, Identify, a Goon Browser download) moves the files; other edits leave them alone. Not needed with Auto-rename on. Default: off"),
 
       h("h6", { className: "mt-3" }, "Details"),
       row("Performer order", h("select", { className: "form-control form-control-sm", value: v.filesSort, onChange: set("filesSort") },

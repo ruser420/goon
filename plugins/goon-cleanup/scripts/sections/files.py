@@ -272,13 +272,14 @@ def hook(ctx, args):
         return {"skipped": "no scene id"}
     cfg = settings(ctx)
     if not cfg["filesAutoRename"]:
-        return {"skipped": "auto-rename is off"}
-    # only when this save turned Organized on (the Organized button, a bulk edit, Identify) -
-    # an ordinary edit of an organized scene leaves its files alone
-    fields = hc.get("inputFields") or []
-    inp = hc.get("input") or {}
-    if "organized" not in fields or inp.get("organized") is not True:
-        return {"skipped": "Organized not turned on by this save"}
+        if not cfg["filesRenameOnOrganized"]:
+            return {"skipped": "auto-rename is off"}
+        # "When marked Organized": only a save that turns Organized on (the Organized button,
+        # a bulk edit, Identify, Goon Browser's import) - other edits leave the files alone
+        fields = hc.get("inputFields") or []
+        inp = hc.get("input") or {}
+        if "organized" not in fields or inp.get("organized") is not True:
+            return {"skipped": "Organized not turned on by this save"}
     scenes = _scenes(ctx, [sid])
     if not scenes:
         return {"skipped": "scene not found"}
