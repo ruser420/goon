@@ -307,8 +307,38 @@ def _settings(stash, settings):
     return {**DEFAULTS, **{k: v for k, v in (settings or sitekit.settings()).items() if v not in (None, "")}}
 
 
-def finish(stash, path, url, meta, mark_organized=True):
-    """After Stash has scanned the file: find the scene and set its details."""
+CLEANUP_ID = "goon-cleanup"
+
+
+def rename_with_cleanup(stash, scene_id):
+    """Move/rename the new scene's file with Goon Cleanup's Files settings (its folder and
+    file-name patterns), through Cleanup's own "files.move" operation - one naming engine for
+    both plugins. Returns the new path, or None if nothing moved. Never raises."""
+    try:
+        d = stash.q("mutation($p: ID!, $a: Map) { runPluginOperation(plugin_id: $p, args: $a) }",
+                    {"p": CLEANUP_ID, "a": {"mode": "files.move", "ids": [str(scene_id)], "kind": "download"}})
+        r = d.get("runPluginOperation") or {}
+    except Exception as e:
+        log.warning(f"Scene {scene_id} not renamed: Goon Cleanup's Files didn't answer ({e}). "
+                    "Is Goon Cleanup installed? The file stays in the download folder.")
+        return None
+    for x in r.get("notMoved") or []:
+        log.warning(f"Scene {scene_id} not renamed: {x.get('message') or x.get('status')}")
+    moved = None
+    for x in r.get("results") or []:
+        if x.get("ok"):
+            moved = x.get("to")
+            log.info(f"Scene {scene_id} renamed: {x.get('to')}")
+        else:
+            log.warning(f"Scene {scene_id} rename failed: {x.get('error')}")
+    if moved is None and not (r.get("notMoved") or r.get("results")):
+        log.info(f"Scene {scene_id}: already where Goon Cleanup's Files settings put it")
+    return moved
+
+
+def finish(stash, path, url, meta, mark_organized=True, rename=False):
+    """After Stash has scanned the file: find the scene and set its details,
+    then (rename) move/rename it with Goon Cleanup's Files settings."""
     scene_id = stash.scene_by_path(path)
     if not scene_id:
         raise RuntimeError(f"Downloaded {path}, but Stash did not create a scene for it. "
@@ -338,6 +368,8 @@ def finish(stash, path, url, meta, mark_organized=True):
         fields["organized"] = True
     stash.update_scene(scene_id, fields)
     log.info(f"Scene {scene_id} updated: {meta.get('title')}")
+    if rename:
+        path = rename_with_cleanup(stash, scene_id) or path
     return {"file": path, "scene_id": scene_id, "title": meta.get("title"),
             "performers": meta.get("performers"), "tags": meta.get("tags")}
 
@@ -355,7 +387,7 @@ def download_and_import(url, meta=None, stash=None, settings=None, progress=None
                      meta.get("title"), site_id, progress)
     log.info(f"Downloaded: {path}")
     stash.scan_file(path)
-    return finish(stash, path, url, meta, _organized(settings))
+    return finish(stash, path, url, meta, _organized(settings), bool(settings.get("renameOnDownload")))
 
 
 def download_for_job(url, meta, stash, settings, progress, queue_finish):

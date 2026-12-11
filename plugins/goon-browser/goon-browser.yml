@@ -1,6 +1,6 @@
 name: Goon Browser
 description: Search video sites, review performers and tags, and download straight into Stash.
-version: 1.0.3
+version: 1.0.4
 
 exec:
   - python

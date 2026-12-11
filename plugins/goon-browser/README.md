@@ -29,6 +29,7 @@ Nothing in Stash's plugin settings: every setting is in the Browser's own **Opti
 | Download folder | where finished videos go; must be inside a Stash library path. Default `/collection/Downloads` |
 | Details loaded at once | how many result cards fill in performers/tags at the same time (1-10, default 4) |
 | Mark as organized | on = downloaded scenes are marked organized (default on) |
+| Rename on download | on = after the import, the file is moved and renamed with Goon Cleanup's Files settings (its folder and file-name patterns). Needs Goon Cleanup. Default on |
 | Default tags | tick boxes on every result card (default: none) |
 | Sites | a login per site, for sites that need one |
 
@@ -79,7 +80,7 @@ A red dot on the cog (and on the Sites tab) means a site needs a login that isn'
 Two tabs; the last one used opens next time.
 
 - **General > Downloads**: quality, download folder, details loaded at once, mark as
-  organized (see Settings).
+  organized, rename on download (see Settings).
 - **General > Default tags**: the tick boxes on every result card; empty at first. Below
   them is a scrolling list of all your Stash tags (with scene counts); the search box
   matches names and aliases. Click a tag to add it, click again to remove it. If nothing
@@ -122,6 +123,10 @@ Stash runs jobs one at a time, so a download is three queued jobs:
 3. **Goon Browser: finish**: sets title, URL, date, description, performers, tags and
    organized. Performers and tags match existing ones by exact name or alias (any
    capitalization); anything else is created.
+   Then, with **Rename on download** on, it asks Goon Cleanup to move and rename the file
+   with Cleanup's Files settings (e.g. into `/collection/organized/`). If Cleanup isn't
+   installed or its pattern can't name the scene, the file stays in the download folder and
+   the reason is in the log. A rename shows in Cleanup's Files history and can be undone there.
 
 (The download job never waits for its own scan; that would deadlock Stash's job queue.)
 

@@ -89,6 +89,7 @@ OPTION_DEFAULTS = {
     "downloadFolder": "/collection/Downloads",
     "detailsConcurrency": 4,                  # 1-10
     "markOrganized": True,
+    "renameOnDownload": True,                 # move/rename with Goon Cleanup's Files settings
 }
 QUALITIES = ["best", "1080p", "720p", "480p"]
 LOGIN_RECHECK_SECONDS = 30 * 60
@@ -322,8 +323,9 @@ def _clean_options(data):
         out["detailsConcurrency"] = max(1, min(10, int(data.get("detailsConcurrency"))))
     except (TypeError, ValueError):
         pass
-    if "markOrganized" in data:
-        out["markOrganized"] = str(data["markOrganized"]).lower() not in ("false", "0", "no", "")
+    for k in ("markOrganized", "renameOnDownload"):
+        if k in data:
+            out[k] = str(data[k]).lower() not in ("false", "0", "no", "")
     return out
 
 

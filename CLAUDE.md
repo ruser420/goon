@@ -156,3 +156,14 @@ User's choice, 2026-12-10. Goon Browser is the reference (`dist/goon-browser.js`
   (max-height ~280px) with the scene count on the right; click to add/remove; a missing item
   gets an "Add ... to Stash" button.
 
+## 11. Calls between plugins
+
+A plugin may call another Goon plugin's backend with Stash's `runPluginOperation` (an
+operation, never a task - jobs run one at a time). The called plugin keeps that operation's
+arguments and answer stable; changing them needs the user's OK and both chats. If the other
+plugin isn't installed, the caller logs a warning and carries on.
+
+| Caller | Calls | Args | Answer used |
+|---|---|---|---|
+| Goon Browser (Finish Import, "Rename on download") | `goon-cleanup` `files.move` | `{ids: [sceneId], kind: "download"}` | `results[].ok/to/error`, `notMoved[].status/message` |
+

@@ -202,7 +202,8 @@ def handle(args, conn):
     if mode == "finish":
         meta = json.loads(args.get("meta") or "{}")
         return importer.finish(stash, args["path"], args["url"], meta,
-                               str(args.get("organized", "true")).lower() == "true")
+                               str(args.get("organized", "true")).lower() == "true",
+                               sitekit.settings()["renameOnDownload"])
 
     raise RuntimeError(f"Unknown mode: {mode}")
 

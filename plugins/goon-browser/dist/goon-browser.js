@@ -1003,7 +1003,14 @@
         h("label", { className: "sb-opt-check" },
           h("input", { type: "checkbox", checked: !!options.markOrganized,
             onChange: (e) => saveValues({ markOrganized: e.target.checked }, "Mark as organized") }),
-          " Downloaded scenes are marked organized")),
+          " Downloaded scenes are marked organized"),
+        h("label", null, "Rename on download"),
+        h("label", { className: "sb-opt-check" },
+          h("input", { type: "checkbox", checked: !!options.renameOnDownload,
+            onChange: (e) => saveValues({ renameOnDownload: e.target.checked }, "Rename on download") }),
+          " Move and rename with Goon Cleanup's Files settings"),
+        h("span"), h("small", { className: "sb-hint m-0" },
+          "Folder and file name come from Cleanup's \u2699 > Files patterns. Needs Goon Cleanup; a rename can be undone in Cleanup's Files.")),
 
       h("h6", { key: "th", className: "mt-4" }, "Default tags"),
       h("small", { key: "tx", className: "sb-hint" }, "Tick boxes shown on every result card; ticked ones are added to that video's tags. " +
