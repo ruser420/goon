@@ -134,8 +134,9 @@ agree, and nothing is ever overwritten - a clash is reported and the file stays 
   skipped (not organized). **Move N scenes where they belong** moves them all (with progress).
 - After every move: **↶ Undo** in the note. **History** lists every run (auto-rename, moved,
   by hand) with the files; **Undo** moves a whole run back (only files still where Cleanup put them).
-- **Auto-rename** (⚙ Settings › Files, off by default): every time a scene is saved in Stash (an
-  edit, the tagger, Cleanup), its files move where the patterns say. A scene that can't be
+- **Auto-rename** (⚙ Settings › Files, off by default): when a scene is marked Organized (its
+  Organized button, a bulk edit, Identify), its files move where the patterns say. Other edits,
+  and saving a scene that was already organized, leave its files alone. A scene that can't be
   worked out (e.g. no title) is left alone and logged in Stash's log.
 
 **Settings › Files:** library folder, folder pattern, file name pattern, Organized only,
@@ -309,7 +310,7 @@ every move (MOVE / FAIL / UNDO / RMDIR).
 - Merges and deletes can't be undone - `cleanup_log.txt` records what was changed.
 - Files: a file that "can't be moved" usually has another file at the new path already
   (duplicates?) - nothing is overwritten. Auto-rename runs Cleanup's Python on every scene save
-  (it stops straight away when Auto-rename is off).
+  (it stops straight away unless Auto-rename is on and the save turned Organized on).
 
 ## Files
 

@@ -652,8 +652,8 @@
 
       h("h6", { className: "mt-3" }, "Which scenes"),
       row("Organized only", h("label", { className: "cu-set-inline m-0" }, h("input", { type: "checkbox", checked: !!v.filesOnlyOrganized, onChange: set("filesOnlyOrganized") }), " Only move scenes marked Organized"), "Default: on"),
-      row("Auto-rename", h("label", { className: "cu-set-inline m-0" }, h("input", { type: "checkbox", checked: !!v.filesAutoRename, onChange: set("filesAutoRename") }), " Move a scene's files when it is saved"),
-        "Every time a scene is saved in Stash (edit, tagger, Cleanup), its files move where the patterns say. Default: off"),
+      row("Auto-rename", h("label", { className: "cu-set-inline m-0" }, h("input", { type: "checkbox", checked: !!v.filesAutoRename, onChange: set("filesAutoRename") }), " Move a scene's files when it is marked Organized"),
+        "When a scene is marked Organized (its Organized button, a bulk edit, Identify), its files move where the patterns say. Other edits leave files alone. Default: off"),
 
       h("h6", { className: "mt-3" }, "Details"),
       row("Performer order", h("select", { className: "form-control form-control-sm", value: v.filesSort, onChange: set("filesSort") },

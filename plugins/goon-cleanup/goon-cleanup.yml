@@ -1,17 +1,17 @@
 name: Goon Cleanup
 description: Review and clean up tags, scenes, performers and studios - merge, keep, organize.
-version: 1.0.11
+version: 1.0.12
 
 exec:
   - python
   - "{pluginDir}/scripts/backend.py"
 interface: raw
 
-# Scenes › Files: moves an organized scene's files where they belong when it's saved
+# Scenes › Files: moves a scene's files where they belong when a save turns Organized on
 # (only when Settings › Files › Auto-rename is on; otherwise it returns straight away).
 hooks:
   - name: Files auto-rename
-    description: Moves a saved scene's files where Cleanup's Files settings say (only when Auto-rename is on in Cleanup's settings).
+    description: Moves a scene's files where Cleanup's Files settings say when it is marked Organized (only when Auto-rename is on in Cleanup's settings).
     triggeredBy:
       - Scene.Update.Post
     defaultArgs:
