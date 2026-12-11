@@ -1,6 +1,6 @@
 name: Goon Cleanup
 description: Review and clean up tags, scenes, performers and studios - merge, keep, organize.
-version: 1.0.10
+version: 1.0.11
 
 exec:
   - python

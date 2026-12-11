@@ -83,7 +83,6 @@
 .cleanup-page .cu-files-tokens { margin: 0.2rem 0 0.4rem 11.75rem; }
 .cleanup-page .cu-files-tokens code { color: #48aff0; }
 .cleanup-page .cu-files-preview { margin-top: 0.4rem; }
-.cleanup-page .cu-files-libnote { padding: 0.5rem 0.7rem; background: rgba(240,173,78,0.12); border-radius: 6px; }
 
 @media (max-width: 900px) {
   .cleanup-page .cu-files-layout { flex-direction: column; }

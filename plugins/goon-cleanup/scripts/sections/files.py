@@ -6,7 +6,6 @@ Files are only ever moved through Stash's own moveFiles, so Stash and the disk a
 Stash refuses to overwrite, and a refused move is reported, never forced.
 
   settings     the Files settings in use (Cleanup settings + defaults)
-  librarian    Librarian's scene settings mapped to ours (for "Copy from Librarian"), or null
   roots        Stash's library folders (video)
   plan         where scenes' files belong          args: ids [scene ids], settings (optional, unsaved)
   scan         every scene that needs moving       args: settings (optional)
@@ -45,31 +44,8 @@ def _bool(v, d):
     return v is True or str(v).lower() == "true"
 
 
-def _adopt_librarian(ctx, raw):
-    """First use with no Files settings saved: copy Librarian's into Cleanup's own settings and
-    save them, so they stay when Librarian is uninstalled. Auto-rename stays off (turn it on in
-    Settings › Files once Librarian is gone, so the two never both rename a scene)."""
-    if any(k in raw for k in naming.DEFAULTS):
-        return raw
-    try:
-        lib = librarian(ctx)
-    except Exception:  # noqa: BLE001 - Librarian not installed / unreadable
-        lib = None
-    if not lib:
-        return raw
-    new = dict(raw)
-    for k in naming.DEFAULTS:
-        if k in lib:
-            new[k] = lib[k]
-    new["filesAutoRename"] = False
-    ctx.gql("mutation($p: ID!, $i: Map!) { configurePlugin(plugin_id: $p, input: $i) }",
-            {"p": common.PLUGIN_ID, "i": new})
-    common.log("i", "Files settings copied from Librarian")
-    return new
-
-
 def settings(ctx, override=None):
-    raw = _adopt_librarian(ctx, dict(_plugin_cfg(ctx, common.PLUGIN_ID)))
+    raw = dict(_plugin_cfg(ctx, common.PLUGIN_ID))
     if override:
         raw.update(override)
     out = {}
@@ -85,34 +61,6 @@ def settings(ctx, override=None):
         else:
             out[k] = d if v is None else str(v)
     return out
-
-
-def librarian(ctx):
-    lib = _plugin_cfg(ctx, "librarian")
-    sc = lib.get("scenes") if isinstance(lib, dict) else None
-    if not isinstance(sc, dict):
-        return None
-    dp = sc.get("defaultPattern") or {}
-    san = lib.get("sanitize") or {}
-    delim = lib.get("delimiters") or {}
-    sort = dp.get("sortBy") or ["name"]
-    if isinstance(sort, str):
-        sort = {"favorite_first": ["favorite"], "rating": ["rating"]}.get(sort, [])
-    return {
-        "filesRoot": dp.get("libraryRoot") or "",
-        "filesFolderPattern": dp.get("folderPattern") or "{current}",
-        "filesFilenamePattern": dp.get("filenamePattern") or "{current}",
-        "filesOnlyOrganized": bool(sc.get("onlyOrganized", True)),
-        "filesSort": ",".join([s for s in sort if s in ("favorite", "rating")] + ["name"]),
-        "filesStashBox": dp.get("stashBoxEndpoint") or "",
-        "filesSpaceReplacement": san.get("spaceReplacement") or "",
-        "filesMaxLength": int(san.get("maxSegmentLength") or 255),
-        "filesPerformerDelimiter": delim.get("performers") or ", ",
-        "filesTagDelimiter": delim.get("tags") or ", ",
-        "autoRename": bool(sc.get("autoRename")),
-        "rules": len(sc.get("rules") or []),
-        "exclusions": len(((sc.get("excludeConditions") or {}).get("conditions")) or []),
-    }
 
 
 def roots(ctx):
@@ -389,8 +337,6 @@ def remove_dirs(ctx, args):
 def handle(action, args, ctx):
     if action == "settings":
         return settings(ctx, args.get("settings"))
-    if action == "librarian":
-        return librarian(ctx)
     if action == "roots":
         return roots(ctx)
     if action == "plan":

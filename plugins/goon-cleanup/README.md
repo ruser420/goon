@@ -140,10 +140,8 @@ agree, and nothing is ever overwritten - a clash is reported and the file stays 
 
 **Settings › Files:** library folder, folder pattern, file name pattern, Organized only,
 Auto-rename, performer order, StashID source, what spaces become, longest name, and a live
-**Preview** of the 6 organized scenes changed last. The first time Files is used, if Librarian
-is installed, its scene settings are copied into Cleanup's own settings (Auto-rename stays off),
-so they stay when Librarian is uninstalled. **Copy settings from
-Librarian** does it again. Librarian's rules and exclusions are not copied (Files has none).
+**Preview** of the 6 organized scenes changed last. Settings are kept in Cleanup's own plugin settings
+(Librarian isn't needed). Auto-rename is off until you turn it on.
 
 **Patterns** (exactly Librarian's):
 - `{token}` required (a scene without that data is reported, not renamed); `{token?}` optional.
@@ -162,8 +160,7 @@ Librarian** does it again. Librarian's rules and exclusions are not copied (File
 - Example: folder `/organized/`, name `<{performers|limit=4?} - >{title} [{resolution}]` ->
   `organized/Jane Doe, Mary Major - Example Title [1080p].mp4`.
 
-Moving to Files from Librarian: open ⚙ Settings › Files (settings copied), check the Preview,
-then uninstall Librarian (or turn its auto-rename off) and turn Auto-rename on here.
+Don't run Librarian's auto-rename alongside Files' Auto-rename (both would rename scenes).
 
 ### Performers › Review
 

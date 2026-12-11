@@ -587,7 +587,6 @@
   function SettingsTab() {
     const { useState, useEffect, useRef } = C().React;
     const [v, setV] = useState(null);
-    const [lib, setLib] = useState(undefined);
     const [roots, setRoots] = useState([]);
     const [boxes, setBoxes] = useState([]);
     const [state, setState] = useState(null);
@@ -596,20 +595,7 @@
 
     useEffect(() => {
       (async () => {
-        const cfg = await C().getConfig();
-        const s = await C().op("files.settings", {});
-        let l = null;
-        try { l = await C().op("files.librarian", {}); } catch (e) { /* not installed */ }
-        setLib(l);
-        // first time: start from Librarian's settings (Auto-rename stays off until you turn it on)
-        if (l && !KEYS.some((k) => k in cfg)) {
-          const start = Object.assign({}, s);
-          KEYS.forEach((k) => { if (k in l) start[k] = l[k]; });
-          start.filesAutoRename = false;
-          await C().setConfig(pick(start));
-          setState({ ok: true, text: "Copied from Librarian." });
-          setV(start);
-        } else setV(s);
+        setV(await C().op("files.settings", {}));
       })().catch((e) => setState({ ok: false, text: "Couldn't load: " + e.message }));
       C().op("files.roots", {}).then(setRoots).catch(() => {});
       C().gql("{ configuration { general { stashBoxes { name endpoint } } } }").then((d) => setBoxes(d.configuration.general.stashBoxes || [])).catch(() => {});
@@ -644,12 +630,6 @@
       }, 600);
     }
     const set = (k) => (e) => { const x = Object.assign({}, v, { [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }); setV(x); setState(null); save(x); };
-    function copyLib() {
-      const x = Object.assign({}, v);
-      KEYS.forEach((k) => { if (k in lib) x[k] = lib[k]; });
-      x.filesAutoRename = v.filesAutoRename;
-      setV(x); save(x); setState({ ok: true, text: "Copied from Librarian." });
-    }
 
     const row = (label, field, hint) => h("div", { className: "cu-set-row" },
       h("label", { className: "cu-set-label" }, label),
@@ -659,11 +639,6 @@
 
     return h("div", null,
       state ? h("div", { className: state.ok ? "cu-set-ok mb-2" : "cu-set-err mb-2" }, state.text) : null,
-      lib ? h("div", { className: "cu-set-help cu-set-intro cu-files-libnote" },
-        "Librarian is installed" + (lib.autoRename ? " and its auto-rename is ON" : "") + ". ",
-        lib.autoRename ? "Turn its auto-rename off (or uninstall Librarian) before turning Auto-rename on here. " : "",
-        lib.rules || lib.exclusions ? `Its ${lib.rules} rules / ${lib.exclusions} exclusions are not copied (Files has none yet). ` : "",
-        h("button", { type: "button", className: "btn btn-sm btn-outline-secondary ml-1", onClick: copyLib }, "Copy settings from Librarian")) : null,
 
       h("h6", null, "Where files go"),
       row("Library folder", h("select", { className: "form-control form-control-sm", value: v.filesRoot, onChange: set("filesRoot") },
