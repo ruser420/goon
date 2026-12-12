@@ -123,6 +123,8 @@ keeps them). Stash's own queue is hidden from Settings > Tasks.
 
 ### Insights (`/insights`)
 
+Opens at once from the copy saved in this browser at the last visit, then reads the library
+again behind it ("Updating…", then "Up to date"); **Refresh** reads it again by hand.
 Tabs (last one remembered; `/insights?tab=performers` opens one):
 - **Library**: counts, size, length, % organized, top 5s, resolution, scenes added per month.
 - **Gooning**: hours, plays, O's, streaks; most played / O'd tags, performers, ethnicities,

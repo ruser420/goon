@@ -68,3 +68,4 @@
   .gu-in-run { grid-template-columns: 1fr 60px; }
   .gu-in-run-d { grid-column: 1 / -1; }
 }
+.gu-in-status { display: flex; align-items: center; gap: .75rem; }

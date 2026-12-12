@@ -2,7 +2,9 @@
  * Goon UI - Insights (/insights), replacing Stash's statistics page.
  * Tabs: Library, Gooning, Review, Performers. The last-used tab is remembered
  * (localStorage goon-ui-insights-tab); /insights?tab=performers opens a tab directly.
- * Everything is worked out in the browser from one read of the library; charts are plain SVG.
+ * Everything is worked out in the browser from a read of the library (in pages, side by side);
+ * the last read is kept in this browser, so the page opens at once and refreshes behind it.
+ * Charts are plain SVG.
  * Counts here are the whole library (the orientation filter does not apply).
  */
 (function () {
@@ -18,20 +20,56 @@
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
   // ------------------------------------------------------------------ data --
-  let loaded = null;
-  function load() {
-    if (loaded) return loaded;
-    loaded = G.gql(`query {
-      findScenes(filter: {per_page: -1}) { scenes { id title date created_at rating100 organized o_counter play_count play_duration
-        last_played_at o_history play_history files { size duration height basename } studio { id name }
-        performers { id } tags { id name } } }
-      findPerformers(filter: {per_page: -1}) { performers { id name gender birthdate ethnicity country height_cm weight
-        measurements fake_tits tattoos piercings favorite image_path scene_count o_counter rating100 details } }
-      findStudios(filter: {per_page: -1}) { studios { id name scene_count image_path } }
-      findTags(filter: {per_page: -1}) { tags { id name scene_count image_path } } }`, null, { raw: true })
-      .then(prepare).catch((e) => { loaded = null; throw e; });
-    return loaded;
+  // The library is read in pages, side by side, and the result is kept in this browser
+  // (IndexedDB), so the page opens at once from the saved copy and refreshes behind it.
+  const SCENE_F = `id title date created_at rating100 organized o_counter play_count play_duration
+    last_played_at o_history play_history files { size duration height basename } studio { id name }
+    performers { id } tags { id name }`;
+  const PERF_F = `id name gender birthdate ethnicity country height_cm weight measurements fake_tits tattoos
+    piercings favorite image_path scene_count o_counter rating100 details`;
+  const PAGE = 1500;
+  async function readAll(kind, fields) {
+    const q = (page, per) => `query { ${kind}(filter: {page: ${page}, per_page: ${per}, sort: "id"}) { count ${kind === "findScenes" ? "scenes" : kind === "findPerformers" ? "performers" : kind === "findStudios" ? "studios" : "tags"} { ${fields} } } }`;
+    const key = kind === "findScenes" ? "scenes" : kind === "findPerformers" ? "performers" : kind === "findStudios" ? "studios" : "tags";
+    const first = (await G.gql(q(1, PAGE), null, { raw: true }))[kind];
+    const pages = Math.ceil(first.count / PAGE);
+    const rest = [];
+    for (let p = 2; p <= pages; p++) rest.push(G.gql(q(p, PAGE), null, { raw: true }).then((r) => r[kind][key]));
+    return first[key].concat(...(await Promise.all(rest)));
   }
+  async function fetchRaw() {
+    const [scenes, performers, studios, tags] = await Promise.all([
+      readAll("findScenes", SCENE_F), readAll("findPerformers", PERF_F),
+      readAll("findStudios", "id name scene_count image_path"), readAll("findTags", "id name scene_count image_path")]);
+    return { findScenes: { scenes }, findPerformers: { performers }, findStudios: { studios }, findTags: { tags } };
+  }
+  function idb() {
+    return new Promise((ok, no) => {
+      const r = indexedDB.open("goon-ui", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("cache");
+      r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+    });
+  }
+  async function cacheGet() {
+    try {
+      const db = await idb();
+      return await new Promise((ok) => { const t = db.transaction("cache").objectStore("cache").get("insights"); t.onsuccess = () => ok(t.result || null); t.onerror = () => ok(null); });
+    } catch (e) { return null; }
+  }
+  async function cachePut(v) {
+    try { const db = await idb(); db.transaction("cache", "readwrite").objectStore("cache").put(v, "insights"); } catch (e) { console.warn("[Goon UI] insights cache", e); }
+  }
+  let fresh = null;   // one refresh per page load, shared by every visit to /insights
+  function refresh(force) {
+    if (!fresh || force) {
+      fresh = fetchRaw().then((raw) => { const at = Date.now(); cachePut({ at, raw }); return { at, raw }; })
+        .catch((e) => { fresh = null; throw e; });
+    }
+    return fresh;
+  }
+  // prepare() changes the objects it gets, so each use gets its own copy.
+  const copy = (raw) => JSON.parse(JSON.stringify(raw));
+
   function parseM(m) {
     const r = String(m || "").match(/(\d+(?:\.\d+)?)\s*([A-Za-z]*)\D+(\d+(?:\.\d+)?)\D+(\d+(?:\.\d+)?)/);
     if (!r) return {};
@@ -493,14 +531,30 @@
     const fromUrl = new URLSearchParams(location.search).get("tab");
     const [tab, setTab] = React.useState(TABS.some((t) => t[0] === fromUrl) ? fromUrl : (G.readLS(LS_TAB, "library") || "library"));
     const [d, setD] = React.useState(null), [err, setErr] = React.useState(null);
-    React.useEffect(() => { load().then(setD).catch((e) => setErr(e.message)); }, []);
+    const [at, setAt] = React.useState(null), [busy, setBusy] = React.useState(true);
+    const [, tick] = React.useState(0);
+    const run = (force) => {
+      setBusy(true); setErr(null);
+      refresh(force).then((r) => { setD(prepare(copy(r.raw))); setAt(r.at); })
+        .catch((e) => setErr(e.message)).finally(() => setBusy(false));
+    };
+    React.useEffect(() => {
+      let ok = true;
+      cacheGet().then((c) => { if (ok && c && c.raw) { setD((cur) => cur || prepare(copy(c.raw))); setAt((cur) => cur || c.at); } });
+      run(false);
+      const t = setInterval(() => tick((n) => n + 1), 30000);
+      return () => { ok = false; clearInterval(t); };
+    }, []);
     React.useEffect(() => { G.writeLS(LS_TAB, tab); }, [tab]);
+    const ago = at ? Math.round((Date.now() - at) / 60000) : null;
+    const status = busy ? (d ? "Updating…" : "") : ago == null ? "" : ago < 1 ? "Up to date" : `Updated ${ago < 60 ? ago + " min" : Math.round(ago / 60) + " h"} ago`;
     const Body = { library: Library, gooning: Gooning, review: Review, performers: Performers }[tab] || Library;
     return h("div", { className: "gu-in" },
       h("div", { className: "gu-in-head" }, h("h2", null, "Insights"),
-        h("button", { type: "button", className: "btn btn-secondary btn-sm", title: "Read the library again", onClick: () => { loaded = null; setD(null); load().then(setD).catch((e) => setErr(e.message)); } }, "Refresh")),
+        h("div", { className: "gu-in-status" }, h("span", { className: "gu-muted" }, status),
+          h("button", { type: "button", className: "btn btn-secondary btn-sm", disabled: busy, title: "Read the library again", onClick: () => run(true) }, "Refresh"))),
       h("div", { className: "gu-tabs" }, TABS.map(([k, l]) => h("button", { key: k, type: "button", className: "gu-tab" + (tab === k ? " gu-tab-on" : ""), onClick: () => setTab(k) }, l))),
-      err ? h("div", { className: "gu-muted gu-in-loading" }, "Couldn't read the library: " + err)
+      err && !d ? h("div", { className: "gu-muted gu-in-loading" }, "Couldn't read the library: " + err)
         : !d ? h("div", { className: "gu-muted gu-in-loading" }, "Reading the library…")
           : h(Body, { d }));
   }
