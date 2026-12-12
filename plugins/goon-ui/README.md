@@ -51,7 +51,8 @@ remembered.
   with its box ticked, none of the other orientations' tags. With no tags and no tick it shows
   everything; All has no filter. Nothing is matched by tag name. It filters scenes wherever
   they are listed (Scenes, Home, recommended and similar scenes, scene tabs on performer
-  pages), but never the Studios or Tags pages. The Performers list shows who belongs to it, by
+  pages), but not the scenes inside a studio or tag page. The Studios and Tags lists show
+  only studios and tags that have a scene of the orientation. The Performers list shows who belongs to it, by
   their scenes and gender (Trans: trans women and trans men; Straight and Gay: performers in
   that orientation's scenes, of one gender set by **You are** in Settings > Goon UI > General:
   a man sees women for Straight and men for Gay, a woman the other way round). Counts on cards stay full

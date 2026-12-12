@@ -73,8 +73,11 @@
     return r ? Object.assign({ scenes_filter: r }, { AND: gender }) : gender;
   }
   // Studios and Tags pages (and their scene tabs) are never filtered.
+  // The Studios and Tags lists show only studios / tags with a scene of the orientation.
   const UNFILTERED = /^\/(studios|tags)(\/|$)/;
   const PERFORMER_LIST = /^\/performers\/?$/;
+  const STUDIO_LIST = /^\/studios\/?$/;
+  const TAG_LIST = /^\/tags\/?$/;
 
   // AND our rule onto the request's own filter, at the deepest free AND.
   function addRule(filter, r) {
@@ -103,10 +106,12 @@
       const choice = current();
       const path = window.location.pathname;
       const perf = PERFORMER_LIST.test(path);
-      const type = perf ? "PerformerFilterType" : "SceneFilterType";
-      if (choice !== "all" && !UNFILTERED.test(path) && /\/graphql(\?|$)/.test(url) && init && !init.goonRaw && typeof init.body === "string"
+      const studios = STUDIO_LIST.test(path), tags = TAG_LIST.test(path);
+      const type = perf ? "PerformerFilterType" : studios ? "StudioFilterType" : tags ? "TagFilterType" : "SceneFilterType";
+      if (choice !== "all" && (studios || tags || !UNFILTERED.test(path)) && /\/graphql(\?|$)/.test(url) && init && !init.goonRaw && typeof init.body === "string"
           && init.body.indexOf(type) >= 0) {
-        const r = perf ? performerRule(choice) : rule(choice);
+        const sr = rule(choice);
+        const r = perf ? performerRule(choice) : (studios || tags) ? (sr && { scenes_filter: sr }) : sr;
         if (r) {
           let body;
           try { body = JSON.parse(init.body); } catch (e) { return realFetch(input, init); }

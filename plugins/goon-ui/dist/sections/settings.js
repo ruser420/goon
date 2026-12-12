@@ -127,7 +127,7 @@
         h("div", null,
           h(TagPicker, { compact: true, value: ot[k], onChange: (v) => saveOT({ [k]: v }) }),
           h(Toggle, { value: ox[k], onChange: (v) => saveOX({ [k]: v }), label: "Without the other orientations' tags" })))),
-      h("div", { className: "gu-set-note" }, "Each orientation shows scenes with its tags, and with the box ticked none of the other orientations' tags. With no tags and no tick it shows everything. Scenes and the Performers list are filtered; a change applies on the next page load."),
+      h("div", { className: "gu-set-note" }, "Each orientation shows scenes with its tags, and with the box ticked none of the other orientations' tags. With no tags and no tick it shows everything. Scenes and the Performers, Studios and Tags lists are filtered; a change applies on the next page load."),
       h("h6", null, "SFW"),
       h(Row, { label: "SFW mode", hint: "Hides every picture and pauses video. Esc flips it. Shared by every device." }, h(G.sfw.Switch)));
   }
