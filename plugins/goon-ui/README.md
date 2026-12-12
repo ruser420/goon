@@ -26,6 +26,7 @@ remembered.
 | Tab | Setting | What it does |
 |---|---|---|
 | General | Default orientation | What each new visit starts on: Straight (default), Gay, Trans or All |
+| General | Straight / Gay / Trans tags | The tags each orientation uses. None set: Gay = the tag named `Gay`, Trans = the tag named `Transgender`, Straight = every scene without those |
 | General | SFW | Same as the top-bar switch |
 | Home | Recommended | 0, 4, 5 or 6 recommended scenes at the start of page 1 (default 6) |
 | Home | Scenes per page | Includes the recommended ones (default 40) |
@@ -41,10 +42,12 @@ remembered.
 
 ### Top bar
 
-- Home, Scenes, Performers, Studios, Tags as icon-over-label buttons; the bar is static and
-  partly see-through.
-- **Orientation** menu: Straight hides scenes tagged `Gay` or `Transexual`, Gay shows only
-  `Gay`, Trans only `Transexual`, All has no filter. It filters scenes only, wherever scenes
+- Home, Scenes (camera), Performers, Studios (director's chair), Tags as icon-over-label
+  buttons; the bar is static and partly see-through. When the row would run into the buttons
+  on the right it moves to the left edge.
+- **Orientation** menu: each one shows scenes with its tags (Settings > Goon UI > General);
+  with none set, Gay shows the tag `Gay`, Trans the tag `Transgender`, Straight hides both, All
+  has no filter. It filters scenes only, wherever scenes
   are listed (Scenes, Home, similar scenes, scene tabs on performer, studio and tag pages).
   Counts on cards stay full totals. Each new visit starts on the default.
 - **SFW** switch: every picture becomes a dark box and a playing video is paused and hidden.
@@ -58,7 +61,9 @@ remembered.
 
 No top or bottom bar: two small icons in the top left, pinned; every page starts at the very
 top, under them. ☰ slides out a thin strip of icons (Home, Scenes, Performers, Studios, Tags,
-⌄ for a row with orientation, Browser, Cleanup, Tasks, Stats, Stash's settings; ✕ closes it).
+⌄ for a row with orientation, Browser, Cleanup, Tasks, Stats, Stash's settings; ✕ closes it,
+and so does any pick that changes the page). The orientation button opens its own row of
+choices. Page titles start right of the icons.
 Below it a tiny SFW switch.
 
 **Saved filters:** "Set as default" on a phone keeps a separate phone default (in Goon UI's
@@ -131,7 +136,9 @@ Opens at once from the copy saved in this browser at the last visit, then reads 
 again behind it ("Updating…", then "Up to date"); **Refresh** reads it again by hand.
 Every list shows its top 5; **Show all** opens the full list and reads the library fresh.
 Tabs (last one remembered; `/goonstats?tab=performers` opens one; Stash keeps its own `/stats`):
-- **Library**: counts, size, length, % organized, top 5s, resolution, scenes added per month.
+- **Library**: counts, size, length, % organized; Scenes, Performers, Studios and Tags lists,
+  each with a "by" pick (scene count, duration, size, plays, O's...) and a Most / Least first
+  arrow (most first by default); resolution, scenes added per month.
 - **Gooning**: hours, plays, O's, most O's in a day and in a week, streaks; most played / O'd
   tags, performers (gender pick, Female first), ethnicities, countries, orientations; O calendar
   (newest month first), O's per week / month / year, day × hour grid,
@@ -161,7 +168,8 @@ Shared files are written with a `.bak` copy and a `.tmp` + replace.
 - Stash's log (Settings > Logs) and the browser console show lines prefixed `[Goon UI]`.
 - Anything Goon UI can't draw falls back to Stash's own version.
 - After an update: Settings > Plugins > Reload Plugins, then a hard refresh (Cmd+Shift+R).
-- Orientation filter does nothing: the tags must be named exactly `Gay` and `Transexual`.
+- Orientation filter does nothing: set its tags in Settings > Goon UI > General, or name them
+  exactly `Gay` and `Transgender`.
 
 ## Files
 

@@ -142,6 +142,11 @@
   const tasksHost = holder("gu-nav-tasks", "gu-nav-util");
   G.mount(tasksHost, TasksIcon);
 
+  // Filled, like Stash's other menu icons. phonenav.js draws the same shapes.
+  G.NAV_SVG = {
+    scenes: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="svg-inline--fa gu-nav-svg" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2.5" fill="currentColor"/><path d="M17 10.5l5-3v9l-5-3z" fill="currentColor"/></svg>',
+    studios: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="svg-inline--fa gu-nav-svg" aria-hidden="true"><rect x="4" y="3" width="16" height="6" rx="1.5" fill="currentColor"/><path d="M6 9v4M18 9v4M3.5 13h17M6.5 13L17.5 21.5M17.5 13L6.5 21.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  };
   const HOME_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-inline--fa gu-home-svg"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>';
 
   G.keepPlaced(() => {
@@ -150,6 +155,13 @@
     // Home gets an icon like the others
     const homeLink = nav.querySelector('.navbar-collapse .navbar-nav [data-gu-key="home"] a');
     if (homeLink && !homeLink.querySelector(".gu-home-svg")) homeLink.insertAdjacentHTML("afterbegin", HOME_SVG);
+    // Scenes gets the camera, Studios a director's chair (Stash's own icons hidden)
+    [["scenes", G.NAV_SVG.scenes], ["studios", G.NAV_SVG.studios]].forEach(([k, svgText]) => {
+      const a = nav.querySelector('.navbar-collapse .navbar-nav [data-gu-key="' + k + '"] a');
+      if (!a || a.querySelector(".gu-nav-svg")) return;
+      a.querySelectorAll("svg").forEach((x) => { x.style.display = "none"; });
+      a.insertAdjacentHTML("afterbegin", svgText);
+    });
     // Orientation + SFW right after the page buttons
     const menu = nav.querySelector(".navbar-collapse > .navbar-nav:first-child");
     if (menu && midHost.parentElement !== menu) menu.appendChild(midHost);

@@ -6,6 +6,10 @@
   body { padding-bottom: 0 !important; }
   /* pages start at the very top; the two icons sit over them */
   .main.container-fluid { padding-top: 0 !important; margin-top: 0 !important; }
+  /* titles and first rows clear of the ☰ / SFW icons (they sit in the top-left 40px) */
+  .gu-in > .gu-in-head, .gu-in > .gu-tabs, .gu-tasks-page > h1, .gu-tasks-page > .gu-tasks-section:first-of-type > h2,
+  #settings-menu-container > .nav, .main.container-fluid > .gu-mh { padding-left: 44px !important; }
+  .main.container-fluid > .gu-mh ~ * .filtered-list-toolbar > .search-term-input:first-child { margin-left: 44px; width: calc(100% - 44px) !important; max-width: calc(100% - 44px) !important; flex-basis: auto !important; }
 
   .gu-pn-icons { position: fixed; z-index: 1040; top: calc(env(safe-area-inset-top, 0px) + 8px); left: 6px;
     display: flex; flex-direction: column; align-items: center; gap: 6px; transition: opacity .15s; }
@@ -26,8 +30,11 @@
   .gu-pn-item:hover, .gu-pn-item.on { background: rgba(255,255,255,.12); color: inherit; text-decoration: none; }
   .gu-pn-more.on .gu-icon { transform: rotate(180deg); }
   .gu-pn-close { opacity: .7; }
-  .gu-pn-orient .gu-orient-btn { height: 32px; }
   .gu-pn-more-row .gu-pn-item { min-width: 42px; padding: 0 .5rem; }
   .gu-pn-tasks .gu-tasks-icon { color: inherit; display: inline-flex; align-items: center; }
-  .gu-pn-orient .gu-orient-menu { position: fixed; top: auto; left: auto; }
+  .gu-pn-svg { display: inline-flex; width: 20px; height: 20px; }
+  .gu-pn-svg svg { width: 20px; height: 20px; }
+  .gu-pn-ori { gap: .4rem; font-weight: 600; font-size: .85rem; }
+  .gu-pn-ori.on .gu-icon-chevDown { transform: rotate(180deg); }
+  .gu-pn-ori-row .gu-pn-item { gap: .45rem; font-size: .85rem; }
 }

@@ -1,14 +1,17 @@
 /*
  * Goon UI - orientation filter (loads first, before Stash asks for anything).
  *
- *   Straight  scenes NOT tagged Gay or Transexual
- *   Gay       scenes tagged Gay
- *   Trans     scenes tagged Transexual
+ *   Straight  scenes with the Straight tags if any are set, else scenes NOT tagged Gay or Trans
+ *   Gay       scenes with the Gay tags
+ *   Trans     scenes with the Trans tags
  *   All       no filter
+ *
+ * Which tags each one uses is set in Settings > Goon UI > General. With none set, Gay uses
+ * the tag named "Gay" and Trans the tag named "Transgender"; Straight has none.
  *
  * Stash has no global filter, so every GraphQL request that carries a SceneFilterType
  * variable gets the tag rule added on its way out (the Scenes page, scene tabs on performer /
- * studio / tag pages, our home grid and similar scenes). Requests made with goonRaw (Insights)
+ * studio / tag pages, our home grid and similar scenes). Requests made with goonRaw (Stats)
  * are left alone. Turning Goon UI off removes it with the rest of the plugin.
  *
  * The choice lives in this tab (sessionStorage); a new visit starts on the default from
@@ -17,15 +20,20 @@
 (function () {
   "use strict";
 
-  const TAGS = { gay: "Gay", trans: "Transexual" };
+  const TAG_NAMES = { gay: "Gay", trans: "Transgender" };   // used when no tags are set
   const CHOICES = ["straight", "gay", "trans", "all"];
   const SS_KEY = "goon-ui.orientation";
 
+  function opts() { try { return JSON.parse(localStorage.getItem("goon-ui.options") || "{}"); } catch (e) { return {}; } }
   function defaultChoice() {
-    try {
-      const o = JSON.parse(localStorage.getItem("goon-ui.options") || "{}");
-      return CHOICES.indexOf(o.orientationDefault) >= 0 ? o.orientationDefault : "straight";
-    } catch (e) { return "straight"; }
+    const o = opts();
+    return CHOICES.indexOf(o.orientationDefault) >= 0 ? o.orientationDefault : "straight";
+  }
+  // Tag ids set in Settings for each orientation ([] = not set)
+  function chosenTags() {
+    const t = opts().orientationTags || {};
+    const ids = (k) => (Array.isArray(t[k]) ? t[k] : []).map(String);
+    return { straight: ids("straight"), gay: ids("gay"), trans: ids("trans") };
   }
   function current() {
     let v = null;
@@ -39,18 +47,22 @@
 
   const realFetch = window.fetch.bind(window);
 
-  // Tag ids by name, looked up once per page load.
+  // Tag ids for each orientation: the ones set in Settings, else the tag by name (looked up
+  // once per page load).
   let idsPromise = null;
   function tagIds() {
     if (!idsPromise) {
-      const q = "query($a: String!, $b: String!) { a: findTags(tag_filter: {name: {value: $a, modifier: EQUALS}}) { tags { id } } b: findTags(tag_filter: {name: {value: $b, modifier: EQUALS}}) { tags { id } } }";
+      const set = chosenTags();
+      const need = ["gay", "trans"].filter((k) => !set[k].length);
+      if (!need.length) { idsPromise = Promise.resolve(set); return idsPromise; }
+      const q = "query { " + need.map((k) => k + ": findTags(tag_filter: {name: {value: " + JSON.stringify(TAG_NAMES[k]) + ", modifier: EQUALS}}) { tags { id } }").join(" ") + " }";
       idsPromise = realFetch("/graphql", {
         method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: q, variables: { a: TAGS.gay, b: TAGS.trans } }),
-      }).then((r) => r.json()).then((j) => ({
-        gay: ((j.data && j.data.a.tags) || []).map((t) => t.id),
-        trans: ((j.data && j.data.b.tags) || []).map((t) => t.id),
-      })).catch((e) => { console.warn("[Goon UI] orientation tags", e); return { gay: [], trans: [] }; });
+        body: JSON.stringify({ query: q }),
+      }).then((r) => r.json()).then((j) => {
+        need.forEach((k) => { set[k] = ((j.data && j.data[k] && j.data[k].tags) || []).map((t) => t.id); });
+        return set;
+      }).catch((e) => { console.warn("[Goon UI] orientation tags", e); return set; });
     }
     return idsPromise;
   }
@@ -59,6 +71,7 @@
     if (choice === "gay" && ids.gay.length) return { tags: { value: ids.gay, modifier: "INCLUDES", depth: 0 } };
     if (choice === "trans" && ids.trans.length) return { tags: { value: ids.trans, modifier: "INCLUDES", depth: 0 } };
     if (choice === "straight") {
+      if (ids.straight && ids.straight.length) return { tags: { value: ids.straight, modifier: "INCLUDES", depth: 0 } };
       const all = ids.gay.concat(ids.trans);
       if (all.length) return { tags: { value: all, modifier: "EXCLUDES", depth: 0 } };
     }
@@ -111,5 +124,5 @@
     return realFetch(input, init);
   };
 
-  window.GoonUIOrientation = { current, set, choices: CHOICES, tagNames: TAGS };
+  window.GoonUIOrientation = { current, set, choices: CHOICES, tagNames: TAG_NAMES, tagIds };
 })();
