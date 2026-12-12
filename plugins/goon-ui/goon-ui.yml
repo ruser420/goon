@@ -41,6 +41,7 @@ ui:
     - dist/sections/performer.js
     - dist/sections/similar.js
     - dist/sections/scene.js
+    - dist/sections/home.js
   css:
     - dist/base/css/tokens.css
     - dist/base/css/themes.css
@@ -73,3 +74,4 @@ ui:
     - dist/sections/cards.css
     - dist/sections/performer.css
     - dist/sections/scene.css
+    - dist/sections/home.css

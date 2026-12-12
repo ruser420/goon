@@ -1,0 +1,22 @@
+/* Goon UI - home page (sections/home.js). A plain grid; one vertical line after the recommended scenes. */
+.gu-home { padding: 1rem 1rem 2rem; }
+.gu-home-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.1rem .9rem; }
+.gu-home-first { position: relative; }
+.gu-home-first::before { content: ""; position: absolute; left: calc(-.45rem - 1px); top: 4%; height: 70%; width: 2px; border-radius: 2px;
+  background: rgba(255,255,255,.35); }
+.gu-mini--ghost .gu-mini-pic { background: rgba(255,255,255,.05); animation: gu-ghost 1.2s ease-in-out infinite alternate; }
+@keyframes gu-ghost { from { opacity: .5; } to { opacity: 1; } }
+.gu-home-empty { text-align: center; padding: 3rem 0; }
+
+.gu-hp { display: flex; justify-content: center; align-items: center; gap: .3rem; margin-top: 2rem; flex-wrap: wrap; }
+.gu-hp-btn { min-width: 2.2rem; height: 2.2rem; border-radius: 8px; border: 0; background: rgba(255,255,255,.06); color: inherit; font-weight: 600; }
+.gu-hp-btn:hover:not(:disabled) { background: rgba(255,255,255,.14); }
+.gu-hp-btn.on { background: rgba(255,255,255,.22); }
+.gu-hp-btn:disabled { opacity: .3; }
+.gu-hp-gap { opacity: .5; padding: 0 .2rem; }
+
+@media (max-width: 767.98px) {
+  .gu-home { padding: .5rem .5rem 5rem; }
+  .gu-home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem .5rem; }
+  .gu-home-first::before { left: calc(-.25rem - 1px); width: 1px; height: 40%; top: 15%; }
+}

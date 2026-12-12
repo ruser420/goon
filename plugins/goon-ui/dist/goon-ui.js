@@ -372,7 +372,7 @@
     return op("watch.list").then((r) => { watchIds = new Set(r.ids || []); writeLS("goon-ui.watch", [...watchIds]); watchListeners.forEach((f) => f(watchIds)); })
       .catch((e) => console.warn("[Goon UI] watch later", e));
   }
-  loadWatch();
+  const watchReady = loadWatch();
   document.addEventListener("visibilitychange", () => { if (!document.hidden) loadWatch(); });
   function toggleWatch(id, title) {
     const on = !watchIds.has(String(id));
@@ -403,7 +403,7 @@
     readLS, writeLS, isPhone, alertLine, rate,
     fmt: { duration: fmtDuration, hours: fmtHours, size: fmtSize, age, cmToFtIn, date: fmtDate },
     ui: { Stars, Modal, usePopover, QueryButton, InfoButton, Facts, Link },
-    watch: { toggle: toggleWatch, use: useWatch, has: (id) => watchIds.has(String(id)) },
+    watch: { toggle: toggleWatch, use: useWatch, has: (id) => watchIds.has(String(id)), ids: () => Array.from(watchIds), ready: () => watchReady },
   });
   Object.defineProperty(G, "options", { get: () => options, configurable: true });
 })();

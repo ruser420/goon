@@ -245,10 +245,8 @@
             h("span", { className: "gu-mh__view" }, "Sticky"));
     }
     // Every window size: on a desktop it's the page's heading too.
-    api.patch.after("FrontPage", function () {
-        var result = arguments[arguments.length - 1];
-        return h(React.Fragment, null, h(HomeHeader, { key: "gu-mh" }), result);
-    });
+    // Goon UI: the home page has no heading (sections/home.js draws it).
+    void HomeHeader;
 
     /* ── Wrapping each list ───────────────────────────────────────── */
     Object.keys(LISTS).forEach(function (name) {
