@@ -39,6 +39,8 @@ ui:
     - dist/sections/ratings.js
     - dist/sections/cards.js
     - dist/sections/performer.js
+    - dist/sections/similar.js
+    - dist/sections/scene.js
   css:
     - dist/base/css/tokens.css
     - dist/base/css/themes.css
@@ -70,3 +72,4 @@ ui:
     - dist/sections/tasks.css
     - dist/sections/cards.css
     - dist/sections/performer.css
+    - dist/sections/scene.css

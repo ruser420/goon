@@ -143,3 +143,8 @@ html.gu-settings-on #settings-container > .tab-content { display: none; }
 @media (max-width: 767.98px) {
   .gu-set-row, .gu-weight { grid-template-columns: 1fr; gap: .35rem; }
 }
+
+/* Stats button after the Performers list's results line */
+.gu-results-stats { margin-left: .75rem; font-size: .78rem; font-weight: 600; padding: .1rem .55rem; border-radius: 999px;
+  background: rgba(255,255,255,.1); color: inherit; }
+.gu-results-stats:hover { background: rgba(255,255,255,.18); color: inherit; text-decoration: none; }

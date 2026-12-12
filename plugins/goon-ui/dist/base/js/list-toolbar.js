@@ -76,6 +76,12 @@
         if (typeof node === "string" || typeof node === "number") return String(node);
         if (Array.isArray(node)) return node.map(textOf).join("");
         if (!node.props) return "";
+        // Stash's <FileSize size={bytes}> draws its text itself: format it here (Goon UI)
+        if (node.props.children == null && typeof node.props.size === "number") {
+            var n = node.props.size, u = ["B", "KiB", "MiB", "GiB", "TiB"], i = 0;
+            while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+            return n.toFixed(n >= 100 || i === 0 ? 0 : 1) + " " + u[i];
+        }
         if (node.props.children == null && typeof node.props.value === "number") {
             return node.props.value.toLocaleString(undefined, { maximumFractionDigits: 1 });
         }
@@ -136,7 +142,16 @@
             h("strong", null, total.toLocaleString() + " " + noun(total)),
             extras.map(function (part, i) {
                 return h("span", { key: i, className: "gu-results-extra" }, part);
-            })
+            }),
+            // Goon UI: Stats button on the Performers list -> Insights > Performers
+            location.pathname === "/performers" ? h("a", {
+                href: "/insights?tab=performers", className: "gu-results-stats", title: "Performer stats (Insights)",
+                onClick: function (e) {
+                    if (e.metaKey || e.ctrlKey) return;
+                    e.preventDefault();
+                    window.GoonUI.navigate("/insights?tab=performers");
+                }
+            }, "Stats") : null
         );
 
         // Nothing found: Stash draws no grid at all, so the page below

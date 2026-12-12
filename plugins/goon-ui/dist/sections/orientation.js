@@ -68,6 +68,8 @@
   // AND our rule onto the request's own filter, at the deepest free AND.
   function addRule(filter, r) {
     if (!filter || typeof filter !== "object") return r;
+    // Stash refuses AND next to OR: then the request's filter goes under our rule's AND.
+    if (filter.OR) return Object.assign({}, r, { AND: filter });
     const out = Object.assign({}, filter);
     out.AND = out.AND ? addRule(out.AND, r) : r;
     return out;
