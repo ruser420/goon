@@ -38,19 +38,18 @@
     return f;
   }
 
-  const LIST_Q = `query($f: SceneFilterType, $ids: [ID!], $page: Int, $pp: Int, $sort: String, $dir: SortDirectionEnum) {
-    findScenes(scene_filter: $f, ids: $ids, filter: {page: $page, per_page: $pp, sort: $sort, direction: $dir}) { count scenes { ${G.SCENE_FIELDS} } } }`;
+  const IDS_Q = `query($f: SceneFilterType, $ids: [ID!], $sort: String, $dir: SortDirectionEnum) {
+    findScenes(scene_filter: $f, ids: $ids, filter: {per_page: -1, sort: $sort, direction: $dir}) { scenes { id } } }`;
+  const BY_IDS_Q = `query($ids: [ID!]) { findScenes(ids: $ids, filter: {per_page: -1}) { scenes { ${G.SCENE_FIELDS} } } }`;
 
-  // Items [offset, offset + n) of the filtered list, with Stash's page / per_page.
-  async function slice(vars, offset, n, per) {
-    if (n <= 0) return { count: null, scenes: [] };
-    const first = Math.floor(offset / per) + 1, last = Math.floor((offset + n - 1) / per) + 1;
-    const pages = [];
-    for (let p = first; p <= last; p++) pages.push(G.gql(LIST_Q, Object.assign({}, vars, { page: p, pp: per })));
-    const res = await Promise.all(pages);
-    const all = res.flatMap((r) => r.findScenes.scenes);
-    const start = offset - (first - 1) * per;
-    return { count: res[0].findScenes.count, scenes: all.slice(start, start + n) };
+  // The filtered list without the recommended scenes: ids in order, then this page's scenes.
+  async function slice(vars, skip, offset, n) {
+    const all = (await G.gql(IDS_Q, vars)).findScenes.scenes.map((x) => String(x.id)).filter((id) => !skip.has(id));
+    const ids = all.slice(offset, offset + n);
+    if (!ids.length) return { count: all.length, scenes: [] };
+    const got = (await G.gql(BY_IDS_Q, { ids }, { raw: true })).findScenes.scenes;
+    const by = new Map(got.map((x) => [String(x.id), x]));
+    return { count: all.length, scenes: ids.map((id) => by.get(id)).filter(Boolean) };
   }
 
   async function topTags() {
@@ -122,6 +121,7 @@
     React.useEffect(() => {
       let ok = true;
       setData(null);
+      if (Number(o.recommended) > 0 && !state.rec) return undefined;   // wait for them (they are left out below)
       (async () => {
         if (o.watchLaterOnly) await G.watch.ready();
         const per = Math.max(8, Number(o.perPage) || 40);
@@ -131,12 +131,12 @@
         if (o.watchLaterOnly && !vars.ids.length) return { count: 0, scenes: [], per, R };
         const offset = page === 1 ? 0 : (per - R) + (page - 2) * per;
         const n = page === 1 ? per - R : per;
-        const r = await slice(vars, offset, n, per);
-        if (r.count == null) r.count = (await G.gql(LIST_Q, Object.assign({}, vars, { page: 1, pp: 0 }))).findScenes.count;
+        const skip = new Set(R ? (state.rec || []).map((x) => String(x.id)) : []);
+        const r = await slice(vars, skip, offset, n);
         return Object.assign(r, { per, R });
       })().then((r) => ok && setData(r)).catch((e) => { console.warn("[Goon UI] home", e); ok && setData({ count: 0, scenes: [], error: e.message }); });
       return () => { ok = false; };
-    }, [key, page, state.seed]);
+    }, [key, page, state.seed, state.rec ? state.rec.map((x) => x.id).join() : ""]);
 
     const go = (p) => {
       const url = location.pathname + (p > 1 ? "?p=" + p : "?p=1");
@@ -146,8 +146,7 @@
     };
 
     const rec = page === 1 ? (state.rec || []) : [];
-    const recIds = new Set(rec.map((s) => String(s.id)));
-    const rest = data ? data.scenes.filter((s) => !recIds.has(String(s.id))) : [];
+    const rest = data ? data.scenes : [];
     const pages = data ? Math.max(1, 1 + Math.ceil(Math.max(0, data.count - (data.per - data.R)) / data.per)) : 1;
     const loading = !data || (page === 1 && Number(o.recommended) > 0 && !state.rec);
 
