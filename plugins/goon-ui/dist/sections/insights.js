@@ -128,6 +128,24 @@
         all ? "Show top " + n : rows.length > CAP ? `Show top ${CAP}` : `Show all ${rows.length}`) : null);
   }
 
+  // A ranked list with a "by" pick and an arrow for most / least first (most first by default).
+  // sorts: [[key, label, () => rows, most first]]. The pick is remembered per list.
+  function SortTop(props) {
+    const lsKey = "goon-ui-stats-by-" + props.k;
+    const [by, setBy] = React.useState(() => G.readLS(lsKey, props.sorts[0][0]));
+    const [asc, setAsc] = React.useState(false);
+    const cur = props.sorts.find((x) => x[0] === by) || props.sorts[0];
+    const rows = React.useMemo(() => { const r = cur[2](); return asc ? r.slice().reverse() : r; }, [cur, asc, props.data]);
+    return h(React.Fragment, null,
+      h("div", { className: "gu-in-sort" },
+        h("select", { className: "form-control gu-input", value: cur[0], "aria-label": "Sort by",
+          onChange: (e) => { setBy(e.target.value); G.writeLS(lsKey, e.target.value); } },
+          props.sorts.map((x) => h("option", { key: x[0], value: x[0] }, x[1]))),
+        h("button", { type: "button", className: "gu-in-dir", title: asc ? "Least first - click for most first" : "Most first - click for least first",
+          onClick: () => setAsc(!asc) }, asc ? "↑ Least first" : "↓ Most first")),
+      h(Top, { key: cur[0] + (asc ? "a" : "d"), rows }));
+  }
+
   const GENDERS = [["FEMALE", "Female"], ["MALE", "Male"], ["TRANSGENDER_FEMALE", "Trans female"], ["TRANSGENDER_MALE", "Trans male"], ["NON_BINARY", "Non-binary"], ["INTERSEX", "Intersex"], ["", "Any"]];
   function GenderPick(props) {
     return h("label", { className: "gu-in-field gu-in-field--inline" }, h("span", null, "Gender"),
@@ -229,19 +247,43 @@
     const now = new Date();
     for (let i = 23; i >= 0; i--) { const m = new Date(now.getFullYear(), now.getMonth() - i, 1); months.push({ key: m.getFullYear() * 12 + m.getMonth(), label: MON[m.getMonth()] + (m.getMonth() === 0 ? " " + String(m.getFullYear()).slice(2) : ""), value: 0 }); }
     scenes.forEach((s) => { const c = new Date(s.created_at); const k = c.getFullYear() * 12 + c.getMonth(); const m = months.find((x) => x.key === k); if (m) m.value++; });
+    // totals per performer / studio / tag, from their scenes
+    const agg = React.useMemo(() => {
+      const mk = () => new Map();
+      const a = { perf: mk(), studio: mk(), tag: mk() };
+      const add = (m, id, s) => { if (!id) return; const v = m.get(id) || { n: 0, dur: 0, size: 0, plays: 0, o: 0 };
+        v.n++; v.dur += s.f.duration || 0; v.size += s.f.size || 0; v.plays += s.play_count || 0; v.o += s.o_counter || 0; m.set(id, v); };
+      scenes.forEach((s) => { s.performers.forEach((p) => add(a.perf, p.id, s)); s.tags.forEach((t) => add(a.tag, t.id, s)); if (s.studio) add(a.studio, s.studio.id, s); });
+      return a;
+    }, [scenes]);
+    const groupSorts = (list, m, base) => {
+      const z = { n: 0, dur: 0, size: 0, plays: 0, o: 0 };
+      const by = (f, fmt) => () => top(list, (x) => f(x, m.get(x.id) || z)).map((x) => { const v = f(x, m.get(x.id) || z); return [x.name, fmt(v), base + x.id, v]; });
+      return [
+        ["count", "Scene count", by((x, v) => x.scene_count != null ? x.scene_count : v.n, (v) => v.toLocaleString())],
+        ["duration", "Scene duration", by((x, v) => v.dur, (v) => G.fmt.hours(v))],
+        ["size", "File size", by((x, v) => v.size, (v) => G.fmt.size(v))],
+        ["plays", "Plays", by((x, v) => v.plays, (v) => v.toLocaleString())],
+        ["o", "O's", by((x, v) => v.o, (v) => v.toLocaleString())],
+      ];
+    };
     return h("div", { className: "gu-in-grid" },
       h("div", { className: "gu-in-tiles gu-in-card--wide" },
         h(Tile, { value: scenes.length.toLocaleString(), label: "Scenes" }), h(Tile, { value: perfs.length.toLocaleString(), label: "Performers" }),
         h(Tile, { value: studios.length.toLocaleString(), label: "Studios" }), h(Tile, { value: tags.length.toLocaleString(), label: "Tags" }),
         h(Tile, { value: G.fmt.size(size), label: "Total size" }), h(Tile, { value: G.fmt.hours(len), label: "Total length" }),
         h(Tile, { value: org + "%", label: "Organized" })),
-      h(Card, { title: "Biggest files" }, h(Top, { rows: top(scenes, (s) => s.f.size || 0).map((s) => [s.title || s.f.basename, G.fmt.size(s.f.size), "/scenes/" + s.id, s.f.size]) })),
-      h(Card, { title: "Longest scenes" }, h(Top, { rows: top(scenes, (s) => s.f.duration || 0).map((s) => [s.title || s.f.basename, G.fmt.duration(s.f.duration), "/scenes/" + s.id, s.f.duration]) })),
-      h(Card, { title: "Performers by scenes" }, h(Top, { rows: top(perfs, (p) => p.scene_count).map((p) => [p.name, p.scene_count, "/performers/" + p.id, p.scene_count]) })),
-      h(Card, { title: "Tags by scenes" }, h(Top, { rows: top(tags, (t) => t.scene_count).map((t) => [t.name, t.scene_count, "/tags/" + t.id, t.scene_count]) })),
-      h(Card, { title: "Studios by scenes" }, h(Top, { rows: top(studios, (t) => t.scene_count).map((t) => [t.name, t.scene_count, "/studios/" + t.id, t.scene_count]) })),
-      h(Card, { title: "Newest added" }, h(Top, { rows: top(scenes, (s) => new Date(s.created_at).getTime()).map((s) => sLink(s).slice(0, 1).concat([G.fmt.date(s.created_at), "/scenes/" + s.id])) })),
-      h(Card, { title: "Highest rated" }, h(Top, { rows: top(scenes.filter((s) => s.rating100), (s) => s.rating100).map((s) => [s.title || s.f.basename, "★".repeat(Math.round(s.rating100 / 20)), "/scenes/" + s.id]) })),
+      h(Card, { title: "Scenes" }, h(SortTop, { k: "scenes", data: scenes, sorts: [
+        ["size", "File size", () => top(scenes, (s) => s.f.size || 0).map((s) => [s.title || s.f.basename, G.fmt.size(s.f.size), "/scenes/" + s.id, s.f.size])],
+        ["duration", "Duration", () => top(scenes, (s) => s.f.duration || 0).map((s) => [s.title || s.f.basename, G.fmt.duration(s.f.duration), "/scenes/" + s.id, s.f.duration])],
+        ["added", "Date added", () => top(scenes, (s) => new Date(s.created_at).getTime()).map((s) => sLink(s).slice(0, 1).concat([G.fmt.date(s.created_at), "/scenes/" + s.id]))],
+        ["rating", "Rating", () => top(scenes.filter((s) => s.rating100), (s) => s.rating100).map((s) => [s.title || s.f.basename, "★".repeat(Math.round(s.rating100 / 20)), "/scenes/" + s.id, s.rating100])],
+        ["plays", "Plays", () => top(scenes.filter((s) => s.play_count), (s) => s.play_count).map((s) => [s.title || s.f.basename, s.play_count, "/scenes/" + s.id, s.play_count])],
+        ["o", "O's", () => top(scenes.filter((s) => s.o_counter), (s) => s.o_counter).map((s) => [s.title || s.f.basename, s.o_counter, "/scenes/" + s.id, s.o_counter])],
+      ] })),
+      h(Card, { title: "Performers" }, h(SortTop, { k: "performers", data: perfs, sorts: groupSorts(perfs, agg.perf, "/performers/") })),
+      h(Card, { title: "Studios" }, h(SortTop, { k: "studios", data: studios, sorts: groupSorts(studios, agg.studio, "/studios/") })),
+      h(Card, { title: "Tags" }, h(SortTop, { k: "tags", data: tags, sorts: groupSorts(tags, agg.tag, "/tags/") })),
       h(Card, { title: "Resolution" }, h(Top, { rows: Object.keys(res).map((k) => [k, `${res[k]} · ${scenes.length ? Math.round(100 * res[k] / scenes.length) : 0}%`, null, res[k]]) })),
       h(Card, { title: "Scenes added per month", sub: "last 24 months", wide: true }, h(Bars, { items: months, bw: 24 })));
   }
@@ -307,14 +349,19 @@
     const add = (m, k, s) => { if (!k) return; const v = m.get(k) || { plays: 0, o: 0 }; v.plays += s.play_count || 0; v.o += s.o_counter || 0; m.set(k, v); };
     const [gender, setGender] = React.useState(() => G.readLS("goon-ui-stats-gender", "FEMALE"));
     React.useEffect(() => { G.writeLS("goon-ui-stats-gender", gender); }, [gender]);
+    // orientation by the tags set in Settings (else the tags named Gay / Transgender)
+    const ot = (G.readLS("goon-ui.options", {}) || {}).orientationTags || {};
+    const idSet = (k, name) => new Set((ot[k] && ot[k].length ? ot[k] : []).map(String).concat(ot[k] && ot[k].length ? [] : ["name:" + name]));
+    const oriSets = { gay: idSet("gay", "gay"), trans: idSet("trans", "transgender") };
+    const hasAny = (s, set) => s.tags.some((t) => set.has(String(t.id)) || set.has("name:" + t.name.toLowerCase()));
+    const oriOf = (s) => hasAny(s, oriSets.gay) ? "Gay" : hasAny(s, oriSets.trans) ? "Trans" : "Straight";
     const tagM = new Map(), perfM = new Map(), ethM = new Map(), ctyM = new Map(), oriM = new Map();
     scenes.forEach((s) => {
       s.tags.forEach((t) => add(tagM, t.id + "|" + t.name, s));
       const eth = new Set(), cty = new Set();
       s.performers.forEach((x) => { const p = byPerf.get(x.id); if (!p) return; if (!gender || p.gender === gender) add(perfM, p.id + "|" + p.name, s); if (p.ethnicity) eth.add(p.ethnicity); if (p.country) cty.add(p.country); });
       eth.forEach((e) => add(ethM, e, s)); cty.forEach((c) => add(ctyM, c, s));
-      const names = s.tags.map((t) => t.name.toLowerCase());
-      add(oriM, names.indexOf("gay") >= 0 ? "Gay" : names.indexOf("transexual") >= 0 ? "Trans" : "Straight", s);
+      add(oriM, oriOf(s), s);
     });
     const rank = (m, key, base) => Array.from(m.entries()).filter(([, v]) => v[key] > 0).sort((a, b) => b[1][key] - a[1][key])
       .map(([k, v]) => { const [id, name] = k.indexOf("|") > 0 ? k.split("|") : [null, k]; return [name, v[key], base && id ? base + id : null, v[key]]; });

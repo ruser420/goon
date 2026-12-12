@@ -53,6 +53,9 @@
   nav.top-nav .navbar-collapse > .navbar-nav:first-child > .nav-link > a.btn > span { font-size: .95rem; }
 }
 .gu-home-svg { width: 1em; height: 1em; }
+/* Scenes / Studios menu icons: ours replace Stash's (topbar.js) */
+html body nav.top-nav .navbar-collapse .navbar-nav [data-gu-key="scenes"] a.btn > svg.nav-menu-icon:not(.gu-nav-svg),
+html body nav.top-nav .navbar-collapse .navbar-nav [data-gu-key="studios"] a.btn > svg.nav-menu-icon:not(.gu-nav-svg) { display: none !important; }
 /* Home sits in the row as a button like the others (the logo steps aside) */
 @media (min-width: 1200px) {
   nav.top-nav .navbar-collapse > .navbar-nav:first-child > .gu-home-item.gu-home-item.gu-home-item.gu-home-item.gu-home-item { display: flex !important; }

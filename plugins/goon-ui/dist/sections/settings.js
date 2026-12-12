@@ -57,8 +57,8 @@
     return h("div", { className: "gu-picker" },
       chosen.size ? h("div", { className: "gu-picker-chosen" }, tags.filter((t) => chosen.has(t.id)).map((t) =>
         h("button", { key: t.id, type: "button", className: "gu-chip gu-chip--on", onClick: () => flip(t.id), title: "Remove" }, t.name, " ×"))) : null,
-      h("input", { className: "form-control gu-input", placeholder: "Search tags (name or alias)", value: q, onChange: (e) => setQ(e.target.value) }),
-      h("div", { className: "gu-picker-list" }, list.slice(0, 300).map((t) => h("button", {
+      h("input", { className: "form-control gu-input", placeholder: props.compact ? "Type to find a tag (name or alias)" : "Search tags (name or alias)", value: q, onChange: (e) => setQ(e.target.value) }),
+      props.compact && !ql ? null : h("div", { className: "gu-picker-list" }, list.slice(0, 300).map((t) => h("button", {
         key: t.id, type: "button", className: "gu-picker-item" + (chosen.has(t.id) ? " gu-picker-item--on" : ""), onClick: () => flip(t.id),
       }, h("span", null, t.name), h("span", { className: "gu-muted" }, t.scene_count)))));
   }
@@ -110,21 +110,22 @@
   // --------------------------------------------------------------- the tabs --
   function General(props) {
     const o = props.o;
+    const ot = Object.assign({ straight: [], gay: [], trans: [] }, o.orientationTags || {});
+    const saveOT = (patch) => G.saveOptions({ orientationTags: Object.assign({}, ot, patch) });
     return h(React.Fragment, null,
       h("h6", null, "Orientation"),
       h(Row, { label: "Default", hint: "Each new visit starts here. The top bar changes it for the visit." },
         h(Select, { value: o.orientationDefault, onChange: (v) => G.saveOptions({ orientationDefault: v }),
           options: [["straight", "Straight"], ["gay", "Gay"], ["trans", "Trans"], ["all", "All"]] })),
-      h("div", { className: "gu-set-note" }, "Straight hides scenes tagged Gay or Transexual; Gay and Trans show only scenes with that tag. Only scenes are filtered."),
+      h(Row, { label: "Straight tags", hint: "None set: every scene not tagged Gay or Trans." },
+        h(TagPicker, { compact: true, value: ot.straight, onChange: (v) => saveOT({ straight: v }) })),
+      h(Row, { label: "Gay tags", hint: "None set: the tag named Gay." },
+        h(TagPicker, { compact: true, value: ot.gay, onChange: (v) => saveOT({ gay: v }) })),
+      h(Row, { label: "Trans tags", hint: "None set: the tag named Transgender." },
+        h(TagPicker, { compact: true, value: ot.trans, onChange: (v) => saveOT({ trans: v }) })),
+      h("div", { className: "gu-set-note" }, "Each orientation shows scenes with its tags. Only scenes are filtered. A change applies on the next page load."),
       h("h6", null, "SFW"),
-      h(Row, { label: "SFW mode", hint: "Hides every picture and pauses video. Esc flips it. Shared by every device." }, h(G.sfw.Switch)),
-      h("h6", null, "About"),
-      h("div", { className: "gu-set-note" }, h(Version)));
-  }
-  function Version() {
-    const [v, set] = useState("");
-    useEffect(() => { G.op("ping").then((r) => set(r.version)).catch(() => set("?")); }, []);
-    return "Goon UI " + (v || "…") + ". To see Stash's own look, disable Goon UI under Settings > Plugins.";
+      h(Row, { label: "SFW mode", hint: "Hides every picture and pauses video. Esc flips it. Shared by every device." }, h(G.sfw.Switch)));
   }
 
   function Home(props) {

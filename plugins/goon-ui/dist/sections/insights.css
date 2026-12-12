@@ -83,3 +83,10 @@
 .gu-in-body-fig .gu-pf-fig { max-height: 300px; margin: 0 auto; }
 .gu-in-body .gu-facts { font-size: .9rem; }
 @media (max-width: 767.98px) { .gu-in-body { grid-template-columns: 1fr; } .gu-in-body-fig .gu-pf-fig { max-height: 240px; } }
+
+/* "by" pick + most / least first arrow over a list */
+.gu-in-sort { display: flex; gap: .4rem; align-items: center; margin: -.1rem 0 .5rem; }
+.gu-in-sort select.gu-input { width: auto; max-width: 60%; height: auto; padding: .2rem .5rem; font-size: .85rem; }
+.gu-in-dir { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); color: inherit; border-radius: 6px;
+  padding: .2rem .6rem; font-size: .85rem; white-space: nowrap; }
+.gu-in-dir:hover { background: rgba(255,255,255,.12); }
