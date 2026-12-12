@@ -56,8 +56,46 @@
   }
 
   function navigate(path) {
-    window.history.pushState({}, "", path);
+    window.history.pushState({ key: Math.random().toString(36).slice(2, 10) }, "", path);
     window.dispatchEvent(new PopStateEvent("popstate"));
+  }
+
+  // ------------------------------------------------------------- navigation --
+  // How we got to the current page: "reload", "load" (typed / opened), "push" (a link or
+  // button) or "pop" (Back / Forward). Random orders keep their seed only on "pop".
+  let lastNav = (() => {
+    try { const t = performance.getEntriesByType("navigation")[0].type; return t === "reload" ? "reload" : t === "back_forward" ? "pop" : "load"; }
+    catch (e) { return "load"; }
+  })();
+  // every history entry gets a key (a first visit has none), so a page can tell its own entry
+  if (!(window.history.state && window.history.state.key)) {
+    window.history.replaceState(Object.assign({}, window.history.state || {}, { key: Math.random().toString(36).slice(2, 10) }), "");
+  }
+  let justPushed = false;
+  const realPush = window.history.pushState.bind(window.history);
+  window.history.pushState = function () {
+    lastNav = "push"; justPushed = true; setTimeout(() => { justPushed = false; }, 0);
+    const r = realPush.apply(null, arguments);
+    setTimeout(() => window.dispatchEvent(new Event("gu-push")), 0);
+    return r;
+  };
+  // capture: runs before the router's own listener draws the page
+  window.addEventListener("popstate", () => { if (!justPushed) lastNav = "pop"; }, true);
+  // A refresh of a list sorted at random gets a new random order (Stash keeps the seed in the
+  // address, so it would show the same order again).
+  // Stash reads the address when the list appears, so the new seed is handed over through
+  // the router once the list is there.
+  if (lastNav === "reload" && /[?&]sortby=random_\d+/.test(window.location.search)) {
+    const t0 = Date.now();
+    const tick = () => {
+      if (!document.querySelector(".item-list-container")) { if (Date.now() - t0 < 15000) setTimeout(tick, 100); return; }
+      const url = window.location.pathname + window.location.search.replace(/([?&]sortby=random_)\d+/, "$1" + Math.floor(Math.random() * 1e8)) + window.location.hash;
+      window.history.replaceState(window.history.state, "", url);
+      justPushed = true; setTimeout(() => { justPushed = false; }, 0);
+      window.dispatchEvent(new PopStateEvent("popstate", { state: window.history.state }));
+      lastNav = "reload";
+    };
+    tick();
   }
 
   // ---------------------------------------------------------------- options --
@@ -148,6 +186,7 @@
 
   // ------------------------------------------------------------------ icons --
   const PATHS = {
+    link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
     home: "M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10",
     info: "M12 8h.01M11 12h1v5h1M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z",
     dots: "M12 5h.01M12 12h.01M12 19h.01",
@@ -420,7 +459,7 @@
     onOptions: (fn) => optionListeners.push(fn), DEFAULTS,
     readLS, writeLS, isPhone, alertLine, rate,
     fmt: { duration: fmtDuration, hours: fmtHours, size: fmtSize, age, cmToFtIn, date: fmtDate },
-    sceneQueryText, ui: { Stars, Modal, usePopover, QueryButton, InfoButton, Facts, Link },
+    sceneQueryText, lastNav: () => lastNav, entryKey: () => (window.history.state && window.history.state.key) || "", ui: { Stars, Modal, usePopover, QueryButton, InfoButton, Facts, Link },
     watch: { toggle: toggleWatch, use: useWatch, has: (id) => watchIds.has(String(id)), ids: () => Array.from(watchIds), ready: () => watchReady },
   });
   Object.defineProperty(G, "options", { get: () => options, configurable: true });

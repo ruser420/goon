@@ -90,3 +90,23 @@
 .gu-in-dir { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); color: inherit; border-radius: 6px;
   padding: .2rem .6rem; font-size: .85rem; white-space: nowrap; }
 .gu-in-dir:hover { background: rgba(255,255,255,.12); }
+
+/* Review lists: small pictures */
+.gu-in-list--pics li a { display: inline-flex; align-items: center; gap: .5rem; }
+.gu-in-thumb { flex: 0 0 auto; width: 40px; height: 24px; border-radius: 4px; overflow: hidden; background: rgba(255,255,255,.08); display: inline-block; }
+.gu-in-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gu-in-thumb--round { width: 26px; height: 26px; border-radius: 50%; }
+.gu-in-thumb--round img { object-position: top; }
+.gu-in-pname { display: inline-flex; align-items: center; gap: .5rem; }
+.gu-in-sort-l { font-size: .8rem; }
+
+/* Body finder: figure beside the fields; clear buttons */
+.gu-in-finder { display: grid; grid-template-columns: 170px 1fr; gap: 1.2rem; align-items: start; }
+.gu-in-finder-fig { padding-top: 1rem; }
+.gu-in-finder-fig .gu-pf-fig { width: 160px; height: auto; display: block; }
+@media (max-width: 767.98px) { .gu-in-finder { grid-template-columns: 1fr; } .gu-in-finder-fig { display: flex; justify-content: center; } }
+.gu-in-clearbox { position: relative; display: block; }
+.gu-in-clearbox .gu-input { padding-right: 1.8rem; }
+.gu-in-clear { position: absolute; right: .35rem; top: 50%; transform: translateY(-50%); background: transparent; border: 0; color: inherit; opacity: .55; padding: 0 .2rem; line-height: 1; }
+.gu-in-clear:hover { opacity: 1; }
+.gu-in-clearall { align-self: end; }

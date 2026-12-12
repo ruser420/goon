@@ -7,7 +7,7 @@
  *   A single vertical line marks where they end. The rest come from the home filter (sort,
  *   favourites, tags, Watch later, play count). The total per page includes the recommended
  *   scenes. Random order and the recommended scenes stay the same while paging and coming
- *   back; a fresh visit to Home (no page in the address) starts a new shuffle.
+ *   back; the Home button, a refresh or a new visit start a new shuffle.
  */
 (function () {
   "use strict";
@@ -93,19 +93,34 @@
     const all = G.useOptions();
     const o = Object.assign({}, G.DEFAULTS.home, (all && all.home) || {});
     const [page, setPage] = React.useState(pageFromUrl());
+    // Back (or Forward) to Home keeps the same scenes: the shuffle is kept for this history
+    // entry. The Home button (a new entry), a refresh or a new visit start a new shuffle.
+    const fresh = () => ({ seed: Math.floor(Math.random() * 1e8), rec: null, entry: G.entryKey() });
     const [state, setState] = React.useState(() => {
       const saved = ss.get();
-      // A fresh visit (no ?p=) starts a new shuffle; paging and coming back keep it.
-      if (saved && new URLSearchParams(location.search).has("p")) return saved;
-      return { seed: Math.floor(Math.random() * 1e8), rec: null };
+      if (saved && saved.entry && saved.entry === G.entryKey() && G.lastNav() !== "reload") return saved;
+      return fresh();
     });
     const [data, setData] = React.useState(null);
-    const key = JSON.stringify(o);
+    const ori = window.GoonUIOrientation ? window.GoonUIOrientation.current() : "";
+    const key = JSON.stringify(o) + "|" + ori;   // recommended follow the orientation too
     React.useEffect(() => { ss.set(state); }, [state]);
     React.useEffect(() => {
-      const onPop = () => setPage(pageFromUrl());
+      const onPop = () => {
+        // the Home button pressed while on Home: a new shuffle
+        if (location.pathname !== "/") return;
+        if (G.lastNav && G.lastNav() === "push" && !new URLSearchParams(location.search).has("p")) { setState(fresh()); setPage(1); return; }
+        setPage(pageFromUrl());
+      };
+      // a Home link clicked while already on Home (the router doesn't add a new entry then)
+      const onClick = (e) => {
+        const a = e.target.closest && e.target.closest('a[href="/"]');
+        if (a && location.pathname === "/" && !e.metaKey && !e.ctrlKey) { setState(fresh()); setPage(1); }
+      };
       window.addEventListener("popstate", onPop);
-      return () => window.removeEventListener("popstate", onPop);
+      window.addEventListener("gu-push", onPop);
+      document.addEventListener("click", onClick, true);
+      return () => { window.removeEventListener("popstate", onPop); window.removeEventListener("gu-push", onPop); document.removeEventListener("click", onClick, true); };
     }, []);
 
     // recommended (kept for this visit)
