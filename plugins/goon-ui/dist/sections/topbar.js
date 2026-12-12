@@ -176,21 +176,12 @@
     }
   });
 
-  // Desktop: the page menu is centred while it fits. When it would run into the
-  // buttons on the right (Browser, Cleanup...), it moves to the left edge instead.
+  // Desktop: the page menu sits on the left (Home through the SFW switch) and the
+  // buttons (Browser, Cleanup... settings) on the right. The user's choice.
   function fitNav() {
-    const nav = document.querySelector("nav.top-nav");
-    const menu = nav && nav.querySelector(".navbar-collapse");
-    const buttons = nav && nav.querySelector(".navbar-buttons");
     const root = document.documentElement;
-    if (!menu || !buttons || window.innerWidth < 1200) { root.classList.remove("gu-nav-left"); return; }
-    const w = menu.getBoundingClientRect().width;
-    const navW = nav.getBoundingClientRect().width;
-    const centredRight = (navW + w) / 2;
-    const left = root.classList.contains("gu-nav-left");
-    const room = buttons.getBoundingClientRect().left - 12;
-    if (!left && centredRight > room) root.classList.add("gu-nav-left");
-    else if (left && centredRight <= room - 24) root.classList.remove("gu-nav-left");
+    if (window.innerWidth < 1200) root.classList.remove("gu-nav-left");
+    else root.classList.add("gu-nav-left");
   }
   window.addEventListener("resize", fitNav);
   G.keepPlaced(fitNav);

@@ -44,8 +44,8 @@ remembered.
 ### Top bar
 
 - Home, Scenes (camera), Performers, Studios (director's chair), Tags as icon-over-label
-  buttons; the bar is static and partly see-through. When the row would run into the buttons
-  on the right it moves to the left edge.
+  buttons; the bar is static and partly see-through. The pages, orientation and SFW sit on
+  the left; Browser, Cleanup, Stats, Tasks and the cog on the right.
 - **Orientation** menu: each one shows scenes with its tags (Settings > Goon UI > General) and,
   with its box ticked, none of the other orientations' tags. With no tags and no tick it shows
   everything; All has no filter. Nothing is matched by tag name. It filters scenes wherever
@@ -150,7 +150,7 @@ Tabs (last one remembered; `/goonstats?tab=performers` opens one; Stash keeps it
 - **Library**: counts, size, length, % organized; Scenes, Performers, Studios and Tags lists,
   each with a "by" pick (scene count, duration, size, plays, O's...) and a Most / Least first
   arrow (most first by default); resolution; orientations (by the tags in Settings) and
-  ethnicities; scenes added per month.
+  ethnicities; scenes added per month (newest month first).
 - **Gooning**: hours, plays, O's, most O's in a day and in a week, streaks; most played / O'd
   tags, performers (gender pick, Female first), ethnicities, countries (full names),
   orientations, each with a Most / Least first arrow; O calendar (newest month first), O's per

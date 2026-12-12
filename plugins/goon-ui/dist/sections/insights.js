@@ -265,7 +265,7 @@
     scenes.forEach((s) => { const hh = s.f.height || 0; res[hh >= 2160 ? "4K" : hh >= 1440 ? "1440p" : hh >= 1080 ? "1080p" : hh >= 720 ? "720p" : "Lower"]++; });
     const months = [];
     const now = new Date();
-    for (let i = 23; i >= 0; i--) { const m = new Date(now.getFullYear(), now.getMonth() - i, 1); months.push({ key: m.getFullYear() * 12 + m.getMonth(), label: MON[m.getMonth()] + (m.getMonth() === 0 ? " " + String(m.getFullYear()).slice(2) : ""), value: 0 }); }
+    for (let i = 0; i < 24; i++) { const m = new Date(now.getFullYear(), now.getMonth() - i, 1); months.push({ key: m.getFullYear() * 12 + m.getMonth(), label: MON[m.getMonth()] + (m.getMonth() === 0 ? " " + String(m.getFullYear()).slice(2) : ""), value: 0 }); }
     scenes.forEach((s) => { const c = new Date(s.created_at); const k = c.getFullYear() * 12 + c.getMonth(); const m = months.find((x) => x.key === k); if (m) m.value++; });
     // totals per performer / studio / tag, from their scenes
     const agg = React.useMemo(() => {
@@ -326,7 +326,7 @@
       h(Card, { title: "Resolution" }, h(Top, { arrow: true, rows: Object.keys(res).sort((a, b) => res[b] - res[a]).map((k) => [k, `${res[k]} · ${scenes.length ? Math.round(100 * res[k] / scenes.length) : 0}%`, null, res[k]]) })),
       h(Card, { title: "Orientations", sub: "by the tags in Settings" }, h(SortTop, { k: "orientations", data: scenes, sorts: catSorts(oriM) })),
       h(Card, { title: "Ethnicities" }, h(SortTop, { k: "ethnicities", data: scenes, sorts: [["perfs", "Performers", () => ethPerf]].concat(catSorts(ethM)) })),
-      h(Card, { title: "Scenes added per month", sub: "last 24 months", wide: true }, h(Bars, { items: months, bw: 24 })));
+      h(Card, { title: "Scenes added per month", sub: "last 24 months, newest first", wide: true }, h(Bars, { items: months, bw: 24 })));
   }
 
   // ---------------------------------------------------------------- Gooning --
