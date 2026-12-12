@@ -92,7 +92,8 @@ The format is described in the repo README ("query_me.txt"). Rules for every plu
   A new identifier's KEY line is added by hand (give the user a one-line command).
 - One line per TYPE + SEARCH TEXT (case ignored); identifiers in number order.
 - Lines are only added by a user action (a button), never automatically.
-- Identifiers in use: 60-62 performer, 70-72 studio (Cleanup and Goon UI), 86 scene (Cleanup). A new plugin picks
+- Identifiers in use: 60-62 performer, 70-72 studio (Cleanup and Goon UI), 80 scene lookup
+  (Goon UI, user's choice 2026-12-12), 86 scene (Cleanup). A new plugin picks
   an unused range and adds it to the repo README's table.
 
 ### 6b. The "needs review" list: /plugins/data/global/review_me.txt

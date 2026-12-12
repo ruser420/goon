@@ -71,6 +71,7 @@
       weights: Object.assign({}, WEIGHTS), genders: [], watched: 50,
     },
     similar: { weights: Object.assign({}, WEIGHTS), genders: [], watched: 50 },
+    phoneDefaults: {},   // saved-filter defaults for phones, by list (sections/phonedefaults.js)
   };
   const LS_OPTIONS = "goon-ui.options";
 

@@ -1,6 +1,6 @@
 name: Goon UI
-description: Dark grey theme for Stash - redesigned cards and pages, orientation filter and SFW switch, performer ratings, a new scene page, a scenes-only home page, /tasks and /insights. Options in Settings > Goon UI.
-version: 0.0.1
+description: Dark grey theme for Stash - redesigned cards and pages, orientation filter and SFW switch, performer ratings, a new scene page, a scenes-only home page, /tasks and Stats (/goonstats). Options in Settings > Goon UI.
+version: 0.0.2
 
 exec:
   - python
@@ -13,6 +13,7 @@ interface: raw
 ui:
   javascript:
     - dist/sections/orientation.js
+    - dist/sections/phonedefaults.js
     - dist/base/js/core.js
     - dist/base/js/cards-common.js
     - dist/base/js/page-actions.js

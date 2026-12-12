@@ -44,6 +44,7 @@ buttons add lines; Goon Browser searches from it and has an editor for it.
 # KEY (Sort chronologically when adding new identifier)
 # 60 - performer find scenes
 # 70 - studio find scenes
+# 80 - scene lookup
 # 86 - scene from cleanup review
 
 performer | Jane Doe | 60
@@ -65,6 +66,7 @@ scene | Jane Doe - Mary Roe -- Example Title | 86
 |---|---|---|
 | 60, 61, 62 | Goon Cleanup (Performers), Goon UI | find scenes, find new scenes, update performer card |
 | 70, 71, 72 | Goon Cleanup (Studios), Goon UI | find scenes, find new scenes, update studio card |
+| 80 | Goon UI (Scenes) | scene lookup |
 | 86 | Goon Cleanup (Scenes) | scene from cleanup review |
 
 ## review_me.txt - the "needs review" list

@@ -71,7 +71,7 @@
     const ql = q.trim().toLowerCase();
     const sugg = ql ? GENDERS.filter(([v, l]) => l.toLowerCase().includes(ql) && chosen.indexOf(v) < 0) : [];
     const add = (v) => { props.onChange(chosen.concat([v])); setQ(""); };
-    return h("div", { className: "gu-gender" },
+    return h("div", { className: "gu-gender-field" },
       h("div", { className: "gu-picker-chosen" },
         chosen.length ? chosen.map((v) => h("button", { key: v, type: "button", className: "gu-chip gu-chip--on",
           onClick: () => props.onChange(chosen.filter((x) => x !== v)) }, (GENDERS.find((g) => g[0] === v) || [v, v])[1], " ×"))
@@ -203,10 +203,10 @@
   // Any other settings tab turns ours off.
   document.addEventListener("click", (e) => {
     const a = e.target.closest && e.target.closest("a.nav-link[id^='configuration-tabs-tab-']");
-    if (a && a.id !== "configuration-tabs-tab-goon-ui") setOn(false);
+    if (a && a.id !== "configuration-tabs-tab-goon-ui") { setOn(false); setTimeout(place, 0); setTimeout(place, 250); }
   }, true);
 
-  G.keepPlaced(() => {
+  function place() {
     const iface = document.getElementById("configuration-tabs-tab-interface");
     if (!iface) { if (host.parentElement) host.remove(); return; }
     const item = iface.closest(".nav-item");
@@ -220,7 +220,7 @@
       ours.className = "nav-link";
       ours.setAttribute("role", "tab");
       ours.textContent = "Goon UI";
-      ours.addEventListener("click", (e) => { e.preventDefault(); setOn(true); G.navigate("/settings?tab=interface#" + TAB_KEY); });
+      ours.addEventListener("click", (e) => { e.preventDefault(); setOn(true); G.navigate("/settings?tab=interface#" + TAB_KEY); setTimeout(place, 0); setTimeout(place, 250); });
       wrap.appendChild(ours);
       item.parentElement.insertBefore(wrap, item.nextSibling);
     } else if (ours.parentElement.previousElementSibling !== item) {
@@ -236,5 +236,8 @@
       host.remove();
     }
     document.documentElement.classList.toggle("gu-settings-on", on);
-  });
+  }
+  G.keepPlaced(place);
+  window.addEventListener("hashchange", place);
+  window.addEventListener("popstate", () => setTimeout(place, 0));
 })();
