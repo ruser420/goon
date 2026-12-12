@@ -12,6 +12,7 @@ interface: raw
 
 ui:
   javascript:
+    - dist/sections/orientation.js
     - dist/base/js/core.js
     - dist/base/js/cards-common.js
     - dist/base/js/page-actions.js
@@ -33,6 +34,9 @@ ui:
     - dist/base/js/status-bar.js
     - dist/base/js/mobile-header.js
     - dist/goon-ui.js
+    - dist/sections/topbar.js
+    - dist/sections/settings.js
+    - dist/sections/tasks.js
   css:
     - dist/base/css/tokens.css
     - dist/base/css/themes.css
@@ -62,3 +66,4 @@ ui:
     - dist/base/css/sidebar.css
     - dist/base/css/focus.css
     - dist/goon-ui.css
+    - dist/sections/tasks.css
