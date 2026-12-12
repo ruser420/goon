@@ -18,9 +18,12 @@
     background: rgba(30,31,34,.85); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; padding: 0; }
   .gu-pn-icons .gu-sfw-switch { background: rgba(30,31,34,.85); border-radius: 999px; padding: 3px; }
 
-  .gu-pn-strip { position: fixed; z-index: 1041; top: calc(env(safe-area-inset-top, 0px) + 6px); left: 6px; max-width: calc(100vw - 12px);
-    transform: translateX(calc(-100% - 12px)); transition: transform .2s ease; }
-  .gu-pn-strip.open { transform: none; }
+  /* above everything of Stash's (modals, pop-ups, the player) so taps always land on it */
+  .gu-pn-strip { position: fixed; z-index: 2147483001; pointer-events: auto; touch-action: manipulation; visibility: hidden; top: calc(env(safe-area-inset-top, 0px) + 6px); left: 6px; max-width: calc(100vw - 12px);
+    transform: translateX(calc(-100% - 12px)); transition: transform .2s ease, visibility 0s linear .2s; }
+  .gu-pn-strip.open { transition: transform .2s ease, visibility 0s; }
+  .gu-pn-strip.open { transform: none; visibility: visible; }
+  .gu-pn-strip * { pointer-events: auto; }
   .gu-pn-row, .gu-pn-more-row { display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 12px;
     background: rgba(30,31,34,.94); border: 1px solid rgba(255,255,255,.12); box-shadow: 0 8px 24px rgba(0,0,0,.5); backdrop-filter: blur(10px); }
   .gu-pn-row { width: max-content; }

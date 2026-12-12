@@ -112,18 +112,19 @@
     const o = props.o;
     const ot = Object.assign({ straight: [], gay: [], trans: [] }, o.orientationTags || {});
     const saveOT = (patch) => G.saveOptions({ orientationTags: Object.assign({}, ot, patch) });
+    const ox = Object.assign({ straight: false, gay: false, trans: false }, o.orientationExclude || {});
+    const saveOX = (patch) => G.saveOptions({ orientationExclude: Object.assign({}, ox, patch) });
     return h(React.Fragment, null,
       h("h6", null, "Orientation"),
       h(Row, { label: "Default", hint: "Each new visit starts here. The top bar changes it for the visit." },
         h(Select, { value: o.orientationDefault, onChange: (v) => G.saveOptions({ orientationDefault: v }),
           options: [["straight", "Straight"], ["gay", "Gay"], ["trans", "Trans"], ["all", "All"]] })),
-      h(Row, { label: "Straight tags", hint: "None set: every scene not tagged Gay or Trans." },
-        h(TagPicker, { compact: true, value: ot.straight, onChange: (v) => saveOT({ straight: v }) })),
-      h(Row, { label: "Gay tags", hint: "None set: the tag named Gay." },
-        h(TagPicker, { compact: true, value: ot.gay, onChange: (v) => saveOT({ gay: v }) })),
-      h(Row, { label: "Trans tags", hint: "None set: the tag named Transgender." },
-        h(TagPicker, { compact: true, value: ot.trans, onChange: (v) => saveOT({ trans: v }) })),
-      h("div", { className: "gu-set-note" }, "Each orientation shows scenes with its tags. Only scenes are filtered. A change applies on the next page load."),
+      [["straight", "Straight"], ["gay", "Gay"], ["trans", "Trans"]].map(([k, label]) => h(Row, { key: k, label: label,
+        hint: "Its tags (any of them). None: no tag needed." },
+        h("div", null,
+          h(TagPicker, { compact: true, value: ot[k], onChange: (v) => saveOT({ [k]: v }) }),
+          h(Toggle, { value: ox[k], onChange: (v) => saveOX({ [k]: v }), label: "Without the other orientations' tags" })))),
+      h("div", { className: "gu-set-note" }, "Each orientation shows scenes with its tags, and with the box ticked none of the other orientations' tags. With no tags and no tick it shows everything. Only scenes are filtered; a change applies on the next page load."),
       h("h6", null, "SFW"),
       h(Row, { label: "SFW mode", hint: "Hides every picture and pauses video. Esc flips it. Shared by every device." }, h(G.sfw.Switch)));
   }

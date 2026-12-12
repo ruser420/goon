@@ -64,7 +64,8 @@
   const WEIGHTS = { performers: 5, tags: 4, studio: 2, filename: 2, o: 2, plays: 1, rating: 3, date: 1, length: 1 };
   const DEFAULTS = {
     orientationDefault: "straight",
-    orientationTags: { straight: [], gay: [], trans: [] },   // tag ids per orientation ([] = by name)
+    orientationTags: { straight: [], gay: [], trans: [] },   // tag ids per orientation (blank = none)
+    orientationExclude: { straight: false, gay: false, trans: false },   // also leave out the others' tags
     home: {
       recommended: 6, perPage: 40, sort: "random", direction: "desc",
       favoritesOnly: false, watchLaterOnly: false, includeTags: [], excludeTags: [],

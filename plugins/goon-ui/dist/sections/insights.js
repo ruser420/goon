@@ -349,12 +349,11 @@
     const add = (m, k, s) => { if (!k) return; const v = m.get(k) || { plays: 0, o: 0 }; v.plays += s.play_count || 0; v.o += s.o_counter || 0; m.set(k, v); };
     const [gender, setGender] = React.useState(() => G.readLS("goon-ui-stats-gender", "FEMALE"));
     React.useEffect(() => { G.writeLS("goon-ui-stats-gender", gender); }, [gender]);
-    // orientation by the tags set in Settings (else the tags named Gay / Transgender)
+    // orientation by the tags set in Settings > Goon UI > General
     const ot = (G.readLS("goon-ui.options", {}) || {}).orientationTags || {};
-    const idSet = (k, name) => new Set((ot[k] && ot[k].length ? ot[k] : []).map(String).concat(ot[k] && ot[k].length ? [] : ["name:" + name]));
-    const oriSets = { gay: idSet("gay", "gay"), trans: idSet("trans", "transgender") };
-    const hasAny = (s, set) => s.tags.some((t) => set.has(String(t.id)) || set.has("name:" + t.name.toLowerCase()));
-    const oriOf = (s) => hasAny(s, oriSets.gay) ? "Gay" : hasAny(s, oriSets.trans) ? "Trans" : "Straight";
+    const oriSets = { straight: new Set((ot.straight || []).map(String)), gay: new Set((ot.gay || []).map(String)), trans: new Set((ot.trans || []).map(String)) };
+    const hasAny = (s, set) => set.size && s.tags.some((t) => set.has(String(t.id)));
+    const oriOf = (s) => hasAny(s, oriSets.gay) ? "Gay" : hasAny(s, oriSets.trans) ? "Trans" : hasAny(s, oriSets.straight) || !oriSets.straight.size ? "Straight" : "Other";
     const tagM = new Map(), perfM = new Map(), ethM = new Map(), ctyM = new Map(), oriM = new Map();
     scenes.forEach((s) => {
       s.tags.forEach((t) => add(tagM, t.id + "|" + t.name, s));
