@@ -65,8 +65,8 @@ top, under them. ☰ slides out a thin strip of icons (Home, Scenes, Performers,
 ⌄ for a row with orientation, Browser, Cleanup, Tasks, Stats, Stash's settings; ✕ closes it,
 and so does any pick that changes the page). The orientation button opens its own row of
 choices. Page titles start right of the icons.
-Home previews: the scene nearest the middle of the screen plays its preview while you scroll;
-press and hold any scene card to preview it (a hold doesn't open the scene). Not while SFW is on.
+Home previews: at the very top the first scene plays its preview; once you scroll a little,
+the scene nearest the middle of the screen does. Not while SFW is on.
 Below it a tiny SFW switch.
 
 **Saved filters:** "Set as default" on a phone keeps a separate phone default (in Goon UI's
