@@ -1,0 +1,17 @@
+name: Goon UI
+description: Dark grey theme for Stash with redesigned cards and pages, a scenes-only home page, a tasks page and Insights. (In development - nothing changes yet.)
+version: 1.0.0
+
+exec:
+  - python
+  - "{pluginDir}/scripts/backend.py"
+interface: raw
+
+# No Stash plugin settings: Goon UI keeps its options on its own "Goon UI" tab in
+# Stash's Settings, saved in /plugins/data/goon/goon-ui/options.json.
+
+ui:
+  javascript:
+    - dist/goon-ui.js
+  css:
+    - dist/goon-ui.css

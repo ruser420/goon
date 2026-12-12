@@ -6,6 +6,7 @@ Plugins for [Stash](https://stashapp.cc), published as a Stash plugin source.
 |---|---|---|---|
 | Goon Browser | `goon-browser` | Browser | Search supported sites, review performers and tags, download straight into Stash |
 | Goon Cleanup | `goon-cleanup` | Cleanup | Review and clean up tags, scenes, performers and studios |
+| Goon UI | `goon-ui` | (Settings > Goon UI) | Dark grey theme, redesigned cards and pages, tasks and Insights (in development) |
 
 Each plugin's own README is in its folder under `plugins/`.
 
@@ -29,6 +30,7 @@ touch it (paths inside the Stash container):
 /plugins/data/global/              shared by all goon plugins (query_me.txt, review_me.txt)
 /plugins/data/goon/goon-browser/
 /plugins/data/goon/goon-cleanup/
+/plugins/data/goon/goon-ui/
 ```
 
 ## query_me.txt - the shared search list
@@ -60,8 +62,8 @@ scene | Jane Doe - Mary Roe -- Example Title | 86
 
 | Identifiers | Used by | Meaning |
 |---|---|---|
-| 60, 61, 62 | Goon Cleanup (Performers) | find scenes, find new scenes, update performer card |
-| 70, 71, 72 | Goon Cleanup (Studios) | find scenes, find new scenes, update studio card |
+| 60, 61, 62 | Goon Cleanup (Performers), Goon UI | find scenes, find new scenes, update performer card |
+| 70, 71, 72 | Goon Cleanup (Studios), Goon UI | find scenes, find new scenes, update studio card |
 | 86 | Goon Cleanup (Scenes) | scene from cleanup review |
 
 ## review_me.txt - the "needs review" list

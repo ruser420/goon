@@ -11,6 +11,7 @@ in this file, in the same commit as the code that needs the change.
 |---|---|
 | `plugins/goon-browser/` | the Browser chat |
 | `plugins/goon-cleanup/` | the Cleanup chat |
+| `plugins/goon-ui/` | the UI chat |
 | `plugins/<new id>/` | the chat that builds that plugin |
 | `CLAUDE.md`, `README.md`, `build.py`, `.github/`, `templates/`, `.gitignore` | the repo chat (or with the user's OK) |
 
@@ -28,7 +29,7 @@ Before pushing: `git pull --rebase` (another chat may have pushed).
   "Goon <Name>" (the user's choice - the phone menu also shows it, that's fine).
   Element id `goon-<name>-nav`. Goon buttons sit together in the bar.
 - Page address: `/<name>` (never under `/plugin/` - a refresh there 404s).
-- CSS: a short prefix per plugin (`sb-` Browser, `cu-` Cleanup) so classes never clash.
+- CSS: a short prefix per plugin (`sb-` Browser, `cu-` Cleanup, `gu-` UI) so classes never clash.
 - Log / console prefix: `[Goon <Name>]` - in Python log lines and JavaScript console messages.
 
 ## 3. Layout of a plugin
@@ -89,7 +90,7 @@ The format is described in the repo README ("query_me.txt"). Rules for every plu
   A new identifier's KEY line is added by hand (give the user a one-line command).
 - One line per TYPE + SEARCH TEXT (case ignored); identifiers in number order.
 - Lines are only added by a user action (a button), never automatically.
-- Identifiers in use: 60-62 performer, 70-72 studio, 86 scene (Cleanup). A new plugin picks
+- Identifiers in use: 60-62 performer, 70-72 studio (Cleanup and Goon UI), 86 scene (Cleanup). A new plugin picks
   an unused range and adds it to the repo README's table.
 
 ### 6b. The "needs review" list: /plugins/data/global/review_me.txt
@@ -137,6 +138,8 @@ grep -rnoiE '\b([0-9]{1,3}\.){3}[0-9]{1,3}\b|/mnt/|/etc/stash|/opt/|@[a-z0-9-]+\
 User's choice, 2026-12-10. Goon Browser is the reference (`dist/goon-browser.js` OptionsPanel,
 `.sb-tabs` in `dist/goon-browser.css`).
 - Opened by a cog (⚙) in the plugin's own page; Close button top right of the settings panel.
+  Exception (user's choice, 2026-12-12): Goon UI has no page of its own, so its settings are a
+  "Goon UI" tab in Stash's Settings (between Interface and Security), same tab look inside.
 - Tabs across the top, first tab **General**, others per topic (Browser: General, Sites).
   The last-used tab is remembered (localStorage key `goon-<name>-options-tab`); it is NOT
   part of the address (Cleanup may keep its `/cleanup/settings` route - one address, tab
