@@ -210,7 +210,7 @@
     return h("div", { className: "gu-similar" },
       h("h5", { className: "gu-similar-title" }, "Similar scenes"),
       !list ? h("div", { className: "gu-muted" }, "Finding similar scenes…")
-        : h("div", { className: "gu-mini-grid" }, list.map((s) => h(G.cards.Mini, { key: s.id, scene: s }))),
+        : h("div", { className: "gu-mini-grid" }, list.map((s) => h(G.cards.Mini, { key: s.id, scene: s, counts: true }))),
       list && !done ? h("div", { className: "gu-similar-more" },
         h("button", { type: "button", className: "btn btn-secondary", disabled: busy, onClick: more }, busy ? "Loading…" : "More")) : null);
   }

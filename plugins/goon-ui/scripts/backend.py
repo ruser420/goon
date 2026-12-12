@@ -231,6 +231,32 @@ def query_toggle(kind, text, ident, on):
     return {"status": "removed", "line": line}
 
 
+def query_add_many(kind, texts, idents):
+    """Add several names at once (bulk edit), one read and one write."""
+    kind = _clean(kind, "")[0]
+    idents = [str(i).strip() for i in (idents or []) if str(i).strip() in QUERY_IDENTS.get(kind, ())]
+    texts = [_clean(kind, t)[1] for t in (texts or [])]
+    texts = [t for t in texts if t]
+    if not idents or not texts:
+        raise RuntimeError("Nothing to add to query_me.txt")
+    head, entries = _query_read()           # read fresh right before writing
+    added = 0
+    for text in texts:
+        hit = _query_find(entries, kind, text)
+        if hit is None:
+            hit = [kind, text, []]
+            entries.append(hit)
+        for ident in idents:
+            if ident not in hit[2]:
+                hit[2].append(ident)
+                added += 1
+        hit[2].sort(key=lambda i: int(i) if i.isdigit() else 0)
+    if added:
+        _query_write(head, entries)
+    log("i", f"query_me.txt: {added} identifiers added for {len(texts)} {kind}s")
+    return {"added": added, "count": len(texts)}
+
+
 # --------------------------------------------------------------------- main --
 
 def handle(args, conn):
@@ -253,6 +279,8 @@ def handle(args, conn):
         return query_get(args.get("kind"), args.get("text"))
     if mode == "query.toggle":
         return query_toggle(args.get("kind"), args.get("text"), args.get("ident"), args.get("on"))
+    if mode == "query.addMany":
+        return query_add_many(args.get("kind"), args.get("texts"), args.get("idents"))
     raise RuntimeError(f"Unknown mode: {mode}")
 
 

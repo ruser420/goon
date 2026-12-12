@@ -9,7 +9,7 @@
  * every factor gives 0-1, times its weight. "watched" is the share of the list that may be
  * scenes already played. The scene itself is never in the list.
  *
- * G.cards.Mini: picture, a tiny duration badge, a small name and an ⓘ - Home and Similar use it.
+ * G.cards.Mini: picture, a tiny duration badge (plays and O's too with counts: true), a small name and an ⓘ - Home and Similar use it.
  */
 (function () {
   "use strict";
@@ -183,6 +183,8 @@
         file.duration ? h("span", { className: "gu-mini-dur" }, G.fmt.duration(file.duration)) : null),
       h("div", { className: "gu-mini-line" },
         h("span", { className: "gu-mini-name", title: s.title || file.basename }, s.title || file.basename),
+        props.counts ? h("span", { className: "gu-mini-counts", title: "Plays · O's" },
+          G.icon("play", 10), s.play_count || 0, G.icon("drop", 10), s.o_counter || 0) : null,
         C.SceneInfo ? h(C.SceneInfo, { scene: s }) : null));
   }
   C.Mini = Mini;

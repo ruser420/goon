@@ -96,11 +96,16 @@ Mostly picture, with an ⓘ that opens the rest (tap on phones).
 Sticky's layout. The results line shows total length and size ("94 scenes · 39h 18m ·
 27.9 GiB"); on Performers a **Stats** button opens Stats > Performers.
 
+On Performers, Stash's bulk **Edit** dialog has a **Query** row next to Favorite: tick Find
+scenes (60), Find new scenes (61) and/or Update card (62), and on **Apply** every selected
+performer is added to `query_me.txt` with them. Only performers selected on the current page
+count.
+
 ### Home
 
 One plain grid of picture cards (name, tiny duration badge, ⓘ); one video per row on phones. Page 1 starts with the
 recommended scenes: a random tag from your 10 most played tags, a random scene with it, and
-the scenes most like it (Home's weights). One line marks where they end (vertical on desktop, across on phones); they are
+the scenes most like it (Home's weights); these show their plays and O's beside the ⓘ. One line marks where they end (vertical on desktop, across on phones); they are
 never repeated further on. The rest follow the Home filter. Pages at the bottom; a random
 order and the recommended scenes stay the same while paging and coming Back; the Home button,
 a refresh or a new visit reshuffle them. Recommended scenes follow the orientation.
@@ -113,7 +118,7 @@ thumbnail and markers stay on the bar). Buttons: ±10 s, speed, previous / next,
 typing). Below: title, date, studio, length, size, resolution, stars, O's, plays, Watch later,
 **Query** (80 lookup), performers with photos, tags; then **File info**, closed until clicked,
 with Markers, Queue and Edit inside (Stash's own panels) and **History** (every play and O,
-newest first); then 12 **similar scenes** and **More**.
+newest first); then 12 **similar scenes** (plays and O's beside the ⓘ) and **More**.
 
 ### Performer page
 
@@ -198,7 +203,8 @@ Shared files are written with a `.bak` copy and a `.tmp` + replace.
 goon-ui.yml                 plugin definition (no Stash settings)
 dist/goon-ui.js / .css      core: helpers, options, shared pieces, top-bar look
 dist/sections/              orientation, topbar, settings, tasks, ratings, cards, performer,
-                            similar, scene, home, insights (Stats), phonenav, phonedefaults
+                            similar, scene, home, insights (Stats), phonenav, phonedefaults,
+                            bulkquery (Query in bulk Edit Performers)
 dist/base/                  Sticky's theme, renamed to gu-, with LICENSE-sticky
 scripts/backend.py          Stash entry point: options, sfw, watch later, query list
 ```
