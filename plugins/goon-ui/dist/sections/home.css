@@ -16,7 +16,11 @@
 .gu-hp-gap { opacity: .5; padding: 0 .2rem; }
 
 @media (max-width: 767.98px) {
-  .gu-home { padding: .5rem .5rem 5rem; }
-  .gu-home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem .5rem; }
-  .gu-home-first::before { left: calc(-.25rem - 1px); width: 1px; height: 40%; top: 15%; }
+  /* phones: one video per row; a short line between the recommended scenes and the rest */
+  .gu-home { padding: 0 0 5rem; }
+  .gu-home-grid { grid-template-columns: 1fr; gap: .9rem; }
+  .gu-home-first { margin-top: .9rem; }
+  .gu-home-first::before { left: 25%; right: 25%; width: auto; top: calc(-.9rem - 1px); height: 2px; }
+  .gu-home .gu-mini-pic { border-radius: 0; }
+  .gu-home .gu-mini-line { padding: .3rem .6rem 0; }
 }

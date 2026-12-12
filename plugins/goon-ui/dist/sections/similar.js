@@ -2,7 +2,7 @@
  * Goon UI - similar scenes and the small picture-only scene card.
  *
  * G.similar.find(sceneId, settings, {count, skip, exclude}) -> [scene]
- *   settings = {weights: {performers, tags, studio, o, plays, rating, date, length} (0-5),
+ *   settings = {weights: {performers, tags, studio, filename, o, plays, rating, date, length} (0-5),
  *               genders: [GENDER, ...] (empty = all), watched: 0|25|50|75|100}
  * Candidates are scenes that share a performer, a tag or the studio with the scene (the
  * orientation filter applies, as they are fetched like any scene list). Each gets a score:
@@ -48,8 +48,22 @@
   const dur = (x) => ((x.files || [])[0] || {}).duration || 0;
   const year = (x) => (x.date ? Number(String(x.date).slice(0, 4)) + Number(String(x.date).slice(5, 7) || 6) / 12 : null);
 
+  // Keywords of a file name: words of 3+ letters, without extensions, sizes, codecs or numbers.
+  const JUNK = new Set(["mp4", "mkv", "avi", "wmv", "mov", "webm", "m4v", "flv", "hd", "uhd", "fhd", "4k", "8k", "hevc",
+    "x264", "x265", "h264", "h265", "av1", "xxx", "web", "webrip", "webdl", "hdr", "fps", "60fps", "30fps", "the", "and",
+    "with", "for", "from", "her", "his", "scene", "part", "full", "video", "clip", "mp4", "1080p", "720p", "2160p", "480p"]);
+  const kwCache = new Map();
+  function keywords(x) {
+    if (kwCache.has(x.id)) return kwCache.get(x.id);
+    const name = ((x.files || [])[0] || {}).basename || "";
+    const words = new Set(name.replace(/\.[a-z0-9]{2,4}$/i, "").replace(/([a-z])([A-Z])/g, "$1 $2")
+      .split(/[^A-Za-z0-9]+/).map((w) => w.toLowerCase()).filter((w) => w.length >= 3 && !JUNK.has(w) && !/^\d+[a-z]?$/.test(w)));
+    kwCache.set(x.id, words);
+    return words;
+  }
+
   function score(s, list, set) {
-    const w = Object.assign({ performers: 5, tags: 4, studio: 2, o: 2, plays: 1, rating: 3, date: 1, length: 1 }, set.weights || {});
+    const w = Object.assign({ performers: 5, tags: 4, studio: 2, filename: 2, o: 2, plays: 1, rating: 3, date: 1, length: 1 }, set.weights || {});
     const genders = (set.genders || []).filter(Boolean);
     const mine = s.performers.filter((p) => !genders.length || genders.indexOf(p.gender) >= 0).map((p) => p.id);
     const tags = new Set(s.tags.map((t) => t.id));
@@ -68,6 +82,9 @@
       f.o = Math.log1p(x.o_counter || 0) / Math.log1p(maxO);
       f.plays = Math.log1p(x.play_count || 0) / Math.log1p(maxP);
       f.rating = x.rating100 != null ? x.rating100 / 100 : 0.4;
+      const ka = keywords(s), kb = keywords(x);
+      let shared = 0; kb.forEach((k) => { if (ka.has(k)) shared++; });
+      f.filename = ka.size && kb.size ? shared / Math.min(ka.size, kb.size) : 0;
       const xy = year(x);
       f.date = y != null && xy != null ? Math.max(0, 1 - Math.abs(y - xy) / 10) : 0;
       const xd = dur(x);

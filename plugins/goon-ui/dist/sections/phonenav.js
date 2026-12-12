@@ -1,9 +1,10 @@
 /*
  * Goon UI - phone navigation (screens under 768px). No top bar, no bottom bar: two small icons
  * stacked in the top left, pinned while scrolling.
- *   ☰  slides out a thin strip: Home, Scenes, Performers, Tags, and ⌄ which opens a horizontal
- *      row with everything else (Studios, orientation, tasks, Insights, Browser, Cleanup,
- *      settings). The strip stays open until its ✕.
+ *   ☰  slides out a thin strip: Home, Scenes, Performers, Studios, Tags, and ⌄ which opens a
+ *      row of icons: orientation, Browser, Cleanup, Tasks, Stats, Stash's settings.
+ *      The strip stays open until its ✕.
+ * Pages start at the very top of the screen; the icons sit over them.
  *   SFW a tiny toggle, the same as on desktop.
  */
 (function () {
@@ -62,17 +63,17 @@
           h(Item, { path, href: "/", label: "Home", icon: G.icon("home", 20) }),
           h(Item, { path, href: "/scenes", label: "Scenes", icon: svg(P.scenes, true) }),
           h(Item, { path, href: "/performers", label: "Performers", icon: svg(P.performers) }),
+          h(Item, { path, href: "/studios", label: "Studios", icon: svg(P.studios) }),
           h(Item, { path, href: "/tags", label: "Tags", icon: svg(P.tags) }),
           h("button", { type: "button", className: "gu-pn-item gu-pn-more" + (more ? " on" : ""), title: "More", onClick: () => setMore(!more) }, G.icon("chevDown", 20)),
           h("button", { type: "button", className: "gu-pn-item gu-pn-close", title: "Close", onClick: () => { setOpen(false); setMore(false); } }, G.icon("close", 20))),
         more ? h("div", { className: "gu-pn-more-row" },
-          h(Item, { path, href: "/studios", label: "Studios", icon: svg(P.studios), text: true }),
           G.ui.Orientation ? h("div", { className: "gu-pn-orient" }, h(G.ui.Orientation)) : null,
-          G.ui.TasksIcon ? h("div", { className: "gu-pn-item gu-pn-tasks" }, h(G.ui.TasksIcon), h("span", null, "Tasks")) : null,
-          h(Item, { path, href: "/insights", label: "Insights", icon: G.icon("chart", 20), text: true }),
-          other("goon-browser-nav") ? h(Item, { path, href: "/browser", label: "Browser", icon: svg(P.globe), text: true, onClick: () => other("goon-browser-nav").click() }) : null,
-          other("goon-cleanup-nav") ? h(Item, { path, href: "/cleanup", label: "Cleanup", icon: svg(P.broom), text: true, onClick: () => other("goon-cleanup-nav").click() }) : null,
-          h(Item, { path, href: "/settings", label: "Settings", icon: svg(P.gear), text: true })) : null));
+          other("goon-browser-nav") ? h(Item, { path, href: "/browser", label: "Goon Browser", icon: svg(P.globe), onClick: () => other("goon-browser-nav").click() }) : null,
+          other("goon-cleanup-nav") ? h(Item, { path, href: "/cleanup", label: "Goon Cleanup", icon: svg(P.broom), onClick: () => other("goon-cleanup-nav").click() }) : null,
+          G.ui.TasksIcon ? h("div", { className: "gu-pn-item gu-pn-tasks", title: "Tasks" }, h(G.ui.TasksIcon)) : null,
+          h(Item, { path, href: "/goonstats", label: "Stats", icon: G.icon("chart", 20) }),
+          h(Item, { path, href: "/settings", label: "Stash settings", icon: svg(P.gear) })) : null));
   }
 
   const host = document.createElement("div");

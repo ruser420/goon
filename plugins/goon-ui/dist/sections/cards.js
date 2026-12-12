@@ -42,7 +42,7 @@
   function SceneInfo(props) {
     const s = props.scene || {};
     const file = (s.files || [])[0] || {};
-    return h(InfoButton, { title: s.title || file.basename || "Scene", render: () => h(Facts, { rows: [
+    return h(InfoButton, { title: s.title || file.basename || "Scene", render: () => h(React.Fragment, null, h(Facts, { rows: [
       ["Performers", links(s.performers, "/performers/")],
       ["Date", G.fmt.date(s.date)],
       ["Studio", s.studio ? h(Link, { href: "/studios/" + s.studio.id }, s.studio.name) : null],
@@ -51,7 +51,7 @@
       ["Organized", s.organized ? "Yes" : "No"],
       ["Length", file.duration ? G.fmt.duration(file.duration) : null],
       ["Plays / O's", `${s.play_count || 0} / ${s.o_counter || 0}`],
-    ] }) });
+    ] }), h("div", { className: "gu-info-actions" }, h(G.ui.QueryButton, { kind: "scene", text: G.sceneQueryText(s) }))) });
   }
 
   function SceneMenu(props) {

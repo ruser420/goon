@@ -34,6 +34,8 @@ OPTIONS_FILE = os.path.join(DATA_DIR, "options.json")
 
 QUERY_HEADER = "# query_me.txt - one search per line:  TYPE | SEARCH TEXT | IDENTIFIERS"
 QUERY_KEY_TITLE = "# KEY (Sort chronologically when adding new identifier)"
+# The identifiers Goon UI's Query buttons may write, per TYPE (CLAUDE.md section 6).
+QUERY_IDENTS = {"performer": ("60", "61", "62"), "studio": ("70", "71", "72"), "scene": ("80",)}
 WATCH_HEADER = "# watch_later.txt - one scene per line:  SCENE ID | TITLE (the title is only for reading)"
 
 
@@ -204,7 +206,7 @@ def query_get(kind, text):
 def query_toggle(kind, text, ident, on):
     kind, text = _clean(kind, text)
     ident = str(ident).strip()
-    if kind not in ("performer", "studio") or not text or ident not in ("60", "61", "62", "70", "71", "72"):
+    if not text or ident not in QUERY_IDENTS.get(kind, ()):
         raise RuntimeError("Nothing to change in query_me.txt")
     head, entries = _query_read()           # read fresh right before writing
     hit = _query_find(entries, kind, text)

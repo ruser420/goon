@@ -85,6 +85,7 @@
     ["performers", "Shared performers", "Performers in both scenes (only the genders below count)"],
     ["tags", "Shared tags", "Tags in both scenes"],
     ["studio", "Same studio", ""],
+    ["filename", "File name", "Keywords both file names share"],
     ["o", "O's", "Your O count on the scene"],
     ["plays", "Plays", "Your play count on the scene"],
     ["rating", "Rating", "The scene's rating"],
@@ -98,7 +99,7 @@
       h("div", { className: "gu-seg" }, [0, 1, 2, 3, 4, 5].map((n) => h("button", {
         key: n, type: "button", className: "gu-seg-btn" + ((w[k] || 0) === n ? " gu-seg-btn--on" : ""),
         onClick: () => props.onChange(Object.assign({}, w, { [k]: n })),
-      }, n === 0 ? "Off" : n))))));
+      }, n))))));
   }
   function Watched(props) {
     return h("div", { className: "gu-seg" }, [0, 25, 50, 75, 100].map((n) => h("button", {

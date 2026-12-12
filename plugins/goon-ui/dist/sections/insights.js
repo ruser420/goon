@@ -1,7 +1,7 @@
 /*
- * Goon UI - Insights (/insights), replacing Stash's statistics page.
+ * Goon UI - Stats (/goonstats; /insights still works), in place of Stash's statistics page.
  * Tabs: Library, Gooning, Review, Performers. The last-used tab is remembered
- * (localStorage goon-ui-insights-tab); /insights?tab=performers opens a tab directly.
+ * (localStorage goon-ui-insights-tab); /goonstats?tab=performers opens a tab directly.
  * Everything is worked out in the browser from a read of the library (in pages, side by side);
  * the last read is kept in this browser, so the page opens at once and refreshes behind it.
  * Charts are plain SVG.
@@ -550,7 +550,7 @@
     const status = busy ? (d ? "Updating…" : "") : ago == null ? "" : ago < 1 ? "Up to date" : `Updated ${ago < 60 ? ago + " min" : Math.round(ago / 60) + " h"} ago`;
     const Body = { library: Library, gooning: Gooning, review: Review, performers: Performers }[tab] || Library;
     return h("div", { className: "gu-in" },
-      h("div", { className: "gu-in-head" }, h("h2", null, "Insights"),
+      h("div", { className: "gu-in-head" }, h("h2", null, "Stats"),
         h("div", { className: "gu-in-status" }, h("span", { className: "gu-muted" }, status),
           h("button", { type: "button", className: "btn btn-secondary btn-sm", disabled: busy, title: "Read the library again", onClick: () => run(true) }, "Refresh"))),
       h("div", { className: "gu-tabs" }, TABS.map(([k, l]) => h("button", { key: k, type: "button", className: "gu-tab" + (tab === k ? " gu-tab-on" : ""), onClick: () => setTab(k) }, l))),
@@ -558,5 +558,6 @@
         : !d ? h("div", { className: "gu-muted gu-in-loading" }, "Reading the library…")
           : h(Body, { d }));
   }
+  api.register.route("/goonstats", Insights);
   api.register.route("/insights", Insights);
 })();

@@ -143,13 +143,13 @@
             extras.map(function (part, i) {
                 return h("span", { key: i, className: "gu-results-extra" }, part);
             }),
-            // Goon UI: Stats button on the Performers list -> Insights > Performers
+            // Goon UI: Stats button on the Performers list -> Stats > Performers
             location.pathname === "/performers" ? h("a", {
-                href: "/insights?tab=performers", className: "gu-results-stats", title: "Performer stats (Insights)",
+                href: "/goonstats?tab=performers", className: "gu-results-stats", title: "Performer stats",
                 onClick: function (e) {
                     if (e.metaKey || e.ctrlKey) return;
                     e.preventDefault();
-                    window.GoonUI.navigate("/insights?tab=performers");
+                    window.GoonUI.navigate("/goonstats?tab=performers");
                 }
             }, "Stats") : null
         );

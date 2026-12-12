@@ -127,6 +127,7 @@
         h("button", { type: "button", className: "btn btn-secondary btn-sm" + (on ? " active" : ""),
           onClick: () => G.watch.toggle(d.id, d.title || f.basename).catch((e) => G.alertLine(e.message)) },
           G.icon(on ? "check" : "clock", 14), on ? " Watch later" : " Watch later"),
+        h(G.ui.QueryButton, { kind: "scene", text: G.sceneQueryText(d) }),
         d.details ? h("button", { type: "button", className: "btn btn-link btn-sm", onClick: () => setMore(!more) }, more ? "Hide details" : "Details") : null),
       more && d.details ? h("p", { className: "gu-scene-details" }, d.details) : null,
       d.performers.length ? h("div", { className: "gu-scene-perfs" }, d.performers.map((p) =>
@@ -139,16 +140,23 @@
   // The "File info" section: our buttons switch Stash's own (hidden) tabs.
   const SUBS = [["scene-file-info-panel", "File info"], ["scene-markers-panel", "Markers"], ["scene-queue-panel", "Queue"], ["scene-edit-panel", "Edit"]];
   function stashTab(key) { return document.querySelector(`.scene-tabs .nav-link[data-rb-event-key="${key}"]`); }
-  function Tabs() {
+  // Closed by default; a click on "File info" opens or closes it (the tabs inside it too).
+  function Tabs(props) {
     const [, force] = React.useState(0);
+    const [open, setOpen] = React.useState(false);
+    React.useEffect(() => { setOpen(false); }, [props.id]);
     React.useEffect(() => {
+      document.documentElement.classList.toggle("gu-scene-closed", !open);
       const t = setInterval(() => force((n) => n + 1), 600);
       return () => clearInterval(t);
-    }, []);
+    }, [open]);
     const active = (document.querySelector(".scene-tabs .nav-link.active") || {}).dataset;
     const act = active && active.rbEventKey;
-    return h("div", { className: "gu-tabs gu-scene-tabs" }, SUBS.filter(([k]) => stashTab(k)).map(([k, label]) =>
-      h("button", { key: k, type: "button", className: "gu-tab" + (act === k ? " gu-tab-on" : ""), onClick: () => { const a = stashTab(k); if (a) a.click(); force((n) => n + 1); } }, label)));
+    return h("div", { className: "gu-scene-sec" + (open ? " open" : "") },
+      h("button", { type: "button", className: "gu-scene-toggle", onClick: () => setOpen(!open), "aria-expanded": open },
+        G.icon("chevRight", 16), h("span", null, "File info"), h("span", { className: "gu-muted" }, "Markers · Queue · Edit")),
+      open ? h("div", { className: "gu-tabs gu-scene-tabs" }, SUBS.filter(([k]) => stashTab(k)).map(([k, label]) =>
+        h("button", { key: k, type: "button", className: "gu-tab" + (act === k ? " gu-tab-on" : ""), onClick: () => { const a = stashTab(k); if (a) a.click(); force((n) => n + 1); } }, label))) : null);
   }
 
   // ------------------------------------------------------------- similar --
@@ -209,7 +217,7 @@
     if (shown !== id) {
       shown = id;
       G.mount(info, Info, { id, key: id });
-      G.mount(sec, Tabs, {});
+      G.mount(sec, Tabs, { id });
       G.mount(sim, Similar, { id, key: id });
       const fi = stashTab("scene-file-info-panel");
       if (fi && !fi.classList.contains("active")) fi.click();

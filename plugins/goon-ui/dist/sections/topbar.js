@@ -1,6 +1,6 @@
 /*
  * Goon UI - top bar: page buttons with icons, Orientation dropdown, SFW switch,
- * Insights (in place of Stash's statistics icon) and the tasks icon (beside the cog).
+ * Stats (/goonstats, in place of Stash's statistics icon) and the tasks icon (beside the cog).
  * Also SFW mode itself: html.gu-sfw hides every picture (CSS) and pauses video; Esc flips it.
  *
  * SFW is saved in /plugins/data/global/sfw.json (shared by every device); this browser keeps
@@ -125,8 +125,8 @@
   }
 
   function InsightsIcon() {
-    return h("a", { href: "/insights", className: "gu-insights-icon", title: "Insights",
-      onClick: (e) => { e.preventDefault(); G.navigate("/insights"); } }, G.icon("chart", 18));
+    return h("a", { href: "/goonstats", className: "gu-insights-icon", title: "Stats",
+      onClick: (e) => { e.preventDefault(); G.navigate("/goonstats"); } }, G.icon("chart", 18));
   }
 
   // ------------------------------------------------------------ placement --
