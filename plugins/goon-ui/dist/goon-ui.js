@@ -269,6 +269,55 @@
     return { open, setOpen, ref };
   }
 
+
+  // ⓘ button + pop-out drawn at page level (cards clip their own overflow). Clicks never reach
+  // the card's link. render() is called only while open, so data can load lazily.
+  function InfoButton(props) {
+    const [pos, setPos] = React.useState(null);
+    const btn = React.useRef(null), box = React.useRef(null);
+    const close = () => setPos(null);
+    React.useEffect(() => {
+      if (!pos) return undefined;
+      const onDown = (e) => { if (box.current && !box.current.contains(e.target) && btn.current && !btn.current.contains(e.target)) close(); };
+      const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+      document.addEventListener("mousedown", onDown, true);
+      document.addEventListener("touchstart", onDown, true);
+      window.addEventListener("keydown", onKey, true);
+      window.addEventListener("scroll", close, true);
+      return () => {
+        document.removeEventListener("mousedown", onDown, true);
+        document.removeEventListener("touchstart", onDown, true);
+        window.removeEventListener("keydown", onKey, true);
+        window.removeEventListener("scroll", close, true);
+      };
+    }, [!!pos]);
+    const open = (e) => {
+      e.preventDefault(); e.stopPropagation();
+      if (pos) return close();
+      const r = btn.current.getBoundingClientRect();
+      const w = Math.min(320, window.innerWidth - 16);
+      const left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+      const below = r.bottom + 8, above = window.innerHeight - r.top + 8;
+      setPos(r.bottom < window.innerHeight * 0.55 ? { left, top: below, width: w } : { left, bottom: above, width: w });
+    };
+    const stop = (e) => { e.stopPropagation(); };
+    return h(React.Fragment, null,
+      h("button", { type: "button", ref: btn, className: "gu-info-btn" + (pos ? " gu-info-btn--on" : ""), title: props.label || "More information",
+        onClick: open, onMouseDown: stop, onTouchStart: stop }, icon("info", props.size || 15)),
+      pos ? api.ReactDOM.createPortal(h("div", { ref: box, className: "gu-pop gu-info-pop", style: pos, onClick: stop },
+        props.title ? h("div", { className: "gu-info-title" }, props.title) : null,
+        props.render ? props.render(close) : props.children), document.body) : null);
+  }
+  // A label / value grid for pop-outs and panels; rows with an empty value are left out.
+  function Facts(props) {
+    const rows = (props.rows || []).filter((r) => r && r[1] != null && r[1] !== "" && !(Array.isArray(r[1]) && !r[1].length));
+    return h("dl", { className: "gu-facts" }, rows.map((r, i) => h(React.Fragment, { key: i },
+      h("dt", null, r[0]), h("dd", null, r[1]))));
+  }
+  function Link(props) {
+    return h("a", Object.assign({}, props, { onClick: (e) => { if (e.metaKey || e.ctrlKey || e.button === 1) return; e.preventDefault(); e.stopPropagation(); if (props.onNav) props.onNav(); navigate(props.href); } }), props.children);
+  }
+
   // Query button + pop-up with the three ticks (same identifiers as Goon Cleanup).
   const QUERY_SETS = {
     performer: [["60", "Find scenes"], ["61", "Find new scenes"], ["62", "Update performer card"]],
@@ -353,7 +402,7 @@
     onOptions: (fn) => optionListeners.push(fn), DEFAULTS,
     readLS, writeLS, isPhone, alertLine, rate,
     fmt: { duration: fmtDuration, hours: fmtHours, size: fmtSize, age, cmToFtIn, date: fmtDate },
-    ui: { Stars, Modal, usePopover, QueryButton },
+    ui: { Stars, Modal, usePopover, QueryButton, InfoButton, Facts, Link },
     watch: { toggle: toggleWatch, use: useWatch, has: (id) => watchIds.has(String(id)) },
   });
   Object.defineProperty(G, "options", { get: () => options, configurable: true });

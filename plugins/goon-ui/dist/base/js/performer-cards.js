@@ -110,9 +110,7 @@
         return parts.length ? h("div", { className: "gu-performer-facts" }, parts) : null;
     }
 
-    api.patch.instead("PerformerCard.Details", safe(function (props, renderOriginal) {
-        return h(React.Fragment, null, facts(props.performer || {}), renderOriginal());
-    }));
+    // Goon UI: facts line, rating label and footer pills are replaced in sections/cards.js.
 
     /* ── Rating: ★ 4.5 after the name (replaces Stash's banner) ────── */
 
@@ -121,19 +119,6 @@
         if (typeof rating100 !== "number" || rating100 <= 0) return null;
         return (Math.round(rating100 / 10) / 2).toString();
     }
-
-    api.patch.instead("PerformerCard.Title", safe(function (props, renderOriginal) {
-        var original = renderOriginal();
-        var label = ratingLabel((props.performer || {}).rating100);
-        if (!label) return original;
-        var rating = h("span", { key: "gu-rating", className: "gu-rating", title: "Rating" }, label);
-        // Stash's title is a <div> holding the name; add the rating inside
-        // it so it sits on the same line.
-        if (original && original.props && React.isValidElement(original)) {
-            return React.cloneElement(original, null, original.props.children, rating);
-        }
-        return h(React.Fragment, null, original, rating);
-    }));
 
     /* ── Gallery count ────────────────────────────────────────────── */
     // Shown straight after the scene count (placed by CSS), and like
@@ -176,22 +161,4 @@
     // components that other files register, each given the performer.
     // With none registered, the career pill stands on its own.
 
-    api.patch.instead("PerformerCard.Popovers", safe(function (props, renderOriginal) {
-        var performer = props.performer || {};
-        var career = careerLabel(performer);
-        var extras = (C.performerPills || []).map(function (Pill, i) {
-            return h(Pill, { key: "pill-" + i, performer: performer });
-        });
-        // Our footer is drawn: rules that style a card once it has one
-        // test this class on <html> rather than a slow :has() (sticky.js)
-        var root = document.documentElement;
-        if (!root.classList.contains("gu-pc-on")) root.classList.add("gu-pc-on");
-        return h("div", { className: "gu-card-footer" },
-            h("div", { className: "gu-performer-pills" },
-                career ? h("span", { className: "gu-pill gu-pill--career", title: "Career" }, career) : null,
-                extras
-            ),
-            h("div", { className: "gu-card-extras" }, renderOriginal(), galleryCount(performer))
-        );
-    }));
 })();

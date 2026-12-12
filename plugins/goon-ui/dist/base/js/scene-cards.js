@@ -39,13 +39,17 @@
     // up with order:-1 in cards.css — nothing React owns is moved),
     // the performers under it, then Stash's own details (synopsis;
     // its date is hidden by CSS).
-    api.patch.instead("SceneCard.Details", safe(function (props, renderOriginal) {
+    // Goon UI: under the title only the performers and a duration pill
+    // (title + ⓘ is drawn in the GridCard patch below). Stash's own details
+    // (synopsis) are left out.
+    api.patch.instead("SceneCard.Details", safe(function (props) {
         var scene = props.scene || {};
         var isPhone = C.useIsPhone();
-        return h(React.Fragment, null,
-            C.topLine(scene.studio, formatDate(scene.date)),
+        var file = (scene.files || [])[0] || {};
+        var G = window.GoonUI;
+        return h("div", { className: "gu-sc-line" },
             C.names(scene.performers, isPhone),
-            renderOriginal()
+            file.duration ? h("span", { className: "gu-dur-pill" }, G.fmt.duration(file.duration)) : null
         );
     }));
 
@@ -91,17 +95,16 @@
             return original.apply(null, args);
         }
         try {
-            var tags = pills(scene.tags, MAX_TAGS, "tag", "/tags/");
-            // The tag and performer counts stay hidden (the card shows
-            // both in full), so the badge is drawn only when one of the
-            // others will show.
+            var G = window.GoonUI;
             var hasCounts = (scene.groups || []).length || (scene.scene_markers || []).length ||
                 scene.o_counter || (scene.galleries || []).length || scene.organized;
             var next = Object.assign({}, props, {
+                title: h(React.Fragment, null, props.title,
+                    G.cards && G.cards.SceneInfo ? h(G.cards.SceneInfo, { scene: scene }) : null),
                 overlays: h(React.Fragment, null, props.overlays,
-                    hasCounts ? C.thumbCounts(props.popovers) : null),
-                // Drawn even with no tags: empty, it only closes the card.
-                popovers: h("div", { className: "gu-card-footer" }, tags)
+                    hasCounts ? C.thumbCounts(props.popovers) : null,
+                    G.cards && G.cards.SceneMenu ? h(G.cards.SceneMenu, { scene: scene }) : null),
+                popovers: null
             });
             return original.apply(null, [next].concat(args.slice(1)));
         } catch (e) {

@@ -1,0 +1,200 @@
+/*
+ * Goon UI - card changes on top of the base cards:
+ *   Scene      title + ⓘ, performers and duration; ⋮ menu (desktop, on hover): 5 stars + Watch later
+ *   Performer  name + ⓘ, then scene count · age; pop-out: plays, O's, ethnicity, country, height,
+ *              measurements, birthday, ratings (read-only), Query
+ *   Tag        name + ⓘ, scene count; pop-out: description, parents / sub-tags, plays, O's
+ *   Studio     name + ⓘ, scene count · performer count; pop-out: rating, performers,
+ *              parent / sub-studios, Query
+ */
+(function () {
+  "use strict";
+  const G = window.GoonUI, api = window.PluginApi;
+  if (!G || !G.ui || !api || !api.patch) return;
+  const React = api.React, h = React.createElement;
+  const { InfoButton, Facts, Stars, Link } = G.ui;
+  const C = G.cards || (G.cards = {});
+
+  function safe(fn, label) {
+    return function () {
+      const args = Array.prototype.slice.call(arguments);
+      const original = args[args.length - 1];
+      try { return fn.apply(null, args); } catch (e) {
+        console.warn("[Goon UI] " + label + " failed, using Stash's default", e);
+        return original.apply(null, args.slice(0, -1));
+      }
+    };
+  }
+  function useLazy(load, deps) {
+    const [d, set] = React.useState(null);
+    React.useEffect(() => { let ok = true; load().then((r) => ok && set(r)).catch(() => ok && set({})); return () => { ok = false; }; }, deps || []);
+    return d;
+  }
+  const links = (items, base, max) => {
+    if (!items || !items.length) return null;
+    const shown = items.slice(0, max || 12);
+    return h("span", { className: "gu-linklist" }, shown.map((x, i) => h(React.Fragment, { key: x.id },
+      i ? ", " : null, h(Link, { href: base + x.id }, x.name))), items.length > shown.length ? ` +${items.length - shown.length}` : null);
+  };
+  const genderName = { FEMALE: "Female", MALE: "Male", TRANSGENDER_FEMALE: "Trans female", TRANSGENDER_MALE: "Trans male", INTERSEX: "Intersex", NON_BINARY: "Non-binary" };
+
+  // ------------------------------------------------------------------- scene --
+  function SceneInfo(props) {
+    const s = props.scene || {};
+    const file = (s.files || [])[0] || {};
+    return h(InfoButton, { title: s.title || file.basename || "Scene", render: () => h(Facts, { rows: [
+      ["Performers", links(s.performers, "/performers/")],
+      ["Date", G.fmt.date(s.date)],
+      ["Studio", s.studio ? h(Link, { href: "/studios/" + s.studio.id }, s.studio.name) : null],
+      ["Rating", s.rating100 ? h(Stars, { value: s.rating100, size: 13 }) : "Not rated"],
+      ["Tags", links(s.tags, "/tags/", 20)],
+      ["Organized", s.organized ? "Yes" : "No"],
+      ["Length", file.duration ? G.fmt.duration(file.duration) : null],
+      ["Plays / O's", `${s.play_count || 0} / ${s.o_counter || 0}`],
+    ] }) });
+  }
+
+  function SceneMenu(props) {
+    const s = props.scene || {};
+    const pop = G.ui.usePopover();
+    const watch = G.watch.use();
+    const [rating, setRating] = React.useState(s.rating100);
+    React.useEffect(() => setRating(s.rating100), [s.rating100]);
+    if (G.isPhone()) return null;
+    const stop = (e) => { e.preventDefault(); e.stopPropagation(); };
+    const on = watch.has(String(s.id));
+    return h("div", { className: "gu-sc-menu" + (pop.open ? " gu-sc-menu--open" : ""), ref: pop.ref, onClick: stop },
+      h("button", { type: "button", className: "gu-sc-dots", title: "More", onClick: (e) => { stop(e); pop.setOpen(!pop.open); } }, G.icon("dots", 18)),
+      pop.open ? h("div", { className: "gu-pop gu-sc-pop" },
+        h("div", { className: "gu-sc-pop-row" }, h(Stars, { value: rating, size: 20, onChange: (r) => {
+          setRating(r);
+          G.rate("scene", s.id, r).catch((e) => G.alertLine(e.message));
+        } })),
+        h("button", { type: "button", className: "gu-sc-pop-item", onClick: (e) => {
+          stop(e);
+          G.watch.toggle(s.id, s.title || ((s.files || [])[0] || {}).basename).catch((er) => G.alertLine(er.message));
+          pop.setOpen(false);
+        } }, G.icon("clock", 18), h("span", null, on ? "Remove from Watch later" : "Watch later"))) : null);
+  }
+  C.SceneInfo = SceneInfo;
+  C.SceneMenu = SceneMenu;
+
+  // --------------------------------------------------------------- performer --
+  const PERF_Q = `query($id: ID!) { findPerformer(id: $id) { id name gender birthdate ethnicity country height_cm measurements o_counter scene_count rating100 custom_fields }
+    findScenes(scene_filter: {performers: {value: [$id], modifier: INCLUDES}}, filter: {per_page: -1}) { scenes { play_count } } }`;
+  function PerformerPop(props) {
+    const d = useLazy(() => G.gql(PERF_Q, { id: props.id }, { raw: true }), [props.id]);
+    if (!d) return h("div", { className: "gu-muted" }, "Loading…");
+    const p = d.findPerformer || {};
+    const plays = ((d.findScenes && d.findScenes.scenes) || []).reduce((a, x) => a + (x.play_count || 0), 0);
+    return h(React.Fragment, null,
+      h(Facts, { rows: [
+        ["Plays", plays], ["O's", p.o_counter || 0],
+        ["Gender", genderName[p.gender]], ["Ethnicity", p.ethnicity], ["Country", p.country],
+        ["Height", p.height_cm ? `${p.height_cm} cm · ${G.fmt.cmToFtIn(p.height_cm)}` : null],
+        ["Measurements", p.measurements],
+        ["Birthday", p.birthdate ? `${G.fmt.date(p.birthdate)} (${G.fmt.age(p.birthdate)})` : null],
+        ["Rating", p.rating100 ? h(Stars, { value: p.rating100, size: 13 }) : "Not rated"],
+      ] }),
+      G.ratings ? h(G.ratings.Summary, { custom: p.custom_fields }) : null,
+      h("div", { className: "gu-info-actions" }, h(G.ui.QueryButton, { kind: "performer", text: p.name })));
+  }
+
+  api.patch.instead("PerformerCard.Title", safe(function (props, original) {
+    const p = props.performer || {};
+    return h("div", { className: "gu-card-title" }, h("span", { className: "gu-card-name" }, p.name),
+      h(InfoButton, { title: p.name, render: () => h(PerformerPop, { id: p.id }) }));
+  }, "performer card title"));
+  api.patch.instead("PerformerCard.Details", safe(function (props) {
+    const p = props.performer || {};
+    const a = G.fmt.age(p.birthdate);
+    return h("div", { className: "gu-card-sub" },
+      h("span", null, `${p.scene_count || 0} scene${p.scene_count === 1 ? "" : "s"}`),
+      a != null ? h("span", null, ` · ${a}`) : null);
+  }, "performer card details"));
+  api.patch.instead("PerformerCard.Popovers", function () { return null; });
+
+  // --------------------------------------------------------------------- tag --
+  const TAG_Q = `query($id: ID!) { findTag(id: $id) { id name description scene_count parents { id name } children { id name } }
+    findScenes(scene_filter: {tags: {value: [$id], modifier: INCLUDES, depth: 0}}, filter: {per_page: -1}) { scenes { play_count o_counter } } }`;
+  function TagPop(props) {
+    const d = useLazy(() => G.gql(TAG_Q, { id: props.id }, { raw: true }), [props.id]);
+    if (!d) return h("div", { className: "gu-muted" }, "Loading…");
+    const t = d.findTag || {};
+    const sc = (d.findScenes && d.findScenes.scenes) || [];
+    return h(React.Fragment, null,
+      t.description ? h("p", { className: "gu-info-desc" }, t.description) : null,
+      h(Facts, { rows: [
+        ["Parents", links(t.parents, "/tags/")], ["Sub-tags", links(t.children, "/tags/", 20)],
+        ["Plays", sc.reduce((a, x) => a + (x.play_count || 0), 0)], ["O's", sc.reduce((a, x) => a + (x.o_counter || 0), 0)],
+      ] }));
+  }
+  api.patch.instead("TagCard.Title", safe(function (props) {
+    const t = props.tag || {};
+    return h("div", { className: "gu-card-title" }, h("span", { className: "gu-card-name" }, t.name),
+      h(InfoButton, { title: t.name, render: () => h(TagPop, { id: t.id }) }));
+  }, "tag card title"));
+  api.patch.instead("TagCard.Details", safe(function (props) {
+    const t = props.tag || {};
+    return h("div", { className: "gu-card-sub" }, `${t.scene_count || 0} scene${t.scene_count === 1 ? "" : "s"}`);
+  }, "tag card details"));
+  api.patch.instead("TagCard.Popovers", function () { return null; });
+
+  // ------------------------------------------------------------------ studio --
+  const STUDIO_Q = `query($id: ID!) { findStudio(id: $id) { id name rating100 scene_count performer_count parent_studio { id name } child_studios { id name } }
+    findPerformers(performer_filter: {studios: {value: [$id], modifier: INCLUDES}}, filter: {per_page: 15, sort: "scenes_count", direction: DESC}) { count performers { id name } } }`;
+  function StudioPop(props) {
+    const d = useLazy(() => G.gql(STUDIO_Q, { id: props.id }, { raw: true }), [props.id]);
+    if (!d) return h("div", { className: "gu-muted" }, "Loading…");
+    const s = d.findStudio || {};
+    const ps = d.findPerformers || { performers: [], count: 0 };
+    return h(React.Fragment, null,
+      h(Facts, { rows: [
+        ["Rating", s.rating100 ? h(Stars, { value: s.rating100, size: 13 }) : "Not rated"],
+        ["Performers", ps.count ? h("span", null, links(ps.performers, "/performers/", 15), ps.count > ps.performers.length ? ` (${ps.count} in all)` : null) : null],
+        ["Parent", s.parent_studio ? h(Link, { href: "/studios/" + s.parent_studio.id }, s.parent_studio.name) : null],
+        ["Sub-studios", links(s.child_studios, "/studios/")],
+      ] }),
+      h("div", { className: "gu-info-actions" }, h(G.ui.QueryButton, { kind: "studio", text: s.name })));
+  }
+  function StudioTitle(props) {
+    const s = props.studio || {};
+    return h("div", { className: "gu-card-title" }, h("span", { className: "gu-card-name" }, s.name),
+      h(InfoButton, { title: s.name, render: () => h(StudioPop, { id: s.id }) }));
+  }
+  function StudioSub(props) {
+    const s = props.studio || {};
+    return h("div", { className: "gu-card-sub" }, `${s.scene_count || 0} scene${s.scene_count === 1 ? "" : "s"}`,
+      s.performer_count != null ? ` · ${s.performer_count} performer${s.performer_count === 1 ? "" : "s"}` : "");
+  }
+  // StudioCard has no Title/Details slots: remember each studio as its card renders, then
+  // change the GridCard it draws (found by the card's link, /studios/<id>).
+  const studios = new Map();
+  api.patch.instead("StudioCard", function () {
+    const args = Array.prototype.slice.call(arguments);
+    const original = args.pop();
+    const p = args[0] || {};
+    if (p.studio && p.studio.id) studios.set(String(p.studio.id), p.studio);
+    return original.apply(null, args);
+  });
+  api.patch.instead("GridCard", function () {
+    const args = Array.prototype.slice.call(arguments);
+    const original = args.pop();
+    const props = args[0] || {};
+    if (!/\bstudio-card\b/.test(props.className || "")) return original.apply(null, args);
+    try {
+      const m = String(props.url || props.link || "").match(/\/studios\/(\d+)/);
+      const studio = (m && studios.get(m[1])) || findStudio(props);
+      if (!studio) return original.apply(null, args);
+      const next = Object.assign({}, props, { title: h(StudioTitle, { studio }), details: h(StudioSub, { studio }), popovers: null });
+      return original.apply(null, [next].concat(args.slice(1)));
+    } catch (e) {
+      console.warn("[Goon UI] studio card failed, using Stash's default", e);
+      return original.apply(null, args);
+    }
+  });
+  function findStudio(props) {
+    const pick = (el) => el && el.props && (el.props.studio || pick(el.props.children && !Array.isArray(el.props.children) ? el.props.children : null));
+    return pick(props.details) || pick(props.overlays) || pick(props.thumbnail);
+  }
+})();

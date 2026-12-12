@@ -37,6 +37,8 @@ ui:
     - dist/sections/topbar.js
     - dist/sections/settings.js
     - dist/sections/tasks.js
+    - dist/sections/ratings.js
+    - dist/sections/cards.js
   css:
     - dist/base/css/tokens.css
     - dist/base/css/themes.css
@@ -67,3 +69,4 @@ ui:
     - dist/base/css/focus.css
     - dist/goon-ui.css
     - dist/sections/tasks.css
+    - dist/sections/cards.css
