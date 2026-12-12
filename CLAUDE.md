@@ -54,8 +54,8 @@ plugins/goon-<name>/
 - The version lives ONLY in `goon-<name>.yml` (code that needs it reads the yml).
 - Numbering: MAJOR.MINOR.PATCH. All plugins started at **1.0.0** (switchover, 2026-12-09;
   fixes made while the switchover is being verified stay 1.0.0 - counting starts after that).
-  Exception (user's choice, 2026-12-12): Goon UI started at **0.0.1** and counts up from there
-  by the same rules.
+  Exception (user's choice, 2026-12-12): Goon UI started at **0.0.1**, counted up to 0.0.6,
+  then went to **1.0.0** on 2026-12-12 (user's choice) and counts up from there by the same rules.
   - Every release is a PATCH bump (1.0.1, 1.0.2, ...), whatever it changes - new
     features and removed settings included.
   - MINOR (1.1.0) or MAJOR (2.0.0) only when the user says so (they decide when a set of
