@@ -1,0 +1,335 @@
+/* ───────────────────────────────────────────────────────────────────
+   Sticky — Settings
+
+   Settings was the one area the theme had never touched, so it still
+   showed Bootstrap's defaults: #007bff tabs, toggles and buttons, and
+   flat #30404d cards with pure-black 1px dividers. Everything here
+   swaps those for the same surfaces, radii and translucent-white
+   states the rest of the theme uses. No element is moved or rebuilt —
+   this file only repaints what Stash already draws.
+   ─────────────────────────────────────────────────────────────────── */
+
+/* ── Where the page sits ──────────────────────────────────────────
+   Stash fixes the settings menu to the left edge, then pushes the
+   content column right by the menu's two grid columns to clear it.
+   Because the menu is out of the flow, that push is applied on top of
+   a column that already starts at the container's left edge, so the
+   780px content block ends up roughly 100px right of the middle of
+   the window while every other page in the theme is centred on it.
+   Dropping the push lets Stash's own .mx-auto centre the block on the
+   window. Only from 1280px up, where the 780px block clears the fixed
+   menu with room to spare; below that the push is still doing real
+   work and is left alone. */
+@media (min-width: 1280px) {
+    #settings-container {
+        margin-left: 0 !important;
+    }
+}
+/* Bootstrap gives every column position:relative, so once the content
+   column starts at the container's left edge it is a positioned box
+   sitting after the fixed menu in the markup — and with neither
+   carrying a z-index, the later one wins and swallows every click
+   aimed at Tasks, Library, Interface and the rest. Lifting the menu
+   puts it back on top. Above 1280px the 780px content block starts
+   clear of the menu, so nothing visible overlaps; the two only meet
+   at 1200px and below, where the column's own offset is left in
+   place. */
+#settings-menu-container {
+    z-index: 3;
+}
+
+/* ── The left-hand menu ───────────────────────────────────────────
+   Bootstrap's nav-pills paint the current tab solid #007bff. Use the
+   same translucent-white pill the navbar uses for the current page,
+   so "where am I" looks the same in both places. */
+#settings-menu-container .nav-pills .nav-link {
+    border-radius: var(--radius-sm);
+    color: var(--text-muted);
+    padding: 0.45rem 0.8rem;
+    transition: background-color var(--ease), color var(--ease);
+}
+#settings-menu-container .nav-pills .nav-link:hover {
+    background-color: var(--pill-hover);
+    color: var(--text);
+}
+#settings-menu-container .nav-pills .nav-link.active,
+#settings-menu-container .nav-pills .show > .nav-link {
+    background-color: var(--pill-active);
+    color: var(--text);
+    font-weight: 600;
+}
+#settings-menu-container .advanced-switch {
+    color: var(--text-muted);
+    padding: 0.75rem 0.8rem 0;
+}
+#settings-menu-container hr {
+    border-top-color: var(--border);
+}
+
+/* ── Section headings ─────────────────────────────────────────────
+   "Basic Settings", "Scene View" and the rest were Bootstrap's 2rem
+   h1. Bring them to the weight and size the theme uses elsewhere. */
+.setting-section h1 {
+    font-size: 1.6rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    margin-bottom: 0.8rem;
+}
+.setting-section .sub-heading,
+#setting-dialog .sub-heading {
+    color: var(--text-muted);
+}
+
+/* ── The cards each group of settings sits in ─────────────────────
+   Same faint-white-over-blue surface, hairline and 12px corner as a
+   scene card, instead of the flat grey block. */
+.setting-section .card,
+#settings-container .card,
+#setting-dialog .card {
+    background-color: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--card-radius);
+    overflow: hidden;
+}
+
+/* Rows inside a card: Stash separates them with solid black, which
+   reads as a gap cut through the card. A hairline reads as a fold. */
+.setting-section .setting:not(:last-child),
+.setting-section .setting-group:not(:last-child) {
+    border-bottom: 1px solid var(--border);
+}
+.setting-section .setting h3 {
+    font-size: 1.05rem;
+    font-weight: 600;
+}
+.setting-section .setting .sub-heading,
+.setting-section .setting > div:first-child > div:not(.value) {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+}
+.setting-section .setting .value {
+    color: var(--text-muted);
+}
+.setting-section .setting-group-collapse-button {
+    color: var(--text-muted);
+}
+
+/* ── Sticky first in Plugins ──────────────────────────────────────
+   Done in theme-colours.js, not here: finding Sticky's group with
+   :has() made every change anywhere on any page cost ~14ms of
+   restyling (the churn test), even pages far from Settings. */
+
+/* ── Phone tab bar chips (nav-tabbar.js) ──────────────────────────
+   Every page in the menu as a chip; the four in the bar are filled
+   and numbered in their order. */
+.gu-tabpick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.6rem;
+}
+.gu-tabpick__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    max-width: 100%;
+    min-width: 0;
+    padding: 0.35rem 0.85rem;
+    border: 1px solid var(--chip-border);
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    font-weight: 500;
+    line-height: 1.3;
+    cursor: pointer;
+    transition: color var(--ease), background-color var(--ease), border-color var(--ease);
+}
+.gu-tabpick__chip:hover {
+    color: var(--text);
+    border-color: rgba(255, 255, 255, 0.3);
+}
+.gu-tabpick__chip[aria-pressed="true"] {
+    background: var(--pill-active);
+    border-color: transparent;
+    color: var(--text);
+}
+.gu-tabpick__label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.gu-tabpick__num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.92);
+    color: var(--bg-0);
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+/* Pages the bar can't take, and ones no longer in the menu */
+.gu-tabpick__chip--fixed,
+.gu-tabpick__chip--gone {
+    border-style: dashed;
+    opacity: 0.6;
+}
+.gu-tabpick__note {
+    margin-top: 0.5rem;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+}
+
+/* ── Page order: the drag list (menu-order.js) ────────────────────
+   Settings → Interface → Menu items. Each row: a grip to drag by, lined
+   up with the "Menu items" heading, then Stash's own on/off row or a
+   plugin page's name. The lifted row floats above the rest; the others
+   slide aside (the motion itself is set from the script). */
+.gu-order {
+    display: flex;
+    flex-direction: column;
+    padding-left: 16px;            /* the heading's own inset */
+}
+.gu-order__list {
+    display: flex;
+    flex-direction: column;
+}
+.gu-order__row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    border-radius: 0.8rem;
+    background: transparent;
+    will-change: transform;
+}
+.gu-order__row.is-lifted {
+    z-index: 2;
+    background: var(--surface-solid);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+.gu-order__body {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.gu-order__body > .setting {
+    border: 0 !important;
+}
+/* Plugin pages and Home: name on the left, like Stash's own rows
+   (Stash right-aligns a setting's last column, which these have none
+   of — hence the explicit left). */
+.gu-order__plugin,
+.gu-order__plugin > div:first-child {
+    text-align: left !important;
+}
+.gu-order__plugin .sub-heading {
+    color: var(--text-muted);
+}
+/* Home: always first, can't be hidden or moved. Its name and note
+   take the same grey as a setting's description; its icon (the one the
+   phone bar uses) stands where the grip would be. */
+.gu-order__row--fixed .gu-order__plugin {
+    padding-top: 0.6rem !important;
+    padding-bottom: 0.6rem !important;
+}
+.gu-order__row--fixed h3,
+.gu-order__row--fixed .sub-heading {
+    color: var(--text-muted) !important;
+}
+.gu-order__grip {
+    flex: 0 0 auto;
+    width: 1.3rem;
+    height: 2.2rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0.4rem;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: grab;
+    touch-action: none;            /* a finger drags the row, not the page */
+}
+.gu-order__grip:hover,
+.gu-order__row.is-lifted .gu-order__grip {
+    color: var(--text);
+}
+.gu-order__home-icon {
+    display: flex;
+    align-items: center;
+    cursor: default;
+}
+/* The house the phone bar uses for Home, drawn at the grips' size.
+   Its outline is thinner than the dots, so it's a touch larger to
+   carry the same weight beside them. */
+.gu-order__home-icon::before {
+    width: 1.15rem !important;
+    height: 1.15rem !important;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 10.6 12 3.8l8.5 6.8'/%3E%3Cpath d='M5.8 9v9.7A1.8 1.8 0 0 0 7.6 20.5h8.8a1.8 1.8 0 0 0 1.8-1.8V9'/%3E%3Cpath d='M10 20.5v-4.7a2 2 0 0 1 4 0v4.7'/%3E%3C/svg%3E") left center / contain no-repeat !important;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 10.6 12 3.8l8.5 6.8'/%3E%3Cpath d='M5.8 9v9.7A1.8 1.8 0 0 0 7.6 20.5h8.8a1.8 1.8 0 0 0 1.8-1.8V9'/%3E%3Cpath d='M10 20.5v-4.7a2 2 0 0 1 4 0v4.7'/%3E%3C/svg%3E") left center / contain no-repeat !important;
+}
+body.gu-order-dragging,
+body.gu-order-dragging * {
+    cursor: grabbing !important;
+    user-select: none !important;
+    -webkit-user-select: none !important;
+}
+/* Four dots, two by two */
+.gu-order__grip::before {
+    content: "";
+    display: block;
+    width: 1.05rem;
+    height: 1.05rem;
+    background-color: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='7' cy='7' r='2.6'/%3E%3Ccircle cx='17' cy='7' r='2.6'/%3E%3Ccircle cx='7' cy='17' r='2.6'/%3E%3Ccircle cx='17' cy='17' r='2.6'/%3E%3C/svg%3E") left center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='7' cy='7' r='2.6'/%3E%3Ccircle cx='17' cy='7' r='2.6'/%3E%3Ccircle cx='7' cy='17' r='2.6'/%3E%3Ccircle cx='17' cy='17' r='2.6'/%3E%3C/svg%3E") left center / contain no-repeat;
+}
+.gu-order__note {
+    margin: 0.6rem 0 0.2rem;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+}
+
+/* "Forget" on a plugin page that isn't in the menu right now */
+.gu-order__forget {
+    margin-left: 0.5rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-muted);
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+}
+.gu-order__forget:hover {
+    color: var(--text);
+}
+
+/* Stash's Troubleshooting mode button (bottom left of the Settings
+   menu), relabelled "Troubleshoot mode". Its own text is sized away
+   and ours drawn after it; the button and what it does are Stash's. */
+.troubleshooting-mode-button .btn {
+    font-size: 0 !important;
+}
+.troubleshooting-mode-button .btn::after {
+    content: "Troubleshoot mode";
+    font-size: 0.875rem;         /* Bootstrap's small button text */
+    line-height: 1.5;
+}
+
+/* The Plugins folder option: the puzzle piece the menu shows for it,
+   in the grips' column, at the size and weight of Home's house */
+.gu-order__folder-icon {
+    display: flex;
+    align-items: center;
+    cursor: default;
+}
+.gu-order__folder-icon::before {
+    width: 1.15rem !important;
+    height: 1.15rem !important;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 3.5h5v3a2 2 0 1 0 4 0v-.5h2v5h-1a2 2 0 1 0 0 4h1v5h-5v-1a2 2 0 1 0-4 0v1h-5v-5h.5a2 2 0 1 0 0-4h-.5v-5h3z'/%3E%3C/svg%3E") left center / contain no-repeat !important;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 3.5h5v3a2 2 0 1 0 4 0v-.5h2v5h-1a2 2 0 1 0 0 4h1v5h-5v-1a2 2 0 1 0-4 0v1h-5v-5h.5a2 2 0 1 0 0-4h-.5v-5h3z'/%3E%3C/svg%3E") left center / contain no-repeat !important;
+}

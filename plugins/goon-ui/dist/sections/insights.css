@@ -1,0 +1,71 @@
+/* Goon UI - Insights (/insights). One hue for every chart; text stays in text colours. */
+.gu-in { max-width: 1400px; margin: 0 auto; padding: 1rem 1rem 3rem; }
+.gu-in-head { display: flex; align-items: center; justify-content: space-between; }
+.gu-in-head h2 { margin: 0; font-weight: 700; }
+.gu-in-loading { padding: 3rem 0; text-align: center; }
+.gu-in-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem; margin-top: 1rem; }
+.gu-in-card { background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.08); border-radius: 14px; padding: .9rem 1rem; min-width: 0; }
+.gu-in-card--wide { grid-column: 1 / -1; }
+.gu-in-card h6 { font-weight: 700; margin-bottom: .6rem; }
+.gu-in-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .75rem; }
+.gu-in-tiles--small { margin-top: .75rem; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.gu-in-tile { background: rgba(255,255,255,.05); border-radius: 12px; padding: .7rem .9rem; }
+.gu-in-tile-v { font-size: 1.5rem; font-weight: 700; line-height: 1.2; }
+.gu-in-tile-l { font-size: .78rem; opacity: .6; text-transform: uppercase; letter-spacing: .05em; }
+
+.gu-in-top { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .35rem; }
+.gu-in-top li { position: relative; display: flex; justify-content: space-between; gap: .75rem; font-size: .88rem; padding: .15rem .4rem; }
+.gu-in-top-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; z-index: 1; }
+.gu-in-top-val { flex: 0 0 auto; font-variant-numeric: tabular-nums; opacity: .8; z-index: 1; }
+.gu-in-top-bar { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: rgba(95,179,255,.16); }
+.gu-in-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+.gu-in-mini-h { font-size: .75rem; opacity: .6; text-transform: uppercase; letter-spacing: .05em; margin-bottom: .35rem; }
+
+.gu-in-chart { position: relative; }
+.gu-in-scroll { overflow-x: auto; }
+.gu-in-svg { display: block; overflow: visible; }
+.gu-in-grid line, .gu-in-svg .gu-in-grid { stroke: rgba(255,255,255,.07); stroke-width: 1; }
+.gu-in-base { stroke: rgba(255,255,255,.25); stroke-width: 1; }
+.gu-in-bar { fill: #5fb3ff; }
+.gu-in-svg g:hover .gu-in-bar { fill: #9fd0ff; }
+.gu-in-line { fill: none; stroke: #5fb3ff; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.gu-in-cross { stroke: rgba(255,255,255,.4); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.gu-in-axis { fill: currentColor; opacity: .55; font-size: 10px; }
+.gu-in-max { position: absolute; right: 0; top: -1.4rem; font-size: .72rem; }
+.gu-in-linefoot { font-size: .78rem; margin-top: .25rem; }
+.gu-in-cal { display: block; }
+.gu-in-tip { position: fixed; z-index: 1080; pointer-events: none; background: #111; border: 1px solid rgba(255,255,255,.15); border-radius: 6px;
+  padding: .25rem .5rem; font-size: .8rem; box-shadow: 0 6px 18px rgba(0,0,0,.5); white-space: nowrap; }
+.gu-in-subtabs { margin: 0 0 .75rem; }
+
+.gu-in-runs { display: flex; flex-direction: column; gap: .35rem; }
+.gu-in-run { display: grid; grid-template-columns: 230px 1fr 70px; align-items: center; gap: .75rem; font-size: .85rem; }
+.gu-in-run-bar { height: 10px; border-radius: 0 4px 4px 0; background: #5fb3ff; min-width: 4px; }
+.gu-in-run-n { text-align: right; opacity: .8; }
+
+.gu-in-list { list-style: none; margin: 0; padding: 0; font-size: .88rem; display: flex; flex-direction: column; gap: .2rem; }
+.gu-in-table { width: 100%; font-size: .86rem; border-collapse: collapse; }
+.gu-in-table th { font-weight: 600; opacity: .6; text-align: left; padding: .3rem .5rem; border-bottom: 1px solid rgba(255,255,255,.1); }
+.gu-in-table td { padding: .3rem .5rem; border-bottom: 1px solid rgba(255,255,255,.05); }
+.gu-in-pct { display: inline-block; width: 60px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.1); vertical-align: middle; overflow: hidden; }
+.gu-in-pct > span { display: block; height: 100%; background: #5fb3ff; }
+
+.gu-in-form { display: flex; flex-wrap: wrap; gap: .6rem; align-items: flex-end; margin-bottom: .5rem; }
+.gu-in-field { display: flex; flex-direction: column; gap: .2rem; margin: 0; font-size: .78rem; width: 110px; }
+.gu-in-field > span { opacity: .65; }
+.gu-in-field--wide { width: 240px; }
+.gu-in-hint { margin: .25rem 0 .5rem; }
+.gu-in-plist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .3rem; }
+.gu-in-prow { display: flex; align-items: center; gap: .75rem; font-size: .86rem; }
+.gu-in-prow a { display: inline-flex; align-items: center; gap: .5rem; font-weight: 600; color: inherit; min-width: 160px; }
+.gu-in-prow img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; object-position: top; }
+.gu-in-pick { list-style: none; margin: 0 0 .5rem; padding: 0; display: flex; flex-wrap: wrap; gap: .3rem; }
+.gu-in-pick button { border: 0; border-radius: 999px; padding: .15rem .6rem; background: rgba(255,255,255,.08); color: inherit; font-size: .82rem; }
+
+@media (max-width: 767.98px) {
+  .gu-in { padding: .5rem .5rem 5rem; }
+  .gu-in-grid { grid-template-columns: 1fr; }
+  .gu-in-run { grid-template-columns: 1fr 60px; }
+  .gu-in-run-d { grid-column: 1 / -1; }
+}
+.gu-in-status { display: flex; align-items: center; gap: .75rem; }

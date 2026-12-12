@@ -1,0 +1,170 @@
+/*
+ * Goon UI - home page: a plain grid of scenes, nothing else.
+ *
+ *   Page 1 starts with the recommended scenes (Settings > Goon UI > Home: 0, 4, 5 or 6):
+ *   a random tag from your 10 most played tags -> a random scene with that tag -> that scene
+ *   and the scenes most similar to it (Home's own weights, genders and "match to watched").
+ *   A single vertical line marks where they end. The rest come from the home filter (sort,
+ *   favourites, tags, Watch later, play count). The total per page includes the recommended
+ *   scenes. Random order and the recommended scenes stay the same while paging and coming
+ *   back; a fresh visit to Home (no page in the address) starts a new shuffle.
+ */
+(function () {
+  "use strict";
+  const G = window.GoonUI, api = window.PluginApi;
+  if (!G || !G.ui || !api) return;
+  const React = api.React, h = React.createElement;
+  const SS = "goon-ui.home";
+
+  const ss = {
+    get() { try { return JSON.parse(sessionStorage.getItem(SS)) || null; } catch (e) { return null; } },
+    set(v) { try { sessionStorage.setItem(SS, JSON.stringify(v)); } catch (e) { /* private mode */ } },
+  };
+
+  function pageFromUrl() { const p = Number(new URLSearchParams(location.search).get("p")); return p >= 1 ? Math.floor(p) : 1; }
+
+  function homeFilter(o) {
+    const parts = [];
+    if (o.favoritesOnly) parts.push({ performer_favorite: true });
+    if (o.includeTags && o.includeTags.length) parts.push({ tags: { value: o.includeTags, modifier: "INCLUDES", depth: 0 } });
+    if (o.excludeTags && o.excludeTags.length) parts.push({ tags: { value: o.excludeTags, modifier: "EXCLUDES", depth: 0 } });
+    const min = o.playMin === "" || o.playMin == null ? null : Number(o.playMin);
+    const max = o.playMax === "" || o.playMax == null ? null : Number(o.playMax);
+    if (min != null && max != null) parts.push({ play_count: { value: min, value2: max, modifier: "BETWEEN" } });
+    else if (min != null) parts.push({ play_count: { value: min - 1, modifier: "GREATER_THAN" } });
+    else if (max != null) parts.push({ play_count: { value: max + 1, modifier: "LESS_THAN" } });
+    let f = null;
+    parts.reverse().forEach((p) => { f = f ? Object.assign({}, p, { AND: f }) : p; });
+    return f;
+  }
+
+  const IDS_Q = `query($f: SceneFilterType, $ids: [ID!], $sort: String, $dir: SortDirectionEnum) {
+    findScenes(scene_filter: $f, ids: $ids, filter: {per_page: -1, sort: $sort, direction: $dir}) { scenes { id } } }`;
+  const BY_IDS_Q = `query($ids: [ID!]) { findScenes(ids: $ids, filter: {per_page: -1}) { scenes { ${G.SCENE_FIELDS} } } }`;
+
+  // The filtered list without the recommended scenes: ids in order, then this page's scenes.
+  async function slice(vars, skip, offset, n) {
+    const all = (await G.gql(IDS_Q, vars)).findScenes.scenes.map((x) => String(x.id)).filter((id) => !skip.has(id));
+    const ids = all.slice(offset, offset + n);
+    if (!ids.length) return { count: all.length, scenes: [] };
+    const got = (await G.gql(BY_IDS_Q, { ids }, { raw: true })).findScenes.scenes;
+    const by = new Map(got.map((x) => [String(x.id), x]));
+    return { count: all.length, scenes: ids.map((id) => by.get(id)).filter(Boolean) };
+  }
+
+  async function topTags() {
+    const d = await G.gql(`query { findScenes(scene_filter: {play_count: {value: 0, modifier: GREATER_THAN}}, filter: {per_page: -1}) { scenes { play_count tags { id } } } }`, null, { raw: true });
+    const n = {};
+    d.findScenes.scenes.forEach((s) => s.tags.forEach((t) => { n[t.id] = (n[t.id] || 0) + (s.play_count || 0); }));
+    return Object.keys(n).sort((a, b) => n[b] - n[a]).slice(0, 10);
+  }
+
+  async function recommend(o, count) {
+    if (!count) return [];
+    const tags = await topTags();
+    const q = `query($f: SceneFilterType) { findScenes(scene_filter: $f, filter: {per_page: 1, sort: "random_${Math.floor(Math.random() * 1e8)}"}) { scenes { ${G.SCENE_FIELDS} } } }`;
+    let seed = null;
+    for (let i = 0; i < 3 && !seed && tags.length; i++) {
+      const t = tags[Math.floor(Math.random() * tags.length)];
+      seed = (await G.gql(q, { f: { tags: { value: [t], modifier: "INCLUDES", depth: 0 } } })).findScenes.scenes[0];
+    }
+    if (!seed) seed = (await G.gql(q, { f: null })).findScenes.scenes[0];   // nothing played yet
+    if (!seed) return [];
+    const more = await G.similar.find(seed, { weights: o.weights, genders: o.genders, watched: o.watched }, { count: count - 1 });
+    return [seed].concat(more);
+  }
+
+  function Pager(props) {
+    const { page, pages, go } = props;
+    if (pages <= 1) return null;
+    const nums = [];
+    for (let p = Math.max(1, page - 2); p <= Math.min(pages, page + 2); p++) nums.push(p);
+    const btn = (p, label, dis) => h("button", { key: label + p, type: "button", className: "gu-hp-btn" + (p === page && label === p ? " on" : ""), disabled: dis, onClick: () => go(p) }, label);
+    return h("div", { className: "gu-hp" },
+      btn(page - 1, "‹", page <= 1),
+      nums[0] > 1 ? btn(1, 1) : null, nums[0] > 2 ? h("span", { key: "a", className: "gu-hp-gap" }, "…") : null,
+      nums.map((p) => btn(p, p)),
+      nums[nums.length - 1] < pages - 1 ? h("span", { key: "b", className: "gu-hp-gap" }, "…") : null,
+      nums[nums.length - 1] < pages ? btn(pages, pages) : null,
+      btn(page + 1, "›", page >= pages));
+  }
+
+  function Home() {
+    const all = G.useOptions();
+    const o = Object.assign({}, G.DEFAULTS.home, (all && all.home) || {});
+    const [page, setPage] = React.useState(pageFromUrl());
+    const [state, setState] = React.useState(() => {
+      const saved = ss.get();
+      // A fresh visit (no ?p=) starts a new shuffle; paging and coming back keep it.
+      if (saved && new URLSearchParams(location.search).has("p")) return saved;
+      return { seed: Math.floor(Math.random() * 1e8), rec: null };
+    });
+    const [data, setData] = React.useState(null);
+    const key = JSON.stringify(o);
+    React.useEffect(() => { ss.set(state); }, [state]);
+    React.useEffect(() => {
+      const onPop = () => setPage(pageFromUrl());
+      window.addEventListener("popstate", onPop);
+      return () => window.removeEventListener("popstate", onPop);
+    }, []);
+
+    // recommended (kept for this visit)
+    React.useEffect(() => {
+      if (state.rec && state.recKey === key) return;
+      let ok = true;
+      recommend(o, Number(o.recommended) || 0).then((r) => ok && setState((s) => Object.assign({}, s, { rec: r, recKey: key })))
+        .catch((e) => { console.warn("[Goon UI] recommended", e); ok && setState((s) => Object.assign({}, s, { rec: [], recKey: key })); });
+      return () => { ok = false; };
+    }, [key]);
+
+    // the filtered part of this page
+    React.useEffect(() => {
+      let ok = true;
+      setData(null);
+      if (Number(o.recommended) > 0 && !state.rec) return undefined;   // wait for them (they are left out below)
+      (async () => {
+        if (o.watchLaterOnly) await G.watch.ready();
+        const per = Math.max(8, Number(o.perPage) || 40);
+        const R = Math.min(Number(o.recommended) || 0, per);
+        const vars = { f: homeFilter(o), ids: o.watchLaterOnly ? G.watch.ids() : null,
+          sort: o.sort === "random" ? "random_" + state.seed : o.sort, dir: o.direction === "asc" ? "ASC" : "DESC" };
+        if (o.watchLaterOnly && !vars.ids.length) return { count: 0, scenes: [], per, R };
+        const offset = page === 1 ? 0 : (per - R) + (page - 2) * per;
+        const n = page === 1 ? per - R : per;
+        const skip = new Set(R ? (state.rec || []).map((x) => String(x.id)) : []);
+        const r = await slice(vars, skip, offset, n);
+        return Object.assign(r, { per, R });
+      })().then((r) => ok && setData(r)).catch((e) => { console.warn("[Goon UI] home", e); ok && setData({ count: 0, scenes: [], error: e.message }); });
+      return () => { ok = false; };
+    }, [key, page, state.seed, state.rec ? state.rec.map((x) => x.id).join() : ""]);
+
+    const go = (p) => {
+      const url = location.pathname + (p > 1 ? "?p=" + p : "?p=1");
+      window.history.pushState(window.history.state, "", url);
+      setPage(p);
+      window.scrollTo(0, 0);
+    };
+
+    const rec = page === 1 ? (state.rec || []) : [];
+    const rest = data ? data.scenes : [];
+    const pages = data ? Math.max(1, 1 + Math.ceil(Math.max(0, data.count - (data.per - data.R)) / data.per)) : 1;
+    const loading = !data || (page === 1 && Number(o.recommended) > 0 && !state.rec);
+
+    return h("div", { className: "gu-home" },
+      loading ? h("div", { className: "gu-home-grid gu-home-grid--loading" }, Array.from({ length: 12 }, (_, i) => h("div", { key: i, className: "gu-mini gu-mini--ghost" }, h("div", { className: "gu-mini-pic" }))))
+        : h("div", { className: "gu-home-grid" },
+          rec.map((s) => h(G.cards.Mini, { key: "r" + s.id, scene: s, className: "gu-home-rec" })),
+          rest.map((s, i) => h(G.cards.Mini, { key: s.id, scene: s, className: i === 0 && rec.length ? "gu-home-first" : "" }))),
+      data && data.error ? h("div", { className: "gu-muted" }, "Couldn't load scenes: " + data.error) : null,
+      data && !loading && !rec.length && !rest.length ? h("div", { className: "gu-home-empty gu-muted" }, "No scenes match the home filter (Settings > Goon UI > Home).") : null,
+      h(Pager, { page, pages, go }));
+  }
+
+  api.patch.instead("FrontPage", function () {
+    try { return h(Home); } catch (e) {
+      console.warn("[Goon UI] home page failed, using Stash's", e);
+      const args = Array.prototype.slice.call(arguments);
+      return args.pop().apply(null, args);
+    }
+  });
+})();

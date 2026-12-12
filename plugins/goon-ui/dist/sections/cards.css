@@ -1,0 +1,67 @@
+/* Goon UI - card changes (on top of dist/base/css/cards.css): more picture, less text. */
+
+/* ⓘ button and its pop-out */
+.gu-info-btn { background: none; border: 0; padding: 0 .15rem; margin-left: .3rem; color: inherit; opacity: .55; line-height: 1; vertical-align: middle; cursor: pointer; }
+.gu-info-btn:hover, .gu-info-btn--on { opacity: 1; }
+.gu-info-pop { position: fixed; max-height: min(70vh, 520px); overflow: auto; padding: .7rem .85rem; font-size: .85rem; z-index: 1080; }
+.gu-info-title { font-weight: 700; font-size: .95rem; margin-bottom: .45rem; line-height: 1.25; }
+.gu-info-desc { opacity: .8; margin: 0 0 .5rem; white-space: pre-line; }
+.gu-info-actions { margin-top: .6rem; display: flex; gap: .5rem; }
+.gu-facts { display: grid; grid-template-columns: auto 1fr; gap: .3rem .8rem; margin: 0; }
+.gu-facts dt { font-weight: 500; opacity: .55; white-space: nowrap; }
+.gu-facts dd { margin: 0; min-width: 0; }
+.gu-linklist a { color: inherit; text-decoration: underline; text-decoration-color: rgba(255,255,255,.3); }
+.gu-linklist a:hover { text-decoration-color: currentColor; }
+
+/* Scene card: title + ⓘ, then performers and a duration pill */
+.scene-card .gu-sc-line { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-width: 0; }
+.scene-card .gu-sc-line > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gu-dur-pill { flex: 0 0 auto; font-size: .75rem; font-weight: 600; padding: .05rem .45rem; border-radius: 4px; background: rgba(255,255,255,.12); }
+.scene-card .card-section-title, .scene-card .card-section > a > h5 { min-height: 0 !important; -webkit-line-clamp: 2; }
+.scene-card .scene-card__description, .scene-card .scene-card__details > p, .scene-card .gu-card-top { display: none !important; }
+.scene-card .scene-card__duration, .scene-card .overlay-duration { display: none !important; } /* duration lives in the pill */
+.scene-card .gu-card-footer { display: none !important; }
+
+/* ⋮ menu on the thumbnail, desktop only */
+.gu-sc-menu { position: absolute; top: .4rem; right: .4rem; z-index: 5; opacity: 0; transition: opacity .12s; }
+.scene-card:hover .gu-sc-menu, .gu-sc-menu--open { opacity: 1; }
+.gu-sc-dots { width: 32px; height: 32px; border-radius: 8px; border: 0; background: rgba(0,0,0,.55); color: #fff; display: inline-flex; align-items: center; justify-content: center; }
+.gu-sc-dots:hover { background: rgba(0,0,0,.8); }
+.gu-sc-pop { right: 0; top: calc(100% + 4px); min-width: 220px; display: flex; flex-direction: column; gap: .25rem; }
+.gu-sc-pop-row { padding: .45rem .6rem; border-radius: 8px; background: rgba(255,255,255,.04); }
+.gu-sc-pop-item { display: flex; align-items: center; gap: .6rem; padding: .5rem .6rem; border: 0; border-radius: 8px; background: rgba(255,255,255,.04); color: inherit; text-align: left; font-weight: 600; }
+.gu-sc-pop-item:hover { background: rgba(255,255,255,.12); }
+@media (max-width: 767.98px) { .gu-sc-menu { display: none; } }
+
+/* Performer / tag / studio cards: name + ⓘ, one short line */
+.gu-card-title { display: flex; align-items: center; justify-content: center; gap: .1rem; min-width: 0; }
+.gu-card-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gu-card-sub { text-align: center; font-size: .85rem; opacity: .7; }
+.performer-card .gu-performer-facts, .performer-card .card-popovers, .tag-card .card-popovers, .studio-card .card-popovers,
+.tag-card .tag-description, .tag-card .tag-parent-tags, .tag-card .tag-sub-tags, .studio-card .studio-parent-studios, .studio-card .studio-child-studios { display: none !important; }
+.performer-card .performer-card__age, .performer-card .performer-card__country { display: none !important; }
+
+/* read-only ratings in pop-outs */
+.gu-rsum { margin-top: .6rem; padding-top: .55rem; border-top: 1px solid rgba(255,255,255,.1); display: grid; grid-template-columns: 1fr 1fr; gap: .2rem .8rem; }
+.gu-rsum-title { font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: #f5c518; margin-bottom: .15rem; }
+.gu-rsum-row { display: flex; justify-content: space-between; gap: .4rem; font-size: .8rem; }
+.gu-rsum-final { grid-column: 1 / -1; font-size: .8rem; opacity: .75; margin-top: .25rem; }
+
+/* the ratings card */
+.gu-ratings-modal { width: min(620px, 100%); }
+.gu-rc-group { margin-top: .9rem; }
+.gu-rc-group-title { color: #f5c518; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding-bottom: .35rem; border-bottom: 1px solid rgba(245,197,24,.45); }
+.gu-rc-row { display: flex; justify-content: space-between; align-items: center; padding: .6rem 1.4rem; border-bottom: 1px solid rgba(255,255,255,.06); }
+.gu-rc-label { display: inline-flex; align-items: center; gap: .5rem; }
+.gu-rc-tip { opacity: .5; cursor: help; display: inline-flex; }
+.gu-rc-stars { display: inline-flex; align-items: center; gap: .5rem; }
+.gu-rc-stars .gu-star--on { filter: drop-shadow(0 0 4px rgba(245,197,24,.6)); }
+.gu-rc-clear { width: 18px; background: none; border: 0; color: inherit; opacity: .4; font-size: 1rem; }
+.gu-rc-clear:hover { opacity: .9; }
+.gu-rb { margin-top: 1.2rem; padding-top: .9rem; border-top: 1px solid rgba(255,255,255,.1); }
+.gu-rb-toggle { background: none; border: 0; color: inherit; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .8; padding: 0; }
+.gu-rb-group { margin-top: .7rem; }
+.gu-rb-head { display: flex; justify-content: space-between; }
+.gu-rb-line { font-variant-numeric: tabular-nums; opacity: .9; }
+.gu-rb-final { margin-top: .8rem; padding-top: .7rem; border-top: 1px dashed rgba(255,255,255,.15); }
+#gu-studio-query { display: inline-flex; align-items: center; margin-right: .5rem; }

@@ -1,0 +1,449 @@
+/* ───────────────────────────────────────────────────────────────────
+   Sticky — performer page header
+
+   Stash's own controls (name, favourite, links, rating, collapse
+   arrow) are restyled in place. The details below them are drawn by
+   performer-page.js (.gu-pp); Stash's plain list, alias line and
+   button row are hidden only while that panel exists.
+   ─────────────────────────────────────────────────────────────────── */
+
+/* ── Spacing ──────────────────────────────────────────────────────
+   One scale for the whole header, so every gap is one of three steps:
+     --pp-xs   label → value, name → aliases
+     --pp-sm   between rows inside a section, list headings
+     --pp-md   around each section (above and below every divider) */
+.detail-header {
+    --pp-xs: 0.3rem;
+    --pp-sm: 0.75rem;
+    --pp-md: 1.25rem;
+}
+
+/* ── Page width ───────────────────────────────────────────────────
+   The details column stops at 1000px, so the whole performer page
+   (photo + details, the tabs, and the results under them) is capped
+   at the same overall width and centred, with no dead space. */
+html.gu-pp-on body {
+    --pp-details: 1000px;
+    --pp-page: calc(300px + 2rem + var(--pp-details));   /* photo + gap + details */
+}
+html.gu-pp-on .detail-header .detail-container,
+html.gu-pp-on body .nav-tabs,
+html.gu-pp-on body .tab-content {
+    max-width: var(--pp-page);
+    margin-left: auto !important;
+    margin-right: auto !important;
+}
+/* Switching tabs briefly empties the content while the new list
+   loads; the page got shorter than where you'd scrolled to, so the
+   browser jumped back up. Reserving a screen's height stops that. */
+html.gu-pp-on body .tab-content {
+    min-height: 100vh;
+}
+
+/* ── Frame ────────────────────────────────────────────────────────── */
+html.gu-pp-on .detail-header {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+html.gu-pp-on .detail-header .detail-container {
+    display: flex;
+    align-items: flex-start;
+    gap: 2rem;
+    padding: 0.5rem 0 1.5rem;
+}
+html.gu-pp-on .detail-header .detail-container > .row {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+}
+/* Capped width: on wide screens three columns stretched so far apart
+   the eye had to travel across the page between related facts */
+html.gu-pp-head-on .performer-head {
+    max-width: var(--pp-details);
+}
+/* The photo's width is set for every performer page, not only once
+   our header has rendered. Stash's own layout gives it a slightly
+   different width, so gating this on .gu-pp meant the photo was
+   drawn at Stash's size for a moment and then visibly shrank as our
+   header took over. */
+body[data-gu-page="performers"] .detail-header .detail-header-image {
+    width: 300px;
+    max-width: 100%;
+}
+html.gu-pp-on .detail-header .detail-header-image {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;    /* photo on top, body map underneath */
+    align-items: center;
+}
+html.gu-pp-on .detail-header .detail-header-image > .btn {
+    width: 100%;
+}
+html.gu-pp-on .detail-header .detail-header-image .btn {
+    padding: 0;
+    border: 0;
+}
+/* Stash gives the photo an inline max-width of its own, so until our
+   width lands the photo is drawn a few pixels wider than its box and
+   then shrinks into place. Sizing it on every performer page, rather
+   than once our header exists, means it is the right size from the
+   first frame. */
+body[data-gu-page="performers"] .detail-header .detail-header-image img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: var(--card-radius);
+}
+body[data-gu-page="performers"] .detail-header .detail-header-image > .btn {
+    width: 100%;
+}
+
+/* Not needed: Stash's compact bar that pins to the top when you
+   scroll, and the expand/collapse arrow */
+.detail-header.sticky,
+.performer-head .detail-expand-collapse {
+    display: none !important;
+}
+
+/* Stash's originals, replaced by the panel (the name's icons only
+   once the action row has its own copies of them) */
+html.gu-pp-icons-on .performer-head .name-icons,
+html.gu-pp-head-on .performer-head > .detail-group,
+html.gu-pp-head-on .performer-head .alias-head,
+html.gu-pp-head-on .performer-head > .col:has(.details-edit) {
+    display: none !important;
+}
+
+/* ── Name row: name, then icon buttons on the right ───────────────── */
+html.gu-pp-head-on .performer-head > h2 {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0 0 var(--pp-xs);
+}
+html.gu-pp-head-on .performer-head .performer-name {
+    margin-right: auto;
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--text);
+}
+html.gu-pp-head-on .performer-head .name-icons {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    order: 1;
+}
+html.gu-pp-head-on .performer-head .detail-expand-collapse {
+    order: 2;
+}
+html.gu-pp-head-on .performer-head > h2 .btn {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 2.3rem;
+    height: 2.3rem;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: var(--radius-sm) !important;
+    background: var(--control-bg) !important;
+    color: var(--text-muted) !important;
+    box-shadow: none !important;
+    font-size: 0.95rem;
+    transition: color var(--ease), background-color var(--ease);
+}
+html.gu-pp-head-on .performer-head > h2 .btn:hover {
+    background: var(--control-bg-hover) !important;
+    color: var(--text) !important;
+}
+html.gu-pp-head-on .performer-head > h2 .btn svg {
+    display: block;
+    margin: 0 !important;
+    vertical-align: 0;
+}
+html.gu-pp-head-on .performer-head > h2 .btn::after {
+    display: none;   /* Bootstrap's dropdown caret */
+}
+html.gu-pp-head-on .performer-head > h2 .favorite-button.favorite {
+    color: #f2a7c7 !important;
+}
+html.gu-pp-ocount-on .performer-head .gu-pp-ocount-source {
+    display: none !important;
+}
+.gu-pp-ocount {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    height: 2.3rem;
+    padding: 0 0.75rem;
+    border-radius: var(--radius-sm);
+    background: var(--control-bg);
+    color: var(--text-muted);
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
+/* Rating: small grey stars under the name */
+html.gu-pp-head-on .performer-head .quality-group {
+    margin: 0 0 0.2rem;
+}
+html.gu-pp-head-on .performer-head .rating-stars .btn {
+    padding: 0 0.1rem !important;
+    border: 0 !important;
+    background: transparent !important;
+    color: var(--text-muted) !important;
+    box-shadow: none !important;
+    font-size: 0.9rem;
+}
+
+/* ── Panel ────────────────────────────────────────────────────────── */
+.gu-pp {
+    color: var(--text);
+}
+.gu-pp-aliases {
+    margin: 0 0 var(--pp-sm);
+    font-size: 0.95rem;
+    color: rgba(255, 255, 255, 0.55);
+}
+html.gu-pp-head-on .performer-head .quality-group {
+    margin: 0 0 var(--pp-md) !important;
+}
+.gu-pp-section {
+    padding: var(--pp-md) 0;
+    border-top: 1px solid var(--surface-border);
+}
+.gu-pp-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--pp-md) 1.5rem;
+}
+.gu-pp-label {
+    margin-bottom: var(--pp-xs);
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.5);
+}
+.gu-pp-value {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text);
+    overflow-wrap: anywhere;
+}
+.gu-pp-inline .gu-pp-value {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+.gu-pp-value .fi {
+    width: 1.2em;
+    height: 0.9em;
+    border-radius: 2px;
+    background-size: cover;
+}
+.gu-pp-muted {
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.62);
+}
+.gu-pp-dot-sep {
+    margin: 0 0.4rem;
+    color: rgba(255, 255, 255, 0.45);
+}
+
+/* ── Tattoos & piercings ──────────────────────────────────────────── */
+.gu-pp-marks-wrap {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));   /* same guides as the facts */
+    gap: var(--pp-md) 1.5rem;
+}
+.gu-pp-marks-group--tattoo {
+    grid-column: 1 / span 2;
+}
+.gu-pp-marks-group--piercing {
+    grid-column: 3;
+}
+.gu-pp-marks-group:only-child {
+    grid-column: 1 / -1;
+}
+.gu-pp-marks-heading {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-bottom: var(--pp-sm);
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.75);
+}
+.gu-pp-key {
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 50%;
+}
+.gu-pp-key--tattoo   { background: var(--mark-colour); }
+.gu-pp-key--piercing { border: 1.5px solid var(--mark-colour); }
+.gu-pp-marks {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.gu-pp-marks li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    padding: var(--pp-xs) 0;
+    font-size: 0.95rem;
+}
+.gu-pp-mark-label {
+    min-width: 1.3rem;
+    font-weight: 700;
+    color: var(--mark-colour);
+}
+.gu-pp-mark-where { color: rgba(255, 255, 255, 0.62); }
+.gu-pp-mark-what  { color: rgba(255, 255, 255, 0.85); font-weight: 400; }
+
+/* Body map under the photo */
+.gu-pp,
+.gu-pp-map {
+    --mark-colour: var(--accent-soft, #8fb8e8);   /* the theme's soft accent (themes.css) */
+}
+.gu-pp-map {
+    display: flex;
+    justify-content: center;
+    gap: 1.25rem;
+    margin-top: 1.25rem;
+}
+.gu-pp-figure {
+    width: 100px;
+    margin: 0;
+    text-align: center;
+}
+.gu-pp-figure svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+}
+.gu-pp-figure figcaption {
+    margin-top: 0.35rem;
+    font-size: 0.8rem;
+    color: rgba(255, 255, 255, 0.5);
+}
+.gu-pp-body > * {
+    fill: rgba(255, 255, 255, 0.1);
+}
+.gu-pp-dot--tattoo {
+    fill: var(--mark-colour);
+}
+.gu-pp-dot--piercing {
+    fill: var(--bg-0);
+    stroke: var(--mark-colour);
+    stroke-width: 0.9;
+}
+.gu-pp-dot-label {
+    font-size: 5.2px;
+    font-weight: 700;
+    text-anchor: middle;
+}
+.gu-pp-dot-label--tattoo   { fill: var(--bg-0); }
+.gu-pp-dot-label--piercing { fill: var(--mark-colour); }
+
+/* ── Tags, bio ────────────────────────────────────────────────────── */
+.gu-pp-tags {
+    margin-top: var(--pp-xs);
+}
+.gu-pp-bio {
+    margin: var(--pp-xs) 0 0;
+    font-size: 1rem;
+    line-height: 1.6;
+    color: rgba(255, 255, 255, 0.74);
+    white-space: pre-line;
+}
+
+/* ── Collapsible toggles (Other details) ─────────────────────────── */
+.gu-pp-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: rgba(255, 255, 255, 0.75);
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.gu-pp-toggle::before {
+    content: "";
+    width: 0.45rem;
+    height: 0.45rem;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(-45deg);
+    transition: transform var(--ease);
+}
+.gu-pp-toggle[aria-expanded="true"]::before {
+    transform: rotate(45deg);
+}
+.gu-pp-toggle:hover {
+    color: var(--text);
+}
+.gu-pp-other-grid {
+    margin-top: var(--pp-md);
+}
+
+/* ── Footer ───────────────────────────────────────────────────────── */
+.gu-pp-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    padding-top: var(--pp-md);
+    border-top: 1px solid var(--surface-border);
+}
+/* The row takes the footer's full width (its contents sit to the
+   right; on phones the icons lead on the left) */
+.gu-pp-footer > .gu-act-bar {
+    flex: 1 1 auto;
+}
+
+/* ── Smaller screens ──────────────────────────────────────────────── */
+/* Body map only where there's room for it beside the details */
+@media (max-width: 991.98px) {
+    .gu-pp-map {
+        display: none !important;
+    }
+}
+@media (max-width: 767.98px) {
+    html.gu-pp-on .detail-header .detail-container {
+        flex-direction: column;
+        gap: 1.25rem;
+    }
+    html.gu-pp-on .detail-header .detail-header-image {
+        max-width: 100%;
+        align-self: center;
+    }
+    html.gu-pp-on .detail-header .detail-header-image img {
+        max-height: 60vh;
+        margin: 0 auto;
+    }
+    .gu-pp-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .gu-pp-marks-wrap {
+        grid-template-columns: 1fr;
+    }
+    .gu-pp-marks-group--tattoo,
+    .gu-pp-marks-group--piercing {
+        grid-column: 1 / -1;
+    }
+    html.gu-pp-head-on .performer-head .performer-name {
+        font-size: 1.6rem;
+    }
+}
+
+
+/* Disambiguation (" (2021)" after the name) isn't shown */
+.performer-head .performer-disambiguation {
+    display: none !important;
+}

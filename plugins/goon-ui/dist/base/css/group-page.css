@@ -1,0 +1,259 @@
+/* ───────────────────────────────────────────────────────────────────
+   Sticky — group page   (group-page.js)
+
+   cover │ Group title                             Edit  ···
+         │ AKA …
+         │ ★★★★★                    ← Stash's own stars, left in place
+         │ Duration   Released   Studio
+         │ Director   Performers Part of
+         │ synopsis (3 lines, then More)
+         │ tag pills
+   ────────────────────────────────────────────────────────────────
+   Scenes 3 · Performers 2 · Sub-Groups     ← tabs, as on performers
+
+   Stash's printed details and buttons hide only while our header is
+   there, and come back while you're editing. Empty facts are left out
+   by the script, so nothing needs hiding here.
+   ─────────────────────────────────────────────────────────────────── */
+
+/* ── Page width: centred, same cap as the performer page ──────────── */
+html.gu-gp-on body {
+    --gp-page: calc(300px + 2rem + 1000px);
+}
+html.gu-gp-on .detail-header .detail-container,
+html.gu-gp-on body .nav-tabs,
+html.gu-gp-on body .tab-content {
+    max-width: min(var(--gp-page), 100%);
+    min-width: 0;
+    margin-left: auto !important;
+    margin-right: auto !important;
+}
+html.gu-gp-on body .tab-content {
+    min-height: 100vh;
+}
+html.gu-gp-on,
+html.gu-gp-on body {
+    overflow-x: clip;
+}
+
+/* ── Frame: cover on the left, details on the right ───────────────── */
+html.gu-gp-on .detail-header {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+html.gu-gp-on .detail-header:not(.gu-gp-editing) .detail-container {
+    display: flex;
+    align-items: flex-start;
+    gap: 2rem;
+    padding: 0.5rem 0 1.75rem;
+}
+html.gu-gp-on .detail-header .detail-header-image {
+    flex: 0 0 auto;
+    width: 300px;
+    max-width: 100%;
+}
+/* Stash stacks the front and back covers inside .group-images, which
+   collapsed to nothing once the header became a flex row.
+
+   The two covers now share a single grid cell, so whichever one is
+   showing sits in exactly the same place. Before this they were two
+   items one after the other in the flow, and the hidden one still
+   occupied a couple of pixels above the visible one — so pressing
+   flip dropped the artwork 21px and pulled everything beside it
+   down with it. */
+html.gu-gp-on .detail-header .detail-header-image .group-images {
+    position: relative;      /* the flip button anchors to the cover */
+    display: grid;
+    grid-template-areas: "cover";
+    width: 100%;
+    height: auto;
+    padding: 0;
+}
+html.gu-gp-on .detail-header .detail-header-image .group-images > button {
+    grid-area: cover;
+}
+
+/* ── The flip button ──────────────────────────────────────────────
+   Stash draws it as a solid #137CBD disc — the only Bootstrap blue
+   left on the page. Same translucent-white control as the theme's
+   round buttons elsewhere, over a blur so it reads on any cover. */
+html.gu-gp-on .detail-header .group-images > button.flip {
+    grid-area: unset;
+    width: 2.2rem;
+    height: 2.2rem;
+    right: 0.55rem;
+    bottom: 0.55rem;
+    background: rgba(var(--glass-rgb), 0.65) !important;
+    border: 1px solid rgba(255, 255, 255, 0.22) !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45) !important;
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    color: #fff !important;
+    font-size: 0.95rem !important;
+    transition: background-color var(--ease), transform var(--ease);
+}
+html.gu-gp-on .detail-header .group-images > button.flip:hover,
+html.gu-gp-on .detail-header .group-images > button.flip:focus {
+    background: rgba(var(--glass-hi-rgb), 0.85) !important;
+    color: #fff !important;
+}
+html.gu-gp-on .detail-header .group-images > button.flip:active {
+    transform: rotate(-90deg);
+}
+html.gu-gp-on .detail-header .detail-header-image img {
+    position: static;
+    display: block;
+    width: 100%;
+    height: auto;
+    max-width: none;
+    max-height: none;
+    border-radius: var(--radius);
+}
+html.gu-gp-on .detail-header .detail-header-image img:not(.active) {
+    display: none;
+}
+html.gu-gp-on .detail-header .detail-container > .row {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+}
+
+/* Stash's own title, alias line, details list, buttons and the
+   collapse arrow hide while ours is there — but NOT while you're
+   editing, when Stash needs its form and its Save/Cancel buttons
+   back. The rating stars are left alone throughout. */
+html.gu-gp-head-on .detail-header:not(.gu-gp-editing) .group-head > h2,
+html.gu-gp-head-on .detail-header:not(.gu-gp-editing) .group-head > div:has(> .alias-head),
+html.gu-gp-head-on .detail-header:not(.gu-gp-editing) .group-head > .detail-group,
+html.gu-gp-head-on .detail-header:not(.gu-gp-editing) .group-head > .details-edit {
+    display: none !important;
+}
+.detail-header.gu-gp-editing .gu-gp,
+.detail-header.gu-gp-editing .gu-gp-head {
+    display: none !important;
+}
+html.gu-gp-head-on .group-head > .rating-stars {
+    margin: 0.5rem 0 1.25rem;
+}
+
+/* ── Title row ────────────────────────────────────────────────────── */
+.gu-gp-head {
+    color: var(--text);
+}
+.gu-gp-name {
+    margin: 0;
+    font-size: 2.6rem;
+    font-weight: 700;
+    line-height: 1.15;
+}
+
+/* ── Facts: label above value, three across ───────────────────────── */
+.gu-gp-facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.25rem 1.5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--border);
+}
+.gu-gp-fact__label {
+    margin-bottom: 0.2rem;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+}
+.gu-gp-fact__value {
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--text);
+}
+.gu-gp-link,
+.gu-gp-link:hover {
+    color: var(--text) !important;
+    text-decoration: underline !important;
+    text-decoration-color: rgba(255, 255, 255, 0.3) !important;
+    text-underline-offset: 4px;
+}
+.gu-gp-link:hover {
+    text-decoration-color: rgba(255, 255, 255, 0.7) !important;
+}
+
+/* ── Synopsis: three lines, then More ─────────────────────────────── */
+.gu-gp-synopsis-wrap {
+    margin-top: 1.5rem;
+}
+.gu-gp-synopsis {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin: 0;
+    max-width: 60rem;
+    font-size: 1.05rem;
+    line-height: 1.55;
+    color: rgba(255, 255, 255, 0.78);
+}
+.gu-gp-synopsis-wrap.is-open .gu-gp-synopsis {
+    -webkit-line-clamp: unset;
+    overflow: visible;
+}
+/* Same look as "+N more" on the tags page */
+.gu-gp-more {
+    margin-top: 0.4rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.gu-gp-more::after {
+    content: " \2304";
+}
+.gu-gp-synopsis-wrap.is-open .gu-gp-more::after {
+    content: " \2303";
+}
+.gu-gp-more:hover {
+    color: var(--text);
+}
+
+/* ── Tag pills (no heading; the pills speak for themselves) ───────── */
+.gu-gp-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 1.5rem;
+}
+
+/* The Sub-Groups tab's "+" button stretched right across the page:
+   the toolbar rules that stop buttons growing only apply to lists
+   inside a sidebar pane, and this panel isn't one. */
+html.gu-gp-on body .filtered-list-toolbar > .btn,
+html.gu-gp-on body .filtered-list-toolbar > button {
+    flex: 0 0 auto !important;
+    width: auto !important;
+}
+
+/* ── Narrow screens ───────────────────────────────────────────────── */
+@media (max-width: 767.98px) {
+    html.gu-gp-on .detail-header:not(.gu-gp-editing) .detail-container {
+        flex-direction: column;
+        gap: 1.25rem;
+    }
+    html.gu-gp-on .detail-header .detail-header-image {
+        width: 100%;
+    }
+    .gu-gp-name {
+        font-size: 2rem;
+    }
+    .gu-gp-facts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* ── Action row (page-actions.js): ends the panel ────────────────── */
+.gu-gp > .gu-act-bar {
+    margin-top: 1.25rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--surface-border);
+}

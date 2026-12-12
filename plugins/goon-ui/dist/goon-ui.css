@@ -1,0 +1,150 @@
+/* Goon UI - shared pieces, top bar, SFW, settings tab. Every class starts with gu-.
+   The base look (cards, lists, pages) is in dist/base/css; page-specific parts in dist/sections. */
+
+/* ─── Shared ───────────────────────────────────────────────────────── */
+.gu-icon { flex: 0 0 auto; vertical-align: middle; }
+.gu-muted { opacity: .6; font-size: .85em; }
+.gu-round-btn { width: 32px; height: 32px; border-radius: 50%; border: 1px solid rgba(255,255,255,.15); background: rgba(255,255,255,.06);
+  color: inherit; display: inline-flex; align-items: center; justify-content: center; }
+.gu-round-btn:hover { background: rgba(255,255,255,.14); }
+
+.gu-pop { position: absolute; z-index: 1060; min-width: 180px; padding: .35rem; border-radius: 10px;
+  background: var(--panel-solid, #1e1f22); border: 1px solid rgba(255,255,255,.12); box-shadow: 0 12px 32px rgba(0,0,0,.55); }
+.gu-pop-title { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; opacity: .6; padding: .3rem .5rem; }
+.gu-check { display: flex; align-items: center; gap: .5rem; padding: .3rem .5rem; margin: 0; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+.gu-check:hover { background: rgba(255,255,255,.06); }
+.gu-check .gu-muted { margin-left: auto; }
+
+.gu-stars { display: inline-flex; gap: 2px; align-items: center; }
+.gu-star { background: none; border: 0; padding: 0 1px; color: rgba(255,255,255,.25); line-height: 1; cursor: pointer; }
+.gu-star--on { color: #f5c518; }
+.gu-stars--locked .gu-star { cursor: default; }
+.gu-star:disabled { opacity: 1; }
+
+.gu-query { position: relative; display: inline-block; }
+.gu-query-btn--set { box-shadow: 0 0 0 2px #3b82f6 inset; }
+.gu-query-count { margin-left: .35rem; font-size: .75em; background: #3b82f6; color: #fff; border-radius: 8px; padding: 0 .35rem; }
+.gu-query-pop { left: 0; top: calc(100% + 4px); }
+
+.gu-modal-back { position: fixed; inset: 0; z-index: 1070; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; padding: 1rem; }
+.gu-modal { width: min(560px, 100%); max-height: calc(100vh - 2rem); overflow: auto; border-radius: 18px;
+  background: var(--panel-solid, #1e1f22); border: 1px solid rgba(255,255,255,.1); box-shadow: 0 24px 60px rgba(0,0,0,.6); padding: 1.25rem 1.5rem; }
+.gu-modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; padding-bottom: .9rem; border-bottom: 1px solid rgba(255,255,255,.1); margin-bottom: .5rem; }
+.gu-modal-title { font-size: .85rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; opacity: .8; }
+.gu-modal-sub { opacity: .6; font-size: .9rem; margin-top: .15rem; }
+
+#gu-toast { position: fixed; left: 50%; bottom: 1.5rem; transform: translate(-50%, 1rem); opacity: 0; pointer-events: none; z-index: 2000;
+  background: var(--surface-solid, #3d3f44); color: #fff; padding: .5rem 1rem; border-radius: 999px; transition: .2s; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+#gu-toast.gu-toast-on { opacity: 1; transform: translate(-50%, 0); }
+
+.gu-chip { border: 1px solid rgba(255,255,255,.15); background: rgba(255,255,255,.06); color: inherit; border-radius: 999px; padding: .1rem .6rem; font-size: .85rem; }
+.gu-chip--on { background: rgba(59,130,246,.25); border-color: rgba(59,130,246,.6); }
+
+/* ─── Top bar: page buttons as icon over label ─────────────────────── */
+@media (min-width: 1200px) {
+  nav.top-nav .navbar-collapse > .navbar-nav:first-child { align-items: center; }
+  nav.top-nav .navbar-collapse > .navbar-nav:first-child > .nav-link > a.btn {
+    display: inline-flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important;
+    gap: .2rem; padding: .3rem .9rem !important; font-weight: 700 !important; border-radius: 10px !important; line-height: 1.1;
+  }
+  nav.top-nav .navbar-collapse > .navbar-nav:first-child > .nav-link > a.btn > svg {
+    display: block !important; width: 20px !important; height: 20px !important; margin: 0 !important; opacity: .9;
+  }
+  nav.top-nav .navbar-collapse > .navbar-nav:first-child > .nav-link > a.btn > span { font-size: .95rem; }
+}
+.gu-home-svg { width: 1em; height: 1em; }
+/* Home sits in the row as a button like the others (the logo steps aside) */
+@media (min-width: 1200px) {
+  nav.top-nav .navbar-collapse > .navbar-nav:first-child > .gu-home-item.gu-home-item.gu-home-item.gu-home-item.gu-home-item { display: flex !important; }
+  nav.top-nav .navbar-brand { display: none !important; }
+}
+
+.gu-nav-mid { display: inline-flex; align-items: center; gap: .9rem; margin-left: 1.25rem; }
+
+.gu-orient { position: relative; }
+.gu-orient-btn { display: inline-flex; align-items: center; gap: .4rem; background: rgba(255,255,255,.06); color: inherit; border: 1px solid rgba(255,255,255,.1);
+  border-radius: 8px; padding: .35rem .65rem; font-weight: 600; }
+.gu-orient-btn:hover { background: rgba(255,255,255,.12); }
+.gu-orient-menu { left: 0; top: calc(100% + 6px); min-width: 170px; display: flex; flex-direction: column; gap: .2rem; }
+.gu-orient-item { display: flex; align-items: center; gap: .6rem; background: rgba(255,255,255,.04); border: 0; color: inherit; text-align: left;
+  border-radius: 6px; padding: .45rem .7rem; font-weight: 600; }
+.gu-orient-item:hover { background: rgba(255,255,255,.1); }
+.gu-orient-item--on { background: rgba(255,255,255,.16); }
+.gu-rainbow { display: inline-block; width: 18px; height: 12px; border-radius: 2px;
+  background: linear-gradient(#e40303 0 16.6%, #ff8c00 0 33.3%, #ffed00 0 50%, #008026 0 66.6%, #004dff 0 83.3%, #750787 0); }
+
+.gu-sfw-switch { display: inline-flex; align-items: center; gap: .45rem; background: transparent; border: 1px solid rgba(255,255,255,.18);
+  color: inherit; border-radius: 999px; padding: .25rem .65rem .25rem .3rem; font-weight: 600; font-size: .85rem; }
+.gu-sfw-switch:hover { background: rgba(255,255,255,.06); }
+.gu-sfw-track { width: 30px; height: 16px; border-radius: 999px; background: rgba(255,255,255,.2); position: relative; transition: background .15s; }
+.gu-sfw-knob { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: left .15s; }
+.gu-sfw-switch--on .gu-sfw-track { background: #28a745; }
+.gu-sfw-switch--on .gu-sfw-knob { left: 16px; }
+.gu-sfw-switch--compact { padding: .25rem; }
+
+/* Insights replaces Stash's statistics icon; tasks sits beside the cog */
+nav.top-nav a.nav-utility[href="/stats"] { display: none !important; }
+.gu-nav-util { display: inline-flex; align-items: center; }
+.gu-insights-icon, .gu-tasks-icon { position: relative; display: inline-flex; align-items: center; justify-content: center; height: 36px; min-width: 36px;
+  padding: 0 .4rem; color: inherit; opacity: .85; border-radius: 8px; }
+.gu-insights-icon:hover, .gu-tasks-icon:hover { opacity: 1; background: rgba(255,255,255,.08); color: inherit; text-decoration: none; }
+.gu-bars { display: inline-flex; gap: 2px; align-items: flex-end; height: 16px; }
+.gu-bar { width: 3px; height: 16px; border-radius: 1px; background: rgba(255,255,255,.18); }
+.gu-badge { position: absolute; top: 1px; right: -2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; font-size: 10px; font-weight: 700;
+  line-height: 16px; text-align: center; background: #3b82f6; color: #fff; }
+
+/* ─── SFW: every picture becomes a plain dark box ─────────────────── */
+html.gu-sfw img, html.gu-sfw video, html.gu-sfw .vjs-poster, html.gu-sfw .scene-card-preview-video, html.gu-sfw .gu-thumb-img,
+html.gu-sfw .background-image, html.gu-sfw .gu-bg-img { visibility: hidden !important; }
+html.gu-sfw .thumbnail-section, html.gu-sfw .card-section-image, html.gu-sfw .performer-card-image, html.gu-sfw .image-thumbnail,
+html.gu-sfw .gu-thumb, html.gu-sfw .scene-player-container, html.gu-sfw .video-js, html.gu-sfw .detail-header-image,
+html.gu-sfw .gu-hc-thumb, html.gu-sfw .gu-person-photo { background: #111214 !important; }
+html.gu-sfw [style*="background-image"] { background-image: none !important; background-color: #111214 !important; }
+html.gu-sfw .navbar img, html.gu-sfw .navbar svg image { visibility: visible !important; }
+
+/* ─── Settings > Goon UI ──────────────────────────────────────────── */
+html.gu-settings-on #settings-container > .tab-content { display: none; }
+#gu-settings-host { max-width: 780px; margin-left: auto; margin-right: auto; }
+.gu-settings { padding-bottom: 3rem; }
+.gu-settings h1 { font-size: 1.6rem; margin-bottom: .25rem; }
+.gu-tabs { display:flex; gap:.25rem; margin-top:.75rem; border-bottom:1px solid rgba(255,255,255,.12); padding-bottom:.35rem; }
+.gu-tab { background:transparent; border:0; color:inherit; opacity:.75; padding:.3rem .8rem; border-radius:6px; font-size:.9rem; }
+.gu-tab:hover { opacity:1; background:rgba(255,255,255,.06); }
+.gu-tab-on { opacity:1; background:rgba(255,255,255,.12); font-weight:600; }
+.gu-tab-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #dc3545; margin-left: .35rem; vertical-align: middle; }
+.gu-settings-body { max-width: 860px; }
+.gu-settings-body h6 { margin: 1.4rem 0 .5rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; opacity: .7; }
+.gu-set-row { display: grid; grid-template-columns: minmax(180px, 260px) 1fr; gap: 1rem; align-items: start; padding: .55rem 0; border-bottom: 1px solid rgba(255,255,255,.05); }
+.gu-set-hint, .gu-set-note { font-size: .8rem; opacity: .6; margin-top: .15rem; }
+.gu-set-note { margin: .2rem 0 .6rem; }
+.gu-input { background: rgba(255,255,255,.06) !important; border: 1px solid rgba(255,255,255,.14) !important; color: inherit !important; max-width: 340px; }
+.gu-input--num { width: 110px; }
+.gu-inline { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.gu-inline .gu-input { width: auto; }
+.gu-picker { max-width: 420px; }
+.gu-picker-chosen { display: flex; flex-wrap: wrap; gap: .3rem; margin-bottom: .4rem; }
+.gu-picker-list { max-height: 280px; overflow: auto; margin-top: .3rem; border: 1px solid rgba(255,255,255,.1); border-radius: 8px; }
+.gu-picker-item { display: flex; width: 100%; justify-content: space-between; background: transparent; border: 0; color: inherit; padding: .3rem .6rem; text-align: left; }
+.gu-picker-item:hover { background: rgba(255,255,255,.07); }
+.gu-picker-item--on { background: rgba(59,130,246,.2); }
+.gu-gender { max-width: 420px; position: relative; }
+.gu-suggest { border: 1px solid rgba(255,255,255,.12); border-radius: 8px; margin-top: .25rem; background: var(--panel-solid); }
+.gu-weights { display: flex; flex-direction: column; gap: .15rem; margin-bottom: .5rem; }
+.gu-weight { display: grid; grid-template-columns: minmax(180px, 260px) 1fr; gap: 1rem; align-items: center; padding: .35rem 0; border-bottom: 1px solid rgba(255,255,255,.05); }
+.gu-seg { display: inline-flex; border: 1px solid rgba(255,255,255,.14); border-radius: 8px; overflow: hidden; }
+.gu-seg-btn { background: transparent; border: 0; color: inherit; padding: .25rem .7rem; font-size: .85rem; border-left: 1px solid rgba(255,255,255,.1); }
+.gu-seg-btn:first-child { border-left: 0; }
+.gu-seg-btn:hover { background: rgba(255,255,255,.07); }
+.gu-seg-btn--on { background: rgba(255,255,255,.18); font-weight: 700; }
+
+/* Settings > Tasks: the job queue is on /tasks now */
+#tasks-panel .tasks-panel-queue { display: none !important; }
+
+@media (max-width: 767.98px) {
+  .gu-set-row, .gu-weight { grid-template-columns: 1fr; gap: .35rem; }
+}
+
+/* Stats button after the Performers list's results line */
+.gu-results-stats { margin-left: .75rem; font-size: .78rem; font-weight: 600; padding: .1rem .55rem; border-radius: 999px;
+  background: rgba(255,255,255,.1); color: inherit; }
+.gu-results-stats:hover { background: rgba(255,255,255,.18); color: inherit; text-decoration: none; }

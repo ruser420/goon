@@ -1,0 +1,168 @@
+# Goon UI
+
+A dark grey look for all of Stash: redesigned cards and pages, a scenes-only home page, an
+orientation filter and SFW switch in the top bar, a performer page with category ratings, a new
+scene page, a tasks page (`/tasks`) and an Insights page (`/insights`). It has no button of its
+own: it changes Stash's own top bar and pages. Its options are on the **Goon UI** tab in
+Stash's Settings.
+
+Shown in Stash as **Goon UI** (id `goon-ui`), installed from the `goon` plugin source.
+Paths below are **inside the Stash container**.
+
+Built on the Sticky theme (MIT, `dist/base/LICENSE-sticky`); disable Goon UI and Stash looks
+exactly as before - nothing is written into Stash's own UI settings. Use it instead of
+Sticky, not with it.
+
+## Requirements
+
+- Stash v0.32 or newer, with Python 3 available to plugins.
+
+## Settings
+
+None under Settings > Plugins. Everything is on **Settings > Goon UI** (between Interface and
+Security), saved at once in `options.json` in the data folder. The last-used tab is
+remembered.
+
+| Tab | Setting | What it does |
+|---|---|---|
+| General | Default orientation | What each new visit starts on: Straight (default), Gay, Trans or All |
+| General | SFW | Same as the top-bar switch |
+| Home | Recommended | 0, 4, 5 or 6 recommended scenes at the start of page 1 (default 6) |
+| Home | Scenes per page | Includes the recommended ones (default 40) |
+| Home | Sort, direction | Random (default), most played, most O'd, rating, newest, ... |
+| Home | Only... | Favourite performers only, Watch later only, play count from/to |
+| Home | Tags to include / exclude | Scenes with any / none of these |
+| Home | Weights, genders, match to watched | How Recommended picks scenes (as below) |
+| Similar scenes | Weights | 0 (Off) to 5 per factor; defaults: performers 5, tags 4, studio 2, O's 2, plays 1, rating 3, date 1, length 1 |
+| Similar scenes | Genders | Only these performers' genders count (empty = all) |
+| Similar scenes | Match to watched | 0, 25, 50 (default), 75 or 100%: at most that share of the list may be scenes already played |
+
+## Pages
+
+### Top bar
+
+- Home, Scenes, Performers, Studios, Tags as icon-over-label buttons; the bar is static and
+  partly see-through.
+- **Orientation** menu: Straight hides scenes tagged `Gay` or `Transexual`, Gay shows only
+  `Gay`, Trans only `Transexual`, All has no filter. It filters scenes only, wherever scenes
+  are listed (Scenes, Home, similar scenes, scene tabs on performer, studio and tag pages).
+  Counts on cards stay full totals. Each new visit starts on the default.
+- **SFW** switch: every picture becomes a dark box and a playing video is paused and hidden.
+  **Esc** toggles it (not while typing or with a pop-up open). Saved in `sfw.json`, so it
+  follows you to every device.
+- **Insights** (chart icon, replaces Stash's statistics icon) and **Tasks** (beside the
+  cog): while a task runs, 5 bars fill red to green; a number shows queued tasks.
+- Between 768 and 1199 px wide the pages sit in Stash's menu (☰) with the orientation and SFW.
+
+### Phone (under 768 px)
+
+No top or bottom bar: two small icons in the top left, pinned. ☰ slides out a thin strip
+(Home, Scenes, Performers, Tags, ⌄ for a row with Studios, orientation, Tasks, Insights,
+Browser, Cleanup, Settings; ✕ closes it). Below it a tiny SFW switch.
+
+### Cards
+
+Mostly picture, with an ⓘ that opens the rest (tap on phones).
+
+- **Scene**: title + ⓘ, performers, duration. ⋮ on hover (desktop): 5 stars and Watch later.
+- **Performer**: name + ⓘ, scene count · age. ⓘ: plays, O's, ethnicity, country, height,
+  measurements, birthday, the 8 ratings, Query (60-62).
+- **Tag**: name + ⓘ, scene count. **Studio**: name + ⓘ, scenes · performers, Query (70-72).
+- Gallery, image, group and marker cards are Sticky's.
+
+### Lists
+
+Sticky's layout. The results line shows total length and size ("94 scenes · 39h 18m ·
+27.9 GiB"); on Performers a **Stats** button opens Insights > Performers.
+
+### Home
+
+One plain grid of picture cards (name, tiny duration badge, ⓘ). Page 1 starts with the
+recommended scenes: a random tag from your 10 most played tags, a random scene with it, and
+the scenes most like it (Home's weights). One vertical line marks where they end; they are
+never repeated further on. The rest follow the Home filter. Pages at the bottom; a random
+order stays the same while paging and reshuffles on a new visit to Home.
+
+### Scene page
+
+Player about 75% wide with the controls below the video (no preview strip; Stash's hover
+thumbnail and markers stay on the bar). Buttons: ±10 s, speed, previous / next, **Random**,
+**💧 O** (adds an O). Volume and speed are remembered. **← / →** skip 10 seconds (not while
+typing). Below: title, date, studio, length, size, resolution, stars, O's, plays, Watch later,
+performers with photos, tags; then **File info** with Markers, Queue and Edit (Stash's own
+panels); then 12 **similar scenes** and **More**.
+
+### Performer page
+
+Photo; name, ⌄ (details), ♥, links; 5 stars (locked once a category is rated); **Ratings**
+(the ratings card); 💧 O's; **Query** (60-62); aliases; hours watched · "#N of rated
+performers" (by rating, then O's, then plays) · last watched; gender, age, country,
+ethnicity, career, tags, StashDB link, top studio, organized %, content. Edit, Auto tag,
+Merge, Submit to Stash-Box and Delete press Stash's own buttons (Edit shows Stash's form).
+**Body** panel: measurements figure with cm lines, or front / back tattoo and piercing maps
+placed from the tattoo and piercing text, then height, weight, measurements, cup, hair,
+eyes, natural / enhanced.
+
+### Ratings
+
+8 categories, 1-5 stars: Physical (Face, Breasts, Ass, Body Overall, Genitals) and
+Performance (Technique, Energy & Presence, Sluttiness). Group = average of its rated
+categories; final = average of the rated groups, rounded to whole stars, becomes the
+performer's Stash rating. Stored in the performer's custom fields `goon_rating_face`,
+`goon_rating_breasts`, `goon_rating_ass`, `goon_rating_body`, `goon_rating_genitals`,
+`goon_rating_technique`, `goon_rating_energy`, `goon_rating_sluttiness` (1-5).
+
+### Studio and tag pages
+
+Sticky's headers; the studio page adds **Query** (70-72).
+
+### Tasks (`/tasks`)
+
+Running (step, progress, elapsed, time left, ✕), Queued (✕), Completed (as long as Stash
+keeps them). Stash's own queue is hidden from Settings > Tasks.
+
+### Insights (`/insights`)
+
+Opens at once from the copy saved in this browser at the last visit, then reads the library
+again behind it ("Updating…", then "Up to date"); **Refresh** reads it again by hand.
+Tabs (last one remembered; `/insights?tab=performers` opens one):
+- **Library**: counts, size, length, % organized, top 5s, resolution, scenes added per month.
+- **Gooning**: hours, plays, O's, streaks; most played / O'd tags, performers, ethnicities,
+  countries, orientations; O calendar, O's per week / month / year, day × hour grid,
+  30-day average, longest streaks, averages.
+- **Review**: scenes missing performers, tags or studio; tags, studios and performers
+  missing images or details; performers to organize (links to Cleanup).
+- **Performers**: body finder, tattoo and piercing search, library comparison (against
+  favourites, "works for you", "built like them"), body stats.
+
+## Data
+
+Kept outside the plugin folder, so updates and reinstalls never touch it:
+
+```
+/plugins/data/goon/goon-ui/options.json   the Goon UI settings
+/plugins/data/global/sfw.json             SFW on/off, shared by every Goon plugin and device
+/plugins/data/global/watch_later.txt      Watch later: one scene per line, "id | title"
+/plugins/data/global/query_me.txt         Query buttons add lines here (60-62, 70-72)
+```
+
+The query list format is in the [repo README](../../README.md#query_metxt---the-shared-search-list).
+Shared files are written with a `.bak` copy and a `.tmp` + replace.
+
+## Troubleshooting
+
+- Stash's log (Settings > Logs) and the browser console show lines prefixed `[Goon UI]`.
+- Anything Goon UI can't draw falls back to Stash's own version.
+- After an update: Settings > Plugins > Reload Plugins, then a hard refresh (Cmd+Shift+R).
+- Orientation filter does nothing: the tags must be named exactly `Gay` and `Transexual`.
+
+## Files
+
+```
+goon-ui.yml                 plugin definition (no Stash settings)
+dist/goon-ui.js / .css      core: helpers, options, shared pieces, top-bar look
+dist/sections/              orientation, topbar, settings, tasks, ratings, cards, performer,
+                            similar, scene, home, insights, phonenav (.js and .css)
+dist/base/                  Sticky's theme, renamed to gu-, with LICENSE-sticky
+scripts/backend.py          Stash entry point: options, sfw, watch later, query list
+```
