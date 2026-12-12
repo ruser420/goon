@@ -119,12 +119,15 @@
       h(Row, { label: "Default", hint: "Each new visit starts here. The top bar changes it for the visit." },
         h(Select, { value: o.orientationDefault, onChange: (v) => G.saveOptions({ orientationDefault: v }),
           options: [["straight", "Straight"], ["gay", "Gay"], ["trans", "Trans"], ["all", "All"]] })),
+      h(Row, { label: "You are", hint: "Performers list: Straight shows the other gender, Gay your own. Trans shows trans performers." },
+        h(Select, { value: o.orientationViewer || "man", onChange: (v) => G.saveOptions({ orientationViewer: v }),
+          options: [["man", "A man (Straight: women, Gay: men)"], ["woman", "A woman (Straight: men, Gay: women)"]] })),
       [["straight", "Straight"], ["gay", "Gay"], ["trans", "Trans"]].map(([k, label]) => h(Row, { key: k, label: label,
         hint: "Its tags (any of them). None: no tag needed." },
         h("div", null,
           h(TagPicker, { compact: true, value: ot[k], onChange: (v) => saveOT({ [k]: v }) }),
           h(Toggle, { value: ox[k], onChange: (v) => saveOX({ [k]: v }), label: "Without the other orientations' tags" })))),
-      h("div", { className: "gu-set-note" }, "Each orientation shows scenes with its tags, and with the box ticked none of the other orientations' tags. With no tags and no tick it shows everything. Only scenes are filtered; a change applies on the next page load."),
+      h("div", { className: "gu-set-note" }, "Each orientation shows scenes with its tags, and with the box ticked none of the other orientations' tags. With no tags and no tick it shows everything. Scenes and the Performers list are filtered; a change applies on the next page load."),
       h("h6", null, "SFW"),
       h(Row, { label: "SFW mode", hint: "Hides every picture and pauses video. Esc flips it. Shared by every device." }, h(G.sfw.Switch)));
   }

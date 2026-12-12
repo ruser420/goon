@@ -26,6 +26,7 @@ remembered.
 | Tab | Setting | What it does |
 |---|---|---|
 | General | Default orientation | What each new visit starts on: Straight (default), Gay, Trans or All |
+| General | You are | Which gender the Performers list shows: A man (default) sees women for Straight and men for Gay; a woman the other way round. Trans always shows trans women and trans men |
 | General | Straight / Gay / Trans tags | The tags each orientation shows (any of them). Blank by default |
 | General | Without the other orientations' tags | Per orientation: also leave out scenes with the other orientations' tags (off by default) |
 | General | SFW | Same as the top-bar switch |
@@ -51,8 +52,9 @@ remembered.
   everything; All has no filter. Nothing is matched by tag name. It filters scenes wherever
   they are listed (Scenes, Home, recommended and similar scenes, scene tabs on performer
   pages), but never the Studios or Tags pages. The Performers list shows who belongs to it, by
-  their scenes and gender (Trans: trans-female and trans-male performers; Straight and Gay:
-  performers in that orientation's scenes, trans genders left out). Counts on cards stay full
+  their scenes and gender (Trans: trans women and trans men; Straight and Gay: performers in
+  that orientation's scenes, of one gender set by **You are** in Settings > Goon UI > General:
+  a man sees women for Straight and men for Gay, a woman the other way round). Counts on cards stay full
   totals. Each new visit starts on the default.
 - **SFW** switch: every picture becomes a dark box and a playing video is paused and hidden.
   **Esc** toggles it (not while typing or with a pop-up open). Saved in `sfw.json`, so it
