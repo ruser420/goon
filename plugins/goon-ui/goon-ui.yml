@@ -45,6 +45,7 @@ ui:
     - dist/sections/home.js
     - dist/sections/insights.js
     - dist/sections/phonenav.js
+    - dist/sections/bulkquery.js
   css:
     - dist/base/css/tokens.css
     - dist/base/css/themes.css
