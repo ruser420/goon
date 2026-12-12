@@ -64,3 +64,4 @@
 .gu-rb-head { display: flex; justify-content: space-between; }
 .gu-rb-line { font-variant-numeric: tabular-nums; opacity: .9; }
 .gu-rb-final { margin-top: .8rem; padding-top: .7rem; border-top: 1px dashed rgba(255,255,255,.15); }
+#gu-studio-query { display: inline-flex; align-items: center; margin-right: .5rem; }

@@ -197,4 +197,17 @@
     const pick = (el) => el && el.props && (el.props.studio || pick(el.props.children && !Array.isArray(el.props.children) ? el.props.children : null));
     return pick(props.details) || pick(props.overlays) || pick(props.thumbnail);
   }
+
+  // ------------------------------------------------------ studio page Query --
+  // A Query button (70-72) beside Edit on a studio's page.
+  let qHost = null, qName = null;
+  G.keepPlaced(() => {
+    const m = location.pathname.match(/^\/studios\/(\d+)/);
+    const bar = m && (document.querySelector("#studio-page .studio-head .gu-act-bar") || document.querySelector("#studio-page .studio-head .details-edit"));
+    const name = bar && (document.querySelector("#studio-page .studio-head h2") || {}).textContent;
+    if (!bar || !name) { if (qHost && qHost.parentNode) qHost.remove(); return; }
+    if (!qHost) { qHost = document.createElement("span"); qHost.id = "gu-studio-query"; }
+    if (qHost.parentNode !== bar) bar.insertBefore(qHost, bar.firstChild);
+    if (qName !== name.trim()) { qName = name.trim(); G.mount(qHost, G.ui.QueryButton, { kind: "studio", text: qName, key: qName }); }
+  });
 })();

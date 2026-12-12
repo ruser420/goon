@@ -1,0 +1,33 @@
+/* Goon UI - phone navigation (sections/phonenav.js). Only under 768px. */
+#gu-phone-nav { display: none; }
+@media (max-width: 767.98px) {
+  #gu-phone-nav { display: block; }
+  nav.top-nav { display: none !important; }
+  body { padding-bottom: 0 !important; }
+  .main.container-fluid { padding-top: .5rem !important; }
+  /* room for the two icons: a float the page's first rows flow beside */
+  .main.container-fluid::before { content: ""; float: left; width: 38px; height: 66px; }
+  .main.container-fluid > :not(.item-list-container) { clear: both; }
+
+  .gu-pn-icons { position: fixed; z-index: 1040; top: calc(env(safe-area-inset-top, 0px) + 8px); left: 6px;
+    display: flex; flex-direction: column; align-items: center; gap: 6px; transition: opacity .15s; }
+  .gu-pn-icons--hidden { opacity: 0; pointer-events: none; }
+  .gu-pn-btn { width: 32px; height: 32px; border-radius: 10px; border: 1px solid rgba(255,255,255,.12); color: inherit;
+    background: rgba(30,31,34,.85); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; padding: 0; }
+  .gu-pn-icons .gu-sfw-switch { background: rgba(30,31,34,.85); border-radius: 999px; padding: 3px; }
+
+  .gu-pn-strip { position: fixed; z-index: 1041; top: calc(env(safe-area-inset-top, 0px) + 6px); left: 6px; max-width: calc(100vw - 12px);
+    transform: translateX(calc(-100% - 12px)); transition: transform .2s ease; }
+  .gu-pn-strip.open { transform: none; }
+  .gu-pn-row, .gu-pn-more-row { display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 12px;
+    background: rgba(30,31,34,.94); border: 1px solid rgba(255,255,255,.12); box-shadow: 0 8px 24px rgba(0,0,0,.5); backdrop-filter: blur(10px); }
+  .gu-pn-row { width: max-content; }
+  .gu-pn-more-row { margin-top: 6px; overflow-x: auto; scrollbar-width: none; max-width: calc(100vw - 12px); }
+  .gu-pn-item { flex: 0 0 auto; display: inline-flex; align-items: center; gap: .35rem; height: 36px; min-width: 40px; padding: 0 .55rem;
+    justify-content: center; border: 0; border-radius: 9px; background: transparent; color: inherit; font-size: .85rem; white-space: nowrap; }
+  .gu-pn-item:hover, .gu-pn-item.on { background: rgba(255,255,255,.12); color: inherit; text-decoration: none; }
+  .gu-pn-more.on .gu-icon { transform: rotate(180deg); }
+  .gu-pn-close { opacity: .7; }
+  .gu-pn-orient .gu-orient-btn { height: 32px; }
+  .gu-pn-orient .gu-orient-menu { position: fixed; top: auto; left: auto; }
+}
