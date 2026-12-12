@@ -70,3 +70,12 @@ html.gu-scene-on .scene-player-container .scrubber-wrapper { display: none !impo
   .gu-scene-title { font-size: 1.25rem; }
   .gu-similar { padding: 1rem .5rem; }
 }
+
+/* File info: one closed section; opens on click */
+html.gu-scene-on.gu-scene-closed .scene-tabs > .tab-content { display: none !important; }
+.gu-scene-toggle { display: flex; align-items: center; gap: .5rem; width: 100%; margin-top: .75rem; padding: .55rem .75rem;
+  border: 1px solid rgba(255,255,255,.1); border-radius: 10px; background: rgba(255,255,255,.04); color: inherit; font-weight: 600; text-align: left; }
+.gu-scene-toggle:hover { background: rgba(255,255,255,.08); }
+.gu-scene-toggle .gu-muted { font-weight: 400; margin-left: auto; }
+.gu-scene-toggle .gu-icon { transition: transform .15s; }
+.gu-scene-sec.open .gu-scene-toggle .gu-icon { transform: rotate(90deg); }

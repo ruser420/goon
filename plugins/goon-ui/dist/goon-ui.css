@@ -73,7 +73,7 @@
 .gu-rainbow { display: inline-block; width: 18px; height: 12px; border-radius: 2px;
   background: linear-gradient(#e40303 0 16.6%, #ff8c00 0 33.3%, #ffed00 0 50%, #008026 0 66.6%, #004dff 0 83.3%, #750787 0); }
 
-.gu-sfw-switch { display: inline-flex; align-items: center; gap: .45rem; background: transparent; border: 1px solid rgba(255,255,255,.18);
+.gu-sfw-switch { display: inline-flex; align-items: center; flex-shrink: 0; white-space: nowrap; gap: .45rem; background: transparent; border: 1px solid rgba(255,255,255,.18);
   color: inherit; border-radius: 999px; padding: .25rem .65rem .25rem .3rem; font-weight: 600; font-size: .85rem; }
 .gu-sfw-switch:hover { background: rgba(255,255,255,.06); }
 .gu-sfw-track { width: 30px; height: 16px; border-radius: 999px; background: rgba(255,255,255,.2); position: relative; transition: background .15s; }
@@ -127,11 +127,11 @@ html.gu-settings-on #settings-container > .tab-content { display: none; }
 .gu-picker-item { display: flex; width: 100%; justify-content: space-between; background: transparent; border: 0; color: inherit; padding: .3rem .6rem; text-align: left; }
 .gu-picker-item:hover { background: rgba(255,255,255,.07); }
 .gu-picker-item--on { background: rgba(59,130,246,.2); }
-.gu-gender { max-width: 420px; position: relative; }
+.gu-gender-field { max-width: 420px; position: relative; }
 .gu-suggest { border: 1px solid rgba(255,255,255,.12); border-radius: 8px; margin-top: .25rem; background: var(--panel-solid); }
 .gu-weights { display: flex; flex-direction: column; gap: .15rem; margin-bottom: .5rem; }
 .gu-weight { display: grid; grid-template-columns: minmax(180px, 260px) 1fr; gap: 1rem; align-items: center; padding: .35rem 0; border-bottom: 1px solid rgba(255,255,255,.05); }
-.gu-seg { display: inline-flex; border: 1px solid rgba(255,255,255,.14); border-radius: 8px; overflow: hidden; }
+.gu-seg { display: inline-flex; justify-self: start; width: max-content; max-width: 100%; border: 1px solid rgba(255,255,255,.14); border-radius: 8px; overflow: hidden; }
 .gu-seg-btn { background: transparent; border: 0; color: inherit; padding: .25rem .7rem; font-size: .85rem; border-left: 1px solid rgba(255,255,255,.1); }
 .gu-seg-btn:first-child { border-left: 0; }
 .gu-seg-btn:hover { background: rgba(255,255,255,.07); }

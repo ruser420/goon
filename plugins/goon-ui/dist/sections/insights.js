@@ -1,7 +1,7 @@
 /*
- * Goon UI - Insights (/insights), replacing Stash's statistics page.
+ * Goon UI - Stats (/goonstats; /insights still works), in place of Stash's statistics page.
  * Tabs: Library, Gooning, Review, Performers. The last-used tab is remembered
- * (localStorage goon-ui-insights-tab); /insights?tab=performers opens a tab directly.
+ * (localStorage goon-ui-insights-tab); /goonstats?tab=performers opens a tab directly.
  * Everything is worked out in the browser from a read of the library (in pages, side by side);
  * the last read is kept in this browser, so the page opens at once and refreshes behind it.
  * Charts are plain SVG.
@@ -12,7 +12,7 @@
   const G = window.GoonUI, api = window.PluginApi;
   if (!G || !G.ui || !api || !api.register) return;
   const React = api.React, h = React.createElement;
-  const { Link } = G.ui;
+  const { Link, Facts } = G.ui;
   const TABS = [["library", "Library"], ["gooning", "Gooning"], ["review", "Review"], ["performers", "Performers"]];
   const LS_TAB = "goon-ui-insights-tab";
   const DAY = 86400000;
@@ -99,21 +99,46 @@
 
   // ------------------------------------------------------------ bits of UI --
   function Tile(props) {
-    return h("div", { className: "gu-in-tile" }, h("div", { className: "gu-in-tile-v" }, props.value), h("div", { className: "gu-in-tile-l" }, props.label));
+    return h("div", { className: "gu-in-tile" }, h("div", { className: "gu-in-tile-v" }, props.value), h("div", { className: "gu-in-tile-l" }, props.label),
+      props.sub ? h("div", { className: "gu-in-tile-s gu-muted" }, props.sub) : null);
   }
   function Card(props) {
     return h("section", { className: "gu-in-card" + (props.wide ? " gu-in-card--wide" : "") },
       h("h6", null, props.title, props.sub ? h("span", { className: "gu-muted" }, " · " + props.sub) : null), props.children);
   }
-  // A ranked list: rows [label (node), value text, href]
+  // Clicking "Show all" asks the page to read the library again, so a full list is fresh.
+  const Fresh = React.createContext(() => {});
+  // A ranked list: rows [label (node), value text, href, bar value]. Shows 5 until expanded.
   function Top(props) {
+    const [all, setAll] = React.useState(false);
+    const fresh = React.useContext(Fresh);
     const rows = props.rows.filter(Boolean);
-    if (!rows.length) return h("div", { className: "gu-muted" }, "Nothing yet.");
+    if (!rows.length) return h("div", { className: "gu-muted" }, props.empty || "Nothing yet.");
+    const n = props.n || 5;
+    const CAP = 500;   // a full list stops here, so a huge library stays quick
+    const shown = all ? rows.slice(0, CAP) : rows.slice(0, n);
     const max = Math.max(...rows.map((r) => r[3] != null ? r[3] : 0), 1);
-    return h("ol", { className: "gu-in-top" }, rows.map((r, i) => h("li", { key: i },
-      h("span", { className: "gu-in-top-name" }, r[2] ? h(Link, { href: r[2] }, r[0]) : r[0]),
-      h("span", { className: "gu-in-top-val" }, r[1]),
-      r[3] != null ? h("span", { className: "gu-in-top-bar", style: { width: (100 * r[3] / max) + "%" } }) : null)));
+    return h(React.Fragment, null,
+      h("ol", { className: "gu-in-top" + (all ? " gu-in-top--all" : "") }, shown.map((r, i) => h("li", { key: i },
+        all ? h("span", { className: "gu-in-top-i" }, i + 1) : null,
+        h("span", { className: "gu-in-top-name" }, r[2] ? h(Link, { href: r[2] }, r[0]) : r[0]),
+        h("span", { className: "gu-in-top-val" }, r[1]),
+        r[3] != null ? h("span", { className: "gu-in-top-bar", style: { width: (100 * r[3] / max) + "%" } }) : null))),
+      rows.length > n ? h("button", { type: "button", className: "gu-in-more", onClick: () => { if (!all) fresh(); setAll(!all); } },
+        all ? "Show top " + n : rows.length > CAP ? `Show top ${CAP}` : `Show all ${rows.length}`) : null);
+  }
+
+  const GENDERS = [["FEMALE", "Female"], ["MALE", "Male"], ["TRANSGENDER_FEMALE", "Trans female"], ["TRANSGENDER_MALE", "Trans male"], ["NON_BINARY", "Non-binary"], ["INTERSEX", "Intersex"], ["", "Any"]];
+  function GenderPick(props) {
+    return h("label", { className: "gu-in-field gu-in-field--inline" }, h("span", null, "Gender"),
+      h("select", { className: "form-control gu-input", value: props.value, onChange: (e) => props.onChange(e.target.value) },
+        GENDERS.map(([k, l]) => h("option", { key: k, value: k }, l))));
+  }
+  function EthnicityPick(props) {
+    const list = Array.from(new Set(props.perfs.map((p) => p.ethnicity).filter(Boolean))).sort();
+    return h("label", { className: "gu-in-field gu-in-field--inline" }, h("span", null, "Ethnicity"),
+      h("select", { className: "form-control gu-input", value: props.value, onChange: (e) => props.onChange(e.target.value) },
+        h("option", { value: "" }, "Any"), list.map((k) => h("option", { key: k, value: k }, k))));
   }
 
   // Hover tooltip shared by the charts.
@@ -197,7 +222,7 @@
     const size = scenes.reduce((a, s) => a + (s.f.size || 0), 0), len = scenes.reduce((a, s) => a + (s.f.duration || 0), 0);
     const org = scenes.length ? Math.round(100 * scenes.filter((s) => s.organized).length / scenes.length) : 0;
     const sLink = (s) => [s.title || s.f.basename, null, "/scenes/" + s.id];
-    const top = (arr, f, n) => arr.slice().sort((a, b) => f(b) - f(a)).slice(0, n || 5);
+    const top = (arr, f) => arr.slice().sort((a, b) => f(b) - f(a));
     const res = { "4K": 0, "1440p": 0, "1080p": 0, "720p": 0, "Lower": 0 };
     scenes.forEach((s) => { const hh = s.f.height || 0; res[hh >= 2160 ? "4K" : hh >= 1440 ? "1440p" : hh >= 1080 ? "1080p" : hh >= 720 ? "720p" : "Lower"]++; });
     const months = [];
@@ -252,11 +277,11 @@
       const day = new Date(first.getTime() + (w * 7 + d) * DAY);
       if (day > end || day < start) continue;
       const v = counts[dayKey(day)] || 0;
-      cells.push(h("rect", Object.assign({ key: w + "-" + d, x: 28 + w * 13, y: 14 + d * 13, width: 11, height: 11, rx: 2, fill: heat(v, max) },
+      cells.push(h("rect", Object.assign({ key: w + "-" + d, x: 28 + (weeks - 1 - w) * 13, y: 14 + d * 13, width: 11, height: 11, rx: 2, fill: heat(v, max) },
         on(`${G.fmt.date(dayKey(day))}: ${v} O${v === 1 ? "" : "'s"}`))));
     }
     const monthLabels = [];
-    for (let w = 0; w < weeks; w++) { const day = new Date(first.getTime() + w * 7 * DAY); if (day.getDate() <= 7) monthLabels.push(h("text", { key: "m" + w, x: 28 + w * 13, y: 9, className: "gu-in-axis" }, MON[day.getMonth()])); }
+    for (let w = 0; w < weeks; w++) { const day = new Date(first.getTime() + w * 7 * DAY); if (day.getDate() <= 7) monthLabels.push(h("text", { key: "m" + w, x: 28 + (weeks - 1 - w) * 13, y: 9, className: "gu-in-axis" }, MON[day.getMonth()])); }
     return h("div", { className: "gu-in-chart gu-in-scroll" },
       h("svg", { width: 28 + weeks * 13, height: 14 + 7 * 13, className: "gu-in-cal" }, monthLabels,
         [0, 2, 4].map((d) => h("text", { key: d, x: 0, y: 23 + d * 13, className: "gu-in-axis" }, DOW[d])), cells), tipNode);
@@ -280,18 +305,20 @@
     const plays = scenes.reduce((a, s) => a + (s.play_count || 0), 0), oc = scenes.reduce((a, s) => a + (s.o_counter || 0), 0);
     // most played / O'd by tag, performer, ethnicity, country, orientation
     const add = (m, k, s) => { if (!k) return; const v = m.get(k) || { plays: 0, o: 0 }; v.plays += s.play_count || 0; v.o += s.o_counter || 0; m.set(k, v); };
+    const [gender, setGender] = React.useState(() => G.readLS("goon-ui-stats-gender", "FEMALE"));
+    React.useEffect(() => { G.writeLS("goon-ui-stats-gender", gender); }, [gender]);
     const tagM = new Map(), perfM = new Map(), ethM = new Map(), ctyM = new Map(), oriM = new Map();
     scenes.forEach((s) => {
       s.tags.forEach((t) => add(tagM, t.id + "|" + t.name, s));
       const eth = new Set(), cty = new Set();
-      s.performers.forEach((x) => { const p = byPerf.get(x.id); if (!p) return; add(perfM, p.id + "|" + p.name, s); if (p.ethnicity) eth.add(p.ethnicity); if (p.country) cty.add(p.country); });
+      s.performers.forEach((x) => { const p = byPerf.get(x.id); if (!p) return; if (!gender || p.gender === gender) add(perfM, p.id + "|" + p.name, s); if (p.ethnicity) eth.add(p.ethnicity); if (p.country) cty.add(p.country); });
       eth.forEach((e) => add(ethM, e, s)); cty.forEach((c) => add(ctyM, c, s));
       const names = s.tags.map((t) => t.name.toLowerCase());
       add(oriM, names.indexOf("gay") >= 0 ? "Gay" : names.indexOf("transexual") >= 0 ? "Trans" : "Straight", s);
     });
-    const rank = (m, key, base) => Array.from(m.entries()).filter(([, v]) => v[key] > 0).sort((a, b) => b[1][key] - a[1][key]).slice(0, 5)
+    const rank = (m, key, base) => Array.from(m.entries()).filter(([, v]) => v[key] > 0).sort((a, b) => b[1][key] - a[1][key])
       .map(([k, v]) => { const [id, name] = k.indexOf("|") > 0 ? k.split("|") : [null, k]; return [name, v[key], base && id ? base + id : null, v[key]]; });
-    const pair = (title, m, base) => h(Card, { title }, h("div", { className: "gu-in-two" },
+    const pair = (title, m, base, extra) => h(Card, { title }, extra ? h("div", { className: "gu-in-form" }, extra) : null, h("div", { className: "gu-in-two" },
       h("div", null, h("div", { className: "gu-in-mini-h" }, "Most played"), h(Top, { rows: rank(m, "plays", base) })),
       h("div", null, h("div", { className: "gu-in-mini-h" }, "Most O'd"), h(Top, { rows: rank(m, "o", base) }))));
 
@@ -300,6 +327,13 @@
     const grid = Array.from({ length: 7 }, () => Array(24).fill(0));
     os.forEach((d) => { const k = dayKey(d); counts[k] = (counts[k] || 0) + 1; grid[dowMon(d)][d.getHours()]++; });
     const days = Array.from(new Set(os.map((d) => startOfDay(d).getTime()))).sort((a, b) => a - b);
+    // most O's in one day, and in one week (Monday to Sunday)
+    let bestDay = null, bestDayN = 0;
+    Object.keys(counts).forEach((k) => { if (counts[k] > bestDayN) { bestDayN = counts[k]; bestDay = k; } });
+    const weeks = {};
+    os.forEach((d) => { const k = dayKey(new Date(startOfDay(d).getTime() - dowMon(d) * DAY)); weeks[k] = (weeks[k] || 0) + 1; });
+    let bestWeek = null, bestWeekN = 0;
+    Object.keys(weeks).forEach((k) => { if (weeks[k] > bestWeekN) { bestWeekN = weeks[k]; bestWeek = k; } });
     const st = streaks(days);
     const periodItems = (() => {
       const now = new Date(), items = [];
@@ -334,17 +368,20 @@
     return h("div", { className: "gu-in-grid" },
       h("div", { className: "gu-in-tiles gu-in-card--wide" },
         h(Tile, { value: G.fmt.hours(watched), label: "Watched" }), h(Tile, { value: plays.toLocaleString(), label: "Plays" }),
-        h(Tile, { value: oc.toLocaleString(), label: "O's" }), h(Tile, { value: st.current + " d", label: "Current streak" }),
+        h(Tile, { value: oc.toLocaleString(), label: "O's" }),
+        h(Tile, { value: bestDayN, label: "Most in a day", sub: bestDay ? G.fmt.date(bestDay) : null }),
+        h(Tile, { value: bestWeekN, label: "Most in a week", sub: bestWeek ? "week of " + G.fmt.date(bestWeek) : null }),
+        h(Tile, { value: st.current + " d", label: "Current streak" }),
         h(Tile, { value: st.longest + " d", label: "Longest streak" }), h(Tile, { value: st.gap + " d", label: "Longest gap" })),
-      pair("Tags", tagM, "/tags/"), pair("Performers", perfM, "/performers/"), pair("Ethnicities", ethM), pair("Countries", ctyM), pair("Orientations", oriM),
-      h(Card, { title: "Averages" }, h(G.ui.Facts, { rows: [
+      pair("Tags", tagM, "/tags/"), pair("Performers", perfM, "/performers/", h(GenderPick, { value: gender, onChange: setGender })), pair("Ethnicities", ethM), pair("Countries", ctyM), pair("Orientations", oriM),
+      h(Card, { title: "Averages" }, h(Facts, { rows: [
         ["Days between O's", gaps.length ? (gaps.reduce((a, b) => a + b, 0) / gaps.length).toFixed(1) : "–"],
         ["Busiest day", os.length ? DOW[argmax(byDow)] : "–"],
         ["Busiest hour", os.length ? `${argmax(byHour)}:00–${argmax(byHour) + 1}:00` : "–"],
         ["Busiest month", os.length ? MON[argmax(byMonth)] : "–"],
         ["First O on record", os.length ? G.fmt.date(dayKey(os[0])) : "–"],
       ] })),
-      h(Card, { title: "O's per day", sub: "last 12 months", wide: true }, os.length ? h(Calendar, { counts }) : h("div", { className: "gu-muted" }, "No O's with a date yet.")),
+      h(Card, { title: "O's per day", sub: "last 12 months, newest first", wide: true }, os.length ? h(Calendar, { counts }) : h("div", { className: "gu-muted" }, "No O's with a date yet.")),
       h(Card, { title: "O's per " + period, wide: true },
         h("div", { className: "gu-tabs gu-in-subtabs" }, [["week", "Week"], ["month", "Month"], ["year", "Year"]].map(([k, l]) =>
           h("button", { key: k, type: "button", className: "gu-tab" + (period === k ? " gu-tab-on" : ""), onClick: () => setPeriod(k) }, l))),
@@ -360,10 +397,11 @@
   // ----------------------------------------------------------------- Review --
   function List(props) {
     const [all, setAll] = React.useState(false);
+    const fresh = React.useContext(Fresh);
     const rows = all ? props.rows : props.rows.slice(0, 10);
     return h(Card, { title: props.title, sub: String(props.rows.length) },
       props.rows.length ? h("ul", { className: "gu-in-list" }, rows.map((r) => h("li", { key: r[1] }, h(Link, { href: r[1] }, r[0])))) : h("div", { className: "gu-muted" }, "None - all done."),
-      props.rows.length > 10 ? h("button", { type: "button", className: "btn btn-link btn-sm", onClick: () => setAll(!all) }, all ? "Show fewer" : `Show all ${props.rows.length}`) : null);
+      props.rows.length > 10 ? h("button", { type: "button", className: "btn btn-link btn-sm", onClick: () => { if (!all) fresh(); setAll(!all); } }, all ? "Show fewer" : `Show all ${props.rows.length}`) : null);
   }
   function Review(props) {
     const { scenes, perfs, studios, tags, byPerf } = props.d;
@@ -414,22 +452,52 @@
 
   function PerfRow(props) {
     const p = props.p;
-    return h("li", { className: "gu-in-prow" }, h(Link, { href: "/performers/" + p.id },
+    return h("li", { className: "gu-in-prow" }, props.i ? h("span", { className: "gu-in-top-i" }, props.i) : null, h(Link, { href: "/performers/" + p.id },
       h("img", { src: p.image_path, alt: "", loading: "lazy" }), h("span", null, p.name)),
       h("span", { className: "gu-muted" }, props.note || [p.height_cm && p.height_cm + " cm", p.measurements].filter(Boolean).join(" · ")));
   }
+  // Filters shared by the Performers tab's sections: gender (Female to start), ethnicity, age.
+  function useFilter(key, withAge) {
+    const [f, setF] = React.useState(() => G.readLS("goon-ui-stats-" + key, { gender: "FEMALE", eth: "", ageMin: "", ageMax: "" }));
+    React.useEffect(() => { G.writeLS("goon-ui-stats-" + key, f); }, [f]);
+    const set = (k) => (v) => setF(Object.assign({}, f, { [k]: v }));
+    const test = (p) => (!f.gender || p.gender === f.gender) && (!f.eth || p.ethnicity === f.eth)
+      && (!withAge || ((num(f.ageMin) == null || (p.age != null && p.age >= num(f.ageMin))) && (num(f.ageMax) == null || (p.age != null && p.age <= num(f.ageMax)))));
+    const bar = (perfs) => h(React.Fragment, null,
+      h(GenderPick, { value: f.gender, onChange: set("gender") }), h(EthnicityPick, { perfs, value: f.eth, onChange: set("eth") }),
+      withAge ? h("label", { className: "gu-in-field gu-in-field--inline" }, h("span", null, "Age"),
+        h("span", { className: "gu-in-range" },
+          h("input", { className: "form-control gu-input", placeholder: "from", value: f.ageMin, onChange: (e) => set("ageMin")(e.target.value) }),
+          h("input", { className: "form-control gu-input", placeholder: "to", value: f.ageMax, onChange: (e) => set("ageMax")(e.target.value) }))) : null);
+    return { test, bar };
+  }
+  // A performer list that shows n rows until "Show all" is clicked.
+  function PList(props) {
+    const [all, setAll] = React.useState(false);
+    const fresh = React.useContext(Fresh);
+    const n = props.n || 5, rows = props.rows;
+    if (!rows.length) return h("div", { className: "gu-muted" }, props.empty || "No performers.");
+    return h(React.Fragment, null,
+      h("ul", { className: "gu-in-plist" + (all ? " gu-in-plist--all" : "") }, (all ? rows.slice(0, 500) : rows.slice(0, n)).map((r, i) =>
+        h(PerfRow, { key: r.p.id, p: r.p, note: r.note, i: all ? i + 1 : null }))),
+      rows.length > n ? h("button", { type: "button", className: "gu-in-more", onClick: () => { if (!all) fresh(); setAll(!all); } },
+        all ? "Show fewer" : `Show all ${Math.min(rows.length, 500)}`) : null);
+  }
+
   function BodyFinder(props) {
-    const perfs = props.perfs;
+    const fl = useFilter("finder", true);
+    const perfs = props.perfs.filter(fl.test);
     const [q, setQ] = React.useState({ height_cm: "", weight: "", bust: "", waist: "", hips: "", cup: "", shape: "" });
     const [tol, setTol] = React.useState(2);
     const want = { height_cm: num(q.height_cm), weight: num(q.weight), bust: num(q.bust), waist: num(q.waist), hips: num(q.hips), cupN: cupN(q.cup) };
     const keys = SCALES.filter(([k]) => want[k] != null);
     const any = keys.length || q.shape;
     const res = any ? perfs.map((p) => ({ p, d: keys.length ? dist(want, p, keys) : 0 }))
-      .filter((r) => r.d <= [0.3, 0.6, 1, 1.6, 2.5][tol] && (!q.shape || shapeOf(r.p) === q.shape)).sort((a, b) => a.d - b.d).slice(0, 30) : [];
+      .filter((r) => r.d <= [0.3, 0.6, 1, 1.6, 2.5][tol] && (!q.shape || shapeOf(r.p) === q.shape)).sort((a, b) => a.d - b.d) : [];
     const field = (k, label, ph) => h("label", { key: k, className: "gu-in-field" }, h("span", null, label),
       h("input", { className: "form-control gu-input", value: q[k], placeholder: ph, onChange: (e) => setQ(Object.assign({}, q, { [k]: e.target.value })) }));
     return h(Card, { title: "Body finder", wide: true },
+      h("div", { className: "gu-in-form" }, fl.bar(props.perfs)),
       h("div", { className: "gu-in-form" },
         field("height_cm", "Height", "cm"), field("weight", "Weight", "kg"), field("bust", "Bust", "cm"), field("waist", "Waist", "cm"), field("hips", "Hips", "cm"), field("cup", "Cup", "C"),
         h("label", { className: "gu-in-field" }, h("span", null, "Shape"), h("select", { className: "form-control gu-input", value: q.shape, onChange: (e) => setQ(Object.assign({}, q, { shape: e.target.value })) },
@@ -437,9 +505,8 @@
         h("label", { className: "gu-in-field gu-in-field--wide" }, h("span", null, "Tolerance: " + ["exact", "close", "near", "loose", "very loose"][tol]),
           h("input", { type: "range", min: 0, max: 4, step: 1, value: tol, onChange: (e) => setTol(Number(e.target.value)) }))),
       h("div", { className: "gu-muted gu-in-hint" }, "Closest first. Uses Stash's height, weight and measurements; shape comes from the waist:hip and bust:hip ratios."),
-      any ? (res.length ? h("ul", { className: "gu-in-plist" }, res.map((r) => h(PerfRow, { key: r.p.id, p: r.p,
-        note: [r.p.height_cm && r.p.height_cm + " cm", r.p.weight && r.p.weight + " kg", r.p.measurements, r.p.bmi && "BMI " + r.p.bmi.toFixed(1)].filter(Boolean).join(" · ") }))) : h("div", { className: "gu-muted" }, "No performers match - loosen the tolerance."))
-        : null);
+      any ? h(PList, { n: 20, empty: "No performers match - loosen the tolerance.", rows: res.map((r) => ({ p: r.p,
+        note: [r.p.height_cm && r.p.height_cm + " cm", r.p.weight && r.p.weight + " kg", r.p.measurements, r.p.bmi && "BMI " + r.p.bmi.toFixed(1)].filter(Boolean).join(" · ") })) }) : null);
   }
   const num = (v) => v === "" || v == null || isNaN(Number(v)) ? null : Number(v);
 
@@ -493,37 +560,56 @@
         h("div", null, h("div", { className: "gu-in-mini-h" }, "Built like them"), like.length ? h("ul", { className: "gu-in-plist" }, like.map((r) => h(PerfRow, { key: r.x.id, p: r.x }))) : h("div", { className: "gu-muted" }, "Not enough body data."))) : null);
   }
 
+  // Averages drawn on a body figure, with the numbers beside it.
   function BodyStats(props) {
-    const perfs = props.perfs;
+    const fl = useFilter("body", false);
+    const perfs = props.perfs.filter(fl.test);
     const stat = (k) => { const v = perfs.map((p) => p[k]).filter((x) => x != null).sort((a, b) => a - b); if (!v.length) return null;
       const avg = v.reduce((a, b) => a + b, 0) / v.length; const sd = Math.sqrt(v.reduce((a, b) => a + (b - avg) * (b - avg), 0) / v.length);
       return { n: v.length, avg, sd, min: v[0], max: v[v.length - 1], med: v[Math.floor(v.length / 2)] }; };
-    const rows = BODY.concat([["cupN", "Cup", ""]]).map(([k, label, unit]) => { const s = stat(k); if (!s) return null;
-      const f = (v) => k === "cupN" ? (CUPS[Math.round(v)] || "–") : Math.round(v) + (unit ? " " + unit : "");
-      return h("tr", { key: k }, h("td", null, label), h("td", null, f(s.avg)), h("td", null, k === "cupN" ? "–" : "± " + s.sd.toFixed(1)), h("td", null, f(s.min)), h("td", null, f(s.med)), h("td", null, f(s.max)), h("td", null, s.n)); });
+    const S = {}; ["height_cm", "weight", "bust", "waist", "hips", "cupN", "bmi", "age"].forEach((k) => { S[k] = stat(k); });
+    const r = (x) => x == null ? null : Math.round(x);
+    const m = { bust: S.bust && r(S.bust.avg), waist: S.waist && r(S.waist.avg), hips: S.hips && r(S.hips.avg) };
+    const line = (k, unit, label) => { const x = S[k]; if (!x) return [label, null];
+      return [label, h("span", null, h("strong", null, (k === "bmi" ? x.avg.toFixed(1) : r(x.avg)) + (unit ? " " + unit : "")),
+        h("span", { className: "gu-muted" }, ` ± ${x.sd.toFixed(1)} · ${k === "bmi" ? x.min.toFixed(1) : r(x.min)}–${k === "bmi" ? x.max.toFixed(1) : r(x.max)} · ${x.n} known`))]; };
     const nat = perfs.filter((p) => p.nat === "Natural").length, enh = perfs.filter((p) => p.nat === "Enhanced").length;
     const tat = perfs.filter((p) => p.tattoos && !/^(none|no)$/i.test(p.tattoos)).length;
     const known = perfs.filter((p) => p.tattoos != null && p.tattoos !== "").length;
-    const tops = BODY.concat([["cupN", "Cup", ""]]);
+    return h(Card, { title: "Body stats", sub: `${perfs.length} performers`, wide: true },
+      h("div", { className: "gu-in-form" }, fl.bar(props.perfs)),
+      h("div", { className: "gu-in-body" },
+        G.body ? h("div", { className: "gu-in-body-fig" }, h(G.body.Figure, { m, heightCm: S.height_cm && r(S.height_cm.avg), measure: true }),
+          h("div", { className: "gu-pf-cap" }, "Average")) : null,
+        h("div", null,
+          h(Facts, { rows: [
+            line("height_cm", "cm", "Height"), line("weight", "kg", "Weight"),
+            line("bust", "cm", "Bust"), line("waist", "cm", "Waist"), line("hips", "cm", "Hips"),
+            ["Cup", S.cupN ? h("span", null, h("strong", null, CUPS[Math.round(S.cupN.avg)]), h("span", { className: "gu-muted" }, ` · ${CUPS[S.cupN.min]}–${CUPS[S.cupN.max]} · ${S.cupN.n} known`)) : null],
+            line("bmi", "", "BMI"), line("age", "yrs", "Age"),
+            ["Natural / enhanced", `${nat} / ${enh}`], ["Tattooed / not", `${tat} / ${Math.max(0, known - tat)}`],
+          ] }),
+          h("div", { className: "gu-muted gu-in-hint" }, "Average ± spread · smallest–biggest · how many have it filled in."))));
+  }
+
+  function Extremes(props) {
+    const fl = useFilter("extremes", true);
+    const perfs = props.perfs.filter(fl.test);
+    const tops = BODY.concat([["cupN", "Cup", ""], ["age", "Age", "yrs"]]);
     const [pick, setPick] = React.useState("height_cm");
     const withV = perfs.filter((p) => p[pick] != null).sort((a, b) => b[pick] - a[pick]);
     const fmtV = (p) => pick === "cupN" ? p.cup : p[pick] + " " + (tops.find((t) => t[0] === pick)[2]);
-    return h(React.Fragment, null,
-      h(Card, { title: "Body stats", wide: true },
-        h("table", { className: "gu-in-table" }, h("thead", null, h("tr", null, ["", "Average", "Spread", "Smallest", "Median", "Biggest", "Known"].map((x, i) => h("th", { key: i }, x)))), h("tbody", null, rows)),
-        h("div", { className: "gu-in-tiles gu-in-tiles--small" },
-          h(Tile, { value: `${nat} / ${enh}`, label: "Natural / enhanced" }),
-          h(Tile, { value: `${tat} / ${Math.max(0, known - tat)}`, label: "Tattooed / not" }))),
-      h(Card, { title: "Biggest and smallest", wide: true },
-        h("div", { className: "gu-tabs gu-in-subtabs" }, tops.map(([k, l]) => h("button", { key: k, type: "button", className: "gu-tab" + (pick === k ? " gu-tab-on" : ""), onClick: () => setPick(k) }, l))),
-        h("div", { className: "gu-in-two" },
-          h("div", null, h("div", { className: "gu-in-mini-h" }, "Biggest"), h("ul", { className: "gu-in-plist" }, withV.slice(0, 5).map((p) => h(PerfRow, { key: p.id, p, note: fmtV(p) })))),
-          h("div", null, h("div", { className: "gu-in-mini-h" }, "Smallest"), h("ul", { className: "gu-in-plist" }, withV.slice(-5).reverse().map((p) => h(PerfRow, { key: p.id, p, note: fmtV(p) })))))));
+    return h(Card, { title: "Biggest and smallest", wide: true },
+      h("div", { className: "gu-in-form" }, fl.bar(props.perfs)),
+      h("div", { className: "gu-tabs gu-in-subtabs" }, tops.map(([k, l]) => h("button", { key: k, type: "button", className: "gu-tab" + (pick === k ? " gu-tab-on" : ""), onClick: () => setPick(k) }, l))),
+      h("div", { className: "gu-in-two" },
+        h("div", null, h("div", { className: "gu-in-mini-h" }, "Biggest"), h(PList, { rows: withV.map((p) => ({ p, note: fmtV(p) })) })),
+        h("div", null, h("div", { className: "gu-in-mini-h" }, "Smallest"), h(PList, { rows: withV.slice().reverse().map((p) => ({ p, note: fmtV(p) })) }))));
   }
 
   function Performers(props) {
     const perfs = props.d.perfs;
-    return h("div", { className: "gu-in-grid" }, h(BodyFinder, { perfs }), h(MarkSearch, { perfs }), h(Compare, { perfs }), h(BodyStats, { perfs }));
+    return h("div", { className: "gu-in-grid" }, h(BodyFinder, { perfs }), h(MarkSearch, { perfs }), h(Compare, { perfs }), h(BodyStats, { perfs }), h(Extremes, { perfs }));
   }
 
   // ------------------------------------------------------------------- page --
@@ -550,13 +636,14 @@
     const status = busy ? (d ? "Updating…" : "") : ago == null ? "" : ago < 1 ? "Up to date" : `Updated ${ago < 60 ? ago + " min" : Math.round(ago / 60) + " h"} ago`;
     const Body = { library: Library, gooning: Gooning, review: Review, performers: Performers }[tab] || Library;
     return h("div", { className: "gu-in" },
-      h("div", { className: "gu-in-head" }, h("h2", null, "Insights"),
+      h("div", { className: "gu-in-head" }, h("h2", null, "Stats"),
         h("div", { className: "gu-in-status" }, h("span", { className: "gu-muted" }, status),
           h("button", { type: "button", className: "btn btn-secondary btn-sm", disabled: busy, title: "Read the library again", onClick: () => run(true) }, "Refresh"))),
       h("div", { className: "gu-tabs" }, TABS.map(([k, l]) => h("button", { key: k, type: "button", className: "gu-tab" + (tab === k ? " gu-tab-on" : ""), onClick: () => setTab(k) }, l))),
       err && !d ? h("div", { className: "gu-muted gu-in-loading" }, "Couldn't read the library: " + err)
         : !d ? h("div", { className: "gu-muted gu-in-loading" }, "Reading the library…")
-          : h(Body, { d }));
+          : h(Fresh.Provider, { value: () => { if (!busy) run(true); } }, h(Body, { d })));
   }
+  api.register.route("/goonstats", Insights);
   api.register.route("/insights", Insights);
 })();

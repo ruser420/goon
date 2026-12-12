@@ -1,6 +1,6 @@
 /*
  * Goon UI - top bar: page buttons with icons, Orientation dropdown, SFW switch,
- * Insights (in place of Stash's statistics icon) and the tasks icon (beside the cog).
+ * Stats (/goonstats, in place of Stash's statistics icon) and the tasks icon (beside the cog).
  * Also SFW mode itself: html.gu-sfw hides every picture (CSS) and pauses video; Esc flips it.
  *
  * SFW is saved in /plugins/data/global/sfw.json (shared by every device); this browser keeps
@@ -125,8 +125,8 @@
   }
 
   function InsightsIcon() {
-    return h("a", { href: "/insights", className: "gu-insights-icon", title: "Insights",
-      onClick: (e) => { e.preventDefault(); G.navigate("/insights"); } }, G.icon("chart", 18));
+    return h("a", { href: "/goonstats", className: "gu-insights-icon", title: "Stats",
+      onClick: (e) => { e.preventDefault(); G.navigate("/goonstats"); } }, G.icon("chart", 18));
   }
 
   // ------------------------------------------------------------ placement --
@@ -163,6 +163,26 @@
       if (cog && tasksHost.nextElementSibling !== cog) buttons.insertBefore(tasksHost, cog);
     }
   });
+
+  // Desktop: the page menu is centred while it fits. When it would run into the
+  // buttons on the right (Browser, Cleanup...), it moves to the left edge instead.
+  function fitNav() {
+    const nav = document.querySelector("nav.top-nav");
+    const menu = nav && nav.querySelector(".navbar-collapse");
+    const buttons = nav && nav.querySelector(".navbar-buttons");
+    const root = document.documentElement;
+    if (!menu || !buttons || window.innerWidth < 1200) { root.classList.remove("gu-nav-left"); return; }
+    const w = menu.getBoundingClientRect().width;
+    const navW = nav.getBoundingClientRect().width;
+    const centredRight = (navW + w) / 2;
+    const left = root.classList.contains("gu-nav-left");
+    const room = buttons.getBoundingClientRect().left - 12;
+    if (!left && centredRight > room) root.classList.add("gu-nav-left");
+    else if (left && centredRight <= room - 24) root.classList.remove("gu-nav-left");
+  }
+  window.addEventListener("resize", fitNav);
+  G.keepPlaced(fitNav);
+  setInterval(fitNav, 1500);
 
   G.sfw = { get: () => sfw, set: setSfw, use: useSfw, Switch: SfwSwitch };
   G.ui.Orientation = Orientation;

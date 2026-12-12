@@ -61,7 +61,7 @@
   }
 
   // ---------------------------------------------------------------- options --
-  const WEIGHTS = { performers: 5, tags: 4, studio: 2, o: 2, plays: 1, rating: 3, date: 1, length: 1 };
+  const WEIGHTS = { performers: 5, tags: 4, studio: 2, filename: 2, o: 2, plays: 1, rating: 3, date: 1, length: 1 };
   const DEFAULTS = {
     orientationDefault: "straight",
     home: {
@@ -71,6 +71,7 @@
       weights: Object.assign({}, WEIGHTS), genders: [], watched: 50,
     },
     similar: { weights: Object.assign({}, WEIGHTS), genders: [], watched: 50 },
+    phoneDefaults: {},   // saved-filter defaults for phones, by list (sections/phonedefaults.js)
   };
   const LS_OPTIONS = "goon-ui.options";
 
@@ -322,7 +323,22 @@
   const QUERY_SETS = {
     performer: [["60", "Find scenes"], ["61", "Find new scenes"], ["62", "Update performer card"]],
     studio: [["70", "Find scenes"], ["71", "Find new scenes"], ["72", "Update studio card"]],
+    scene: [["80", "Lookup"]],
   };
+  // Scene search text, as Goon Cleanup writes it: "Performer - Performer -- Title", else the
+  // performers, else the title, else the file name broken into words.
+  const JUNK = new Set(["mp4", "mkv", "avi", "wmv", "mov", "webm", "m4v", "flv", "ts", "hd", "uhd", "fhd", "sd", "4k", "8k",
+    "hevc", "x264", "x265", "h264", "h265", "av1", "xxx", "web", "dl", "webrip", "webdl", "hdr", "fps", "60fps", "30fps"]);
+  function sceneQueryText(s) {
+    const perf = (s.performers || []).map((p) => p.name).join(" - ");
+    const title = (s.title || "").trim();
+    if (perf && title) return `${perf} -- ${title}`;
+    if (perf || title) return perf || title;
+    const name = ((s.files || [])[0] || {}).basename || "";
+    const base = name.replace(/\.[a-z0-9]{2,4}$/i, "");
+    return base.replace(/([a-z])([A-Z])/g, "$1 $2").split(/[\s._\-\[\]()+,]+/).map((w) => w.toLowerCase())
+      .filter((w) => w && !JUNK.has(w) && !/^\d+$/.test(w) && !/^\d{3,4}[pi]$/.test(w)).join(" ") || base;
+  }
   function QueryButton(props) {
     const pop = usePopover();
     const [ids, setIds] = React.useState(null);
@@ -402,7 +418,7 @@
     onOptions: (fn) => optionListeners.push(fn), DEFAULTS,
     readLS, writeLS, isPhone, alertLine, rate,
     fmt: { duration: fmtDuration, hours: fmtHours, size: fmtSize, age, cmToFtIn, date: fmtDate },
-    ui: { Stars, Modal, usePopover, QueryButton, InfoButton, Facts, Link },
+    sceneQueryText, ui: { Stars, Modal, usePopover, QueryButton, InfoButton, Facts, Link },
     watch: { toggle: toggleWatch, use: useWatch, has: (id) => watchIds.has(String(id)), ids: () => Array.from(watchIds), ready: () => watchReady },
   });
   Object.defineProperty(G, "options", { get: () => options, configurable: true });

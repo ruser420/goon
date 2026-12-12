@@ -2,7 +2,7 @@
 
 A dark grey look for all of Stash: redesigned cards and pages, a scenes-only home page, an
 orientation filter and SFW switch in the top bar, a performer page with category ratings, a new
-scene page, a tasks page (`/tasks`) and an Insights page (`/insights`). It has no button of its
+scene page, a tasks page (`/tasks`) and a Stats page (`/goonstats`). It has no button of its
 own: it changes Stash's own top bar and pages. Its options are on the **Goon UI** tab in
 Stash's Settings.
 
@@ -33,7 +33,7 @@ remembered.
 | Home | Only... | Favourite performers only, Watch later only, play count from/to |
 | Home | Tags to include / exclude | Scenes with any / none of these |
 | Home | Weights, genders, match to watched | How Recommended picks scenes (as below) |
-| Similar scenes | Weights | 0 (Off) to 5 per factor; defaults: performers 5, tags 4, studio 2, O's 2, plays 1, rating 3, date 1, length 1 |
+| Similar scenes | Weights | 0 to 5 per factor; defaults: performers 5, tags 4, studio 2, file name 2, O's 2, plays 1, rating 3, date 1, length 1. File name = keywords both file names share |
 | Similar scenes | Genders | Only these performers' genders count (empty = all) |
 | Similar scenes | Match to watched | 0, 25, 50 (default), 75 or 100%: at most that share of the list may be scenes already played |
 
@@ -50,21 +50,25 @@ remembered.
 - **SFW** switch: every picture becomes a dark box and a playing video is paused and hidden.
   **Esc** toggles it (not while typing or with a pop-up open). Saved in `sfw.json`, so it
   follows you to every device.
-- **Insights** (chart icon, replaces Stash's statistics icon) and **Tasks** (beside the
+- **Stats** (chart icon, replaces Stash's statistics icon) and **Tasks** (beside the
   cog): while a task runs, 5 bars fill red to green; a number shows queued tasks.
 - Between 768 and 1199 px wide the pages sit in Stash's menu (☰) with the orientation and SFW.
 
 ### Phone (under 768 px)
 
-No top or bottom bar: two small icons in the top left, pinned. ☰ slides out a thin strip
-(Home, Scenes, Performers, Tags, ⌄ for a row with Studios, orientation, Tasks, Insights,
-Browser, Cleanup, Settings; ✕ closes it). Below it a tiny SFW switch.
+No top or bottom bar: two small icons in the top left, pinned; every page starts at the very
+top, under them. ☰ slides out a thin strip of icons (Home, Scenes, Performers, Studios, Tags,
+⌄ for a row with orientation, Browser, Cleanup, Tasks, Stats, Stash's settings; ✕ closes it).
+Below it a tiny SFW switch.
+
+**Saved filters:** "Set as default" on a phone keeps a separate phone default (in Goon UI's
+`options.json`); desktops keep Stash's own default.
 
 ### Cards
 
 Mostly picture, with an ⓘ that opens the rest (tap on phones).
 
-- **Scene**: title + ⓘ, performers, duration. ⋮ on hover (desktop): 5 stars and Watch later.
+- **Scene**: title + ⓘ (with Query, 80), performers, duration. ⋮ on hover (desktop): 5 stars and Watch later.
 - **Performer**: name + ⓘ, scene count · age. ⓘ: plays, O's, ethnicity, country, height,
   measurements, birthday, the 8 ratings, Query (60-62).
 - **Tag**: name + ⓘ, scene count. **Studio**: name + ⓘ, scenes · performers, Query (70-72).
@@ -73,13 +77,13 @@ Mostly picture, with an ⓘ that opens the rest (tap on phones).
 ### Lists
 
 Sticky's layout. The results line shows total length and size ("94 scenes · 39h 18m ·
-27.9 GiB"); on Performers a **Stats** button opens Insights > Performers.
+27.9 GiB"); on Performers a **Stats** button opens Stats > Performers.
 
 ### Home
 
-One plain grid of picture cards (name, tiny duration badge, ⓘ). Page 1 starts with the
+One plain grid of picture cards (name, tiny duration badge, ⓘ); one video per row on phones. Page 1 starts with the
 recommended scenes: a random tag from your 10 most played tags, a random scene with it, and
-the scenes most like it (Home's weights). One vertical line marks where they end; they are
+the scenes most like it (Home's weights). One line marks where they end (vertical on desktop, across on phones); they are
 never repeated further on. The rest follow the Home filter. Pages at the bottom; a random
 order stays the same while paging and reshuffles on a new visit to Home.
 
@@ -89,8 +93,8 @@ Player about 75% wide with the controls below the video (no preview strip; Stash
 thumbnail and markers stay on the bar). Buttons: ±10 s, speed, previous / next, **Random**,
 **💧 O** (adds an O). Volume and speed are remembered. **← / →** skip 10 seconds (not while
 typing). Below: title, date, studio, length, size, resolution, stars, O's, plays, Watch later,
-performers with photos, tags; then **File info** with Markers, Queue and Edit (Stash's own
-panels); then 12 **similar scenes** and **More**.
+**Query** (80 lookup), performers with photos, tags; then **File info**, closed until clicked,
+with Markers, Queue and Edit inside (Stash's own panels); then 12 **similar scenes** and **More**.
 
 ### Performer page
 
@@ -121,19 +125,22 @@ Sticky's headers; the studio page adds **Query** (70-72).
 Running (step, progress, elapsed, time left, ✕), Queued (✕), Completed (as long as Stash
 keeps them). Stash's own queue is hidden from Settings > Tasks.
 
-### Insights (`/insights`)
+### Stats (`/goonstats`)
 
 Opens at once from the copy saved in this browser at the last visit, then reads the library
 again behind it ("Updating…", then "Up to date"); **Refresh** reads it again by hand.
-Tabs (last one remembered; `/insights?tab=performers` opens one):
+Every list shows its top 5; **Show all** opens the full list and reads the library fresh.
+Tabs (last one remembered; `/goonstats?tab=performers` opens one; Stash keeps its own `/stats`):
 - **Library**: counts, size, length, % organized, top 5s, resolution, scenes added per month.
-- **Gooning**: hours, plays, O's, streaks; most played / O'd tags, performers, ethnicities,
-  countries, orientations; O calendar, O's per week / month / year, day × hour grid,
+- **Gooning**: hours, plays, O's, most O's in a day and in a week, streaks; most played / O'd
+  tags, performers (gender pick, Female first), ethnicities, countries, orientations; O calendar
+  (newest month first), O's per week / month / year, day × hour grid,
   30-day average, longest streaks, averages.
 - **Review**: scenes missing performers, tags or studio; tags, studios and performers
   missing images or details; performers to organize (links to Cleanup).
-- **Performers**: body finder, tattoo and piercing search, library comparison (against
-  favourites, "works for you", "built like them"), body stats.
+- **Performers** (gender, ethnicity and age filters): body finder, tattoo and piercing search,
+  library comparison (against favourites, "works for you", "built like them"), body stats drawn
+  on an average body figure, biggest and smallest.
 
 ## Data
 
@@ -143,7 +150,7 @@ Kept outside the plugin folder, so updates and reinstalls never touch it:
 /plugins/data/goon/goon-ui/options.json   the Goon UI settings
 /plugins/data/global/sfw.json             SFW on/off, shared by every Goon plugin and device
 /plugins/data/global/watch_later.txt      Watch later: one scene per line, "id | title"
-/plugins/data/global/query_me.txt         Query buttons add lines here (60-62, 70-72)
+/plugins/data/global/query_me.txt         Query buttons add lines here (60-62, 70-72, 80)
 ```
 
 The query list format is in the [repo README](../../README.md#query_metxt---the-shared-search-list).
@@ -162,7 +169,7 @@ Shared files are written with a `.bak` copy and a `.tmp` + replace.
 goon-ui.yml                 plugin definition (no Stash settings)
 dist/goon-ui.js / .css      core: helpers, options, shared pieces, top-bar look
 dist/sections/              orientation, topbar, settings, tasks, ratings, cards, performer,
-                            similar, scene, home, insights, phonenav (.js and .css)
+                            similar, scene, home, insights (Stats), phonenav, phonedefaults
 dist/base/                  Sticky's theme, renamed to gu-, with LICENSE-sticky
 scripts/backend.py          Stash entry point: options, sfw, watch later, query list
 ```

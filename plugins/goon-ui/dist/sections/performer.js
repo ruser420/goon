@@ -132,6 +132,8 @@
     return { dots, missed };
   }
 
+  G.body = { Figure, parseMeasurements };
+
   function MarksMap(props) {
     const t = place(props.tattoos, "tattoo"), p = place(props.piercings, "piercing");
     const dots = t.dots.concat(p.dots);
