@@ -1,0 +1,752 @@
+/* ───────────────────────────────────────────────────────────────────
+   Sticky — navbar
+
+   Stash's navbar markup, for reference:
+     nav.top-nav
+       .navbar-collapse
+         .navbar-nav:first-child    ← the page menu (Scenes … Tags, then plugins' pages)
+         .navbar-nav:nth-child(2)   ← a second copy of the utility icons
+                                      Stash shows only on small screens
+       .navbar-brand                ← "Stash" logo, shown here as Home
+       .navbar-buttons              ← New, stats, settings, help,
+                                      logout, and the hamburger
+
+   The current page is marked with .gu-current on the menu item by
+   nav-tabbar.js, and named on <body data-gu-page> for the logo.
+   (Stash's own .active class only matches a page exactly, so it never
+   marks Home or a detail page like /scenes/98.)
+
+   Three layouts:
+     1200px and up   Netflix-style centred text menu, blur behind
+     576 – 1199px    Home + hamburger; menu drops down as a list
+     below 576px     floating icon tab bar at the bottom (phones)
+   ─────────────────────────────────────────────────────────────────── */
+
+/* ═══ Shared ══════════════════════════════════════════════════════════ */
+
+nav.top-nav.navbar {
+    background: transparent !important;   /* beats Bootstrap's .bg-dark */
+    border: 0 !important;
+    box-shadow: none !important;
+    isolation: isolate;
+}
+nav.top-nav .navbar-collapse {
+    background: transparent !important;   /* Stash also puts .bg-dark here */
+}
+
+/* The blur layer behind the bar. No colour, just blur, fading out
+   towards the bar's bottom edge. It stays inside the bar so it never
+   blurs the toolbar sitting just below. */
+nav.top-nav.navbar::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    -webkit-backdrop-filter: blur(var(--nav-blur));
+    backdrop-filter: blur(var(--nav-blur));
+    -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 70%, transparent 100%);
+}
+
+/* Stash offsets the page for its original bar height. Replace that with
+   one exact offset: the page starts right below our bar. */
+body {
+    padding-top: 0 !important;
+}
+.main.container-fluid {
+    margin-top: 0 !important;
+    padding-top: calc(var(--nav-height) + var(--page-gap)) !important;
+}
+
+/* Donate: Stash's own link to its Open Collective page (it opens in a
+   new tab), shown as the heart alone beside the other utility icons —
+   the "Donate" label is hidden and the heart takes the same colour as
+   the icons beside it; the link itself is untouched. It shows on Home
+   only: everywhere else Stash's "+" (New) takes its place, which keeps
+   the right-hand group the same width from page to page. Not in the
+   phone's More panel. Stash wraps it in a .nav-link with 7px of padding
+   each side, which the other icons don't have. */
+nav.top-nav a[href*="opencollective"] {
+    padding: 0 !important;
+}
+body:not([data-gu-page="home"]) nav.top-nav a[href*="opencollective"] {
+    display: none !important;
+}
+nav.top-nav a[href*="opencollective"] .donate > span {
+    display: none !important;
+}
+nav.top-nav a[href*="opencollective"] .donate svg {
+    margin: 0 !important;
+    color: inherit !important;   /* Stash's #FF7373 → the icons' colour */
+}
+
+/* Battle adds a second, icon-only copy of its menu page to the
+   buttons on the right below 1200px. Sticky's dropdown (and its
+   Plugins folder) already hold the page, so the copy is hidden — and
+   nav-tabbar.js gives it no row in the phone's More panel. */
+nav.top-nav .navbar-buttons > #plugin_sb_icon {
+    display: none !important;
+}
+
+/* ── Page menu + Home: shared look ────────────────────────────────── */
+nav.top-nav .navbar-collapse > .navbar-nav:first-child .btn,
+nav.top-nav .navbar-brand .btn {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    color: var(--text-muted) !important;
+    font-weight: 700;
+    border-radius: var(--radius-pill) !important;
+    transition: color var(--ease), background-color var(--ease);
+}
+nav.top-nav .navbar-collapse > .navbar-nav:first-child .btn:hover,
+nav.top-nav .navbar-brand .btn:hover {
+    color: var(--text) !important;
+    background: var(--pill-hover) !important;
+}
+
+/* Pill on the current page */
+nav.top-nav .navbar-collapse > .navbar-nav:first-child .gu-current > .btn,
+body[data-gu-page="home"] nav.top-nav .navbar-brand .btn {
+    color: #fff !important;
+    background: var(--pill-active) !important;
+}
+
+nav.top-nav .btn:focus-visible {
+    outline: 2px solid rgba(255, 255, 255, 0.8) !important;
+    outline-offset: 2px;
+}
+
+/* Home: Stash's logo relabelled. The "Stash" text is hidden and
+   "Home" is drawn in its place. */
+nav.top-nav .navbar-brand {
+    margin: 0 !important;
+    padding: 0 !important;
+}
+nav.top-nav .navbar-brand .btn {
+    font-size: 0 !important;
+}
+nav.top-nav .navbar-brand .btn::after {
+    content: "Home";
+    font-size: var(--nav-font-size);
+    line-height: 1.3;
+}
+
+/* ── Counts and badges plugins add to a page ──────────────────────
+   A plugin may put a count beside its page ("Todo 1"): under the
+   label, after it inside the button, or anywhere else in its item.
+   In the flow, that made its item taller than the rest; the whole row
+   grew with it and every label sat at the top of the taller row while
+   Home (the logo, centred on its own) dropped below them. So any such
+   extra is lifted out of the flow and pinned to the item's top-right
+   corner as a small bubble, and the row centres its items, so one
+   odd item can't push the others about. */
+nav.top-nav .navbar-collapse > .navbar-nav:first-child {
+    align-items: center;
+}
+nav.top-nav .navbar-collapse > .navbar-nav:first-child > * {
+    position: relative;
+}
+/* Bootstrap's column boxes are positioned too; inside an item they
+   mustn't be, or a count pins itself to them instead of the item */
+nav.top-nav .navbar-collapse > .navbar-nav:first-child > * [class*="col-"] {
+    position: static !important;
+}
+/* …except where our wrapper box has no box of its own (display:
+   contents, wider screens): there the plugin's column IS the item */
+@media (min-width: 576px) {
+    nav.top-nav .navbar-collapse > .navbar-nav:first-child > .gu-probe > [class*="col-"] {
+        position: relative !important;
+        /* Bootstrap's 15px column padding, which Stash's own items
+           don't have: it put extra space either side of a plugin's page */
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+    }
+}
+nav.top-nav .navbar-collapse > .navbar-nav:first-child > * :is(.badge, [class*="badge"], [class*="count"]),
+nav.top-nav .navbar-collapse > .navbar-nav:first-child > * > a ~ *,
+nav.top-nav .navbar-collapse > .navbar-nav:first-child > * > .btn ~ *,
+nav.top-nav .navbar-collapse > .navbar-nav:first-child > * .btn > span ~ * {
+    position: absolute !important;
+    top: 0;
+    right: 0;
+    z-index: 1;
+    margin: 0 !important;
+    pointer-events: none;
+    transform: translate(25%, -25%);
+    font-size: 0.65rem !important;
+    line-height: 1.2 !important;
+}
+/* Only the outermost one moves; a badge inside a moved box stays put */
+nav.top-nav .navbar-collapse > .navbar-nav:first-child > * :is(.badge, [class*="badge"], [class*="count"]) :is(.badge, [class*="badge"], [class*="count"]),
+nav.top-nav .navbar-collapse > .navbar-nav:first-child > * > a ~ * :is(.badge, [class*="badge"], [class*="count"]) {
+    position: static !important;
+    transform: none !important;
+}
+
+/* ── Utility icons (stats, settings, help, logout) ────────────────── */
+/* A plugin's button with words instead of an icon ("Sync now"): Stash's
+   button padding made it taller than the icons beside it */
+@media (min-width: 576px) {
+    nav.top-nav .navbar-buttons > .btn.nav-utility {
+        padding-top: 0.25rem;
+        padding-bottom: 0.25rem;
+        line-height: 1.2;
+    }
+}
+/* Same grey as unselected menu text, in both places they appear. */
+nav.top-nav .navbar-buttons .btn.minimal,
+nav.top-nav .navbar-collapse > .navbar-nav:nth-child(2) .btn {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    color: var(--text-muted) !important;
+    border-radius: var(--radius-pill) !important;
+    transition: color var(--ease), background-color var(--ease);
+}
+nav.top-nav .navbar-buttons .btn.minimal:hover,
+nav.top-nav .navbar-collapse > .navbar-nav:nth-child(2) .btn:hover {
+    color: var(--text) !important;
+    background: var(--pill-hover) !important;
+}
+
+/* "New" (on list pages): a "+" in a translucent circle, the same size
+   and colour as the icons beside it. The word stays for screen readers,
+   sized away. */
+nav.top-nav .navbar-buttons .btn-primary:not(.minimal) {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0 !important;
+    margin: 0 0.35rem 0 0;
+    background: var(--pill-hover) !important;
+    border: 0 !important;
+    border-radius: 50% !important;
+    box-shadow: none !important;
+    color: var(--text-muted) !important;
+    font-size: 0 !important;
+    transition: color var(--ease), background-color var(--ease);
+}
+nav.top-nav .navbar-buttons .btn-primary:not(.minimal)::before {
+    content: "";
+    width: 1rem;
+    height: 1rem;
+    background-color: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.8' stroke-linecap='round'%3E%3Cpath d='M12 4.5v15M4.5 12h15'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.8' stroke-linecap='round'%3E%3Cpath d='M12 4.5v15M4.5 12h15'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+nav.top-nav .navbar-buttons .btn-primary:not(.minimal):hover {
+    color: var(--text) !important;
+    background: var(--pill-active) !important;
+}
+/* Stash's box around it adds a margin of its own */
+nav.top-nav .navbar-buttons > .mr-2 {
+    margin-right: 0 !important;
+}
+
+nav.top-nav .navbar-toggler {
+    border: 0 !important;
+    box-shadow: none !important;
+    color: var(--text-muted) !important;
+}
+
+/* ═══ Desktop: 1200px and up ══════════════════════════════════════════ */
+@media (min-width: 1200px) {
+    /* One fixed height, everything centred inside it */
+    nav.top-nav.navbar {
+        height: var(--nav-height);
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
+        align-items: center;
+        justify-content: center;          /* Home + menu as one centred group */
+        flex-wrap: nowrap;
+    }
+    nav.top-nav .navbar-collapse {
+        flex-grow: 0 !important;
+        flex-basis: auto !important;
+    }
+
+    nav.top-nav .navbar-collapse > .navbar-nav:first-child {
+        gap: 0.5rem;
+    }
+    /* Stash wraps each item in a Bootstrap column with side padding;
+       zero it so the gap controls spacing on its own. */
+    nav.top-nav .navbar-collapse > .navbar-nav:first-child > * {
+        padding: 0 !important;
+    }
+    nav.top-nav .navbar-brand {
+        margin-right: 0.5rem !important;   /* same gap as between items */
+    }
+
+    nav.top-nav .navbar-collapse > .navbar-nav:first-child .btn,
+    nav.top-nav .navbar-brand .btn {
+        display: inline-flex !important;
+        align-items: center;
+        padding: 0.45rem 1.2rem !important;
+        line-height: 1.3;
+    }
+    nav.top-nav .navbar-collapse > .navbar-nav:first-child .btn {
+        font-size: var(--nav-font-size);
+    }
+    /* Text only: hide the page icons */
+    nav.top-nav .navbar-collapse > .navbar-nav:first-child .btn svg {
+        display: none !important;
+    }
+
+    /* Right-hand icons pinned right so they don't pull the menu
+       off-centre */
+    nav.top-nav .navbar-buttons {
+        position: absolute;
+        right: 1rem;
+        top: 50%;
+        transform: translateY(-50%);
+    }
+}
+
+/* ═══ Desktop, left-aligned ════════════════════════════════════════
+   The row is centred on the window while it fits that way. When it
+   doesn't, it moves to the left edge rather than shrinking, which
+   gives it all the room between the left edge and the buttons on the
+   right; only when even that isn't enough does the bar fold into the
+   dropdown. nav-fit.js measures and sets the class. */
+@media (min-width: 1200px) {
+    html.gu-nav-left nav.top-nav.navbar {
+        justify-content: flex-start;
+        padding-left: 1rem !important;
+    }
+}
+
+/* Home as a row of the dropdown menu (nav-tabbar.js draws it). Only
+   the dropdown shows it — on a wide bar and on the phone the logo is
+   Home. The class is repeated to outweigh the phone's More-panel rules,
+   which show every page that isn't in the tab bar. */
+nav.top-nav .navbar-collapse > .navbar-nav:first-child > .gu-home-item.gu-home-item.gu-home-item {
+    display: none !important;
+}
+
+/* ── The Plugins folder (plugin-folder.js) ──────────────────────────
+   Off, or on a phone: the "Plugins" entry is hidden (the class is
+   repeated to outweigh the phone bar's rules) and plugin pages sit in
+   the menu as usual. On, from 576px up: the entry shows at the end of
+   the menu and the plugin pages leave the row until it's opened. */
+nav.top-nav .navbar-collapse > .navbar-nav:first-child > .gu-plugins-item.gu-plugins-item.gu-plugins-item {
+    display: none !important;
+}
+nav.top-nav .gu-plugins-item {
+    --gu-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 3.5h5v3a2 2 0 1 0 4 0v-.5h2v5h-1a2 2 0 1 0 0 4h1v5h-5v-1a2 2 0 1 0-4 0v1h-5v-5h.5a2 2 0 1 0 0-4h-.5v-5h3z'/%3E%3C/svg%3E");
+}
+.gu-plugins-panel {
+    display: none;
+}
+@media (min-width: 576px) {
+    html.gu-plugin-folder nav.top-nav .navbar-collapse > .navbar-nav:first-child > .gu-plugins-item.gu-plugins-item.gu-plugins-item {
+        display: block !important;
+        order: 9998 !important;     /* last in the menu */
+    }
+    html.gu-plugin-folder:not(.gu-plugins-open) nav.top-nav .navbar-collapse > .navbar-nav:first-child > .gu-plugin {
+        display: none !important;
+    }
+    /* A small chevron after the name, turned up while it's open */
+    html.gu-plugin-folder nav.top-nav .gu-plugins-btn::after {
+        content: "";
+        flex: 0 0 auto;
+        width: 0.7rem;
+        height: 0.7rem;
+        margin-left: 0.4rem;
+        background-color: currentColor;
+        opacity: 0.6;
+        transition: transform var(--ease);
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E") center / contain no-repeat;
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+    html.gu-plugins-open nav.top-nav .gu-plugins-btn::after {
+        transform: rotate(180deg);
+    }
+}
+
+/* The full desktop row: the list hangs below the "Plugins" entry, in
+   the same glass as the dropdown menu. The panel behind is the entry's
+   own; the pages are laid over it, one row each. */
+@media (min-width: 1200px) {
+    html.gu-plugin-folder:not(.gu-nav-compact) nav.top-nav .navbar-collapse > .navbar-nav:first-child {
+        position: relative;
+    }
+    html.gu-plugin-folder:not(.gu-nav-compact) nav.top-nav .gu-plugins-btn {
+        display: inline-flex !important;
+        flex-direction: row !important;      /* Stash's buttons stack in a column */
+        align-items: center !important;
+    }
+    html.gu-plugin-folder:not(.gu-nav-compact) nav.top-nav .gu-plugins-item {
+        position: relative;
+    }
+    html.gu-plugin-folder.gu-plugins-open:not(.gu-nav-compact) nav.top-nav .gu-plugins-panel {
+        display: block;
+        /* !important: it follows a menu button, so the plugin-badge
+           rule above would otherwise pin it to the corner */
+        position: absolute !important;
+        z-index: 1050;
+        top: calc(100% + 0.5rem) !important;
+        left: var(--gu-plugins-shift, 0px) !important;
+        right: auto !important;
+        transform: none;
+        /* rows and columns worked out on opening (plugin-folder.js) so a
+           long list wraps instead of running off the screen */
+        width: calc(var(--gu-plugins-cols, 1) * 14rem);
+        height: calc(var(--gu-plugins-rows, var(--gu-plugin-n, 0)) * 2.6rem + 0.8rem);
+        /* the same frosted glass as the dropdown menu */
+        border-radius: 1.5rem;
+        background: rgba(var(--glass-rgb), 0.72);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        box-shadow: 0 10px 34px rgba(0, 0, 0, 0.55),
+            inset 0 1px 0 rgba(255, 255, 255, 0.18);
+        -webkit-backdrop-filter: blur(28px) saturate(170%);
+        backdrop-filter: blur(28px) saturate(170%);
+        animation: gu-menu-drop 140ms var(--ease-out, ease-out);
+    }
+    /* Each page on its row of the list. A plugin item in our wrapper
+       box (display: contents) is placed through the box's contents. */
+    html.gu-plugin-folder.gu-plugins-open:not(.gu-nav-compact) nav.top-nav .navbar-collapse > .navbar-nav:first-child > .gu-plugin:not(.gu-probe),
+    html.gu-plugin-folder.gu-plugins-open:not(.gu-nav-compact) nav.top-nav .navbar-collapse > .navbar-nav:first-child > .gu-probe.gu-plugin > * {
+        position: absolute !important;
+        z-index: 1051;
+        /* row = i mod rows, column = i ÷ rows (rounded down) */
+        left: calc(var(--gu-plugins-x, 0px) + 0.4rem +
+            round(down, calc(var(--gu-plugin-i, 0) / var(--gu-plugins-rows, 999)), 1) * 14rem);
+        top: calc(var(--gu-plugins-y, 100%) + 0.5rem + 0.4rem +
+            mod(var(--gu-plugin-i, 0), var(--gu-plugins-rows, 999)) * 2.6rem);
+        width: 13.2rem !important;
+        max-width: none !important;
+        height: 2.6rem;
+        padding: 0 !important;
+        margin: 0 !important;
+        animation: gu-menu-drop 140ms var(--ease-out, ease-out);
+    }
+    html.gu-plugin-folder.gu-plugins-open:not(.gu-nav-compact) nav.top-nav .navbar-collapse > .navbar-nav:first-child > .gu-plugin :is(.btn, a:not(.btn):not(:has(.btn))) {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        width: 100%;
+        height: 100% !important;
+        padding: 0 0.8rem !important;
+        border-radius: 0.8rem !important;
+        font-size: 1rem !important;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    /* Each plugin's own icon in front of its name (the row hides icons) */
+    html.gu-plugin-folder.gu-plugins-open:not(.gu-nav-compact) nav.top-nav .navbar-collapse > .navbar-nav:first-child > .gu-plugin :is(.btn, a:not(.btn):not(:has(.btn))) {
+        gap: 0.7rem;
+    }
+    html.gu-plugin-folder.gu-plugins-open:not(.gu-nav-compact) nav.top-nav .navbar-collapse > .navbar-nav:first-child > .gu-plugin :is(.btn, a:not(.btn):not(:has(.btn))) :is(svg, img) {
+        display: block !important;
+        flex: 0 0 auto;
+        width: 1.15rem !important;
+        height: 1.15rem !important;
+        margin: 0 !important;
+        object-fit: contain;
+    }
+    html.gu-plugin-folder.gu-plugins-open:not(.gu-nav-compact) nav.top-nav .navbar-collapse > .navbar-nav:first-child > .gu-plugin :is(.btn, a:not(.btn):not(:has(.btn))) i {
+        flex: 0 0 auto;
+        font-size: 1.15rem !important;
+        line-height: 1;
+    }
+    /* No icon of its own: the same plain circle the phone uses */
+    html.gu-plugin-folder.gu-plugins-open:not(.gu-nav-compact) nav.top-nav .navbar-collapse > .navbar-nav:first-child > .gu-plugin :is(.btn, a:not(.btn):not(:has(.btn))):not(:has(svg, img, i))::before {
+        content: "";
+        flex: 0 0 auto;
+        width: 1.15rem;
+        height: 1.15rem;
+        background-color: currentColor;
+        -webkit-mask: var(--gu-nav-fallback) center / contain no-repeat;
+        mask: var(--gu-nav-fallback) center / contain no-repeat;
+    }
+    /* A plugin's count in the list: at its row's right end, centred
+       (the bar's rule pins it to the corner, which in a list row put it
+       above the row, over the one before) */
+    html.gu-plugin-folder.gu-plugins-open:not(.gu-nav-compact) nav.top-nav .navbar-collapse > .navbar-nav:first-child > .gu-plugin :is(.badge, [class*="badge"], [class*="count"]) {
+        top: 50% !important;
+        right: 0.8rem !important;
+        transform: translateY(-50%) !important;
+        font-size: 0.75rem !important;
+    }
+    html.gu-plugin-folder.gu-plugins-open:not(.gu-nav-compact) nav.top-nav .navbar-collapse > .navbar-nav:first-child > .gu-plugin :is(.btn, a:not(.btn):not(:has(.btn))):hover {
+        background: rgba(255, 255, 255, 0.08) !important;
+    }
+}
+
+/* ═══ Tablet: 576 – 1199px ════════════════════════════════════════════ */
+@media (min-width: 576px) and (max-width: 1199.98px) {
+    nav.top-nav.navbar {
+        min-height: var(--nav-height);
+        align-items: center;
+    }
+    /* Menu button on the left, then the name of the page you're on
+       as plain text (no pill), then the utility icons on the right.
+       The menu button lives inside Stash's right-hand button group;
+       display:contents lets it and the icons take their places in
+       the bar directly, and `order` puts the button first. The name
+       is the current page's menu label, which nav-tabbar.js hands
+       over as --gu-page-title; the link still goes to Home. */
+    nav.top-nav .navbar-buttons {
+        display: contents !important;
+    }
+    nav.top-nav .navbar-toggler {
+        order: -2;
+        margin: 0 0.35rem 0 0 !important;
+    }
+    nav.top-nav .navbar-brand {
+        order: -1;
+    }
+    /* Everything after the page name goes to the right. (This was a
+       margin on the first button, but that can be a hidden one — Donate
+       away from Home — and then the icons sat beside the name.) */
+    nav.top-nav .navbar-brand {
+        margin-right: auto !important;
+    }
+    nav.top-nav .navbar-brand .btn,
+    body[data-gu-page="home"] nav.top-nav .navbar-brand .btn,
+    nav.top-nav .navbar-brand .btn:hover {
+        padding: 0.4rem 0.5rem !important;
+        background: transparent !important;
+        color: var(--text) !important;
+    }
+    nav.top-nav .navbar-brand .btn::after {
+        content: var(--gu-page-title, "Home");
+        font-size: 1.25rem;
+        font-weight: 700;
+    }
+
+    /* ── Opened menu: a dropdown under the menu button ─────────────
+       The same glass list as the phone's More panel: one row per page,
+       icon then name, dropping from the button at the top left. The
+       utility icons stay in the bar, so the list holds pages only.
+       Bootstrap animates the panel's height on open and close; with
+       no transition it finishes at once and the list just appears. */
+    nav.top-nav .navbar-collapse.show,
+    nav.top-nav .navbar-collapse.collapsing {
+        display: block !important;
+        position: absolute;
+        z-index: 5;
+        top: calc(100% - 0.25rem);
+        left: 0.75rem;
+        width: 14rem;
+        height: auto !important;
+        max-height: calc(100dvh - var(--nav-height) - 1rem);
+        overflow-y: auto;
+        margin: 0;
+        padding: 0.4rem;
+        border-radius: 1.5rem;
+        background: rgba(var(--glass-rgb), 0.72) !important;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        box-shadow: 0 10px 34px rgba(0, 0, 0, 0.55),
+            inset 0 1px 0 rgba(255, 255, 255, 0.18);
+        -webkit-backdrop-filter: blur(28px) saturate(170%);
+        backdrop-filter: blur(28px) saturate(170%);
+        transition: none !important;
+        transform-origin: top left;
+        animation: gu-menu-drop 140ms var(--ease-out, ease-out);
+    }
+    /* The icons are already in the bar */
+    nav.top-nav .navbar-collapse > .navbar-nav:nth-child(2) {
+        display: none !important;
+    }
+
+    /* Home leads the list (hidden at other sizes, above) */
+    nav.top-nav .navbar-collapse > .navbar-nav:first-child > .gu-home-item.gu-home-item.gu-home-item.gu-home-item {
+        display: block !important;
+        order: -1 !important;
+    }
+
+    /* The Plugins folder in the dropdown: a row, then its pages below
+       it, indented, shown while it's open */
+    html.gu-plugin-folder nav.top-nav .navbar-collapse > .navbar-nav:first-child > .gu-plugin,
+    html.gu-plugin-folder nav.top-nav .navbar-collapse > .navbar-nav:first-child > .gu-probe.gu-plugin {
+        order: calc(9999 + var(--gu-plugin-i, 0)) !important;   /* your order, after the entry */
+    }
+    html.gu-plugin-folder nav.top-nav .navbar-collapse > .navbar-nav:first-child > .gu-plugin :is(.btn, a:not(.btn):not(:has(.btn))) {
+        padding-left: 2.2rem !important;
+    }
+    html.gu-plugin-folder nav.top-nav .gu-plugins-btn::after {
+        margin-left: auto !important;   /* the chevron at the row's right end */
+    }
+
+    /* One column of rows */
+    nav.top-nav .navbar-collapse > .navbar-nav:first-child {
+        flex-direction: column !important;
+        flex-wrap: nowrap !important;
+        margin: 0 !important;
+    }
+    nav.top-nav .navbar-collapse > .navbar-nav:first-child > *,
+    nav.top-nav .navbar-collapse > .navbar-nav:first-child > * [class*="col-"] {
+        display: block !important;
+        width: 100% !important;
+        max-width: none !important;
+        flex: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    /* A row: Stash's button, or a plugin's plain link */
+    nav.top-nav .navbar-collapse > .navbar-nav:first-child > * :is(.btn, a:not(.btn):not(:has(.btn))) {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        gap: 0.8rem;
+        width: 100%;
+        height: 2.75rem !important;
+        padding: 0 0.8rem !important;
+        margin: 0 !important;
+        border: 0 !important;
+        border-radius: 0.8rem !important;
+        background: transparent !important;
+        color: var(--text) !important;
+        font-size: 1rem;
+        font-weight: 600;
+        text-decoration: none !important;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    nav.top-nav .navbar-collapse > .navbar-nav:first-child > * :is(.btn, a:not(.btn):not(:has(.btn))):hover {
+        background: rgba(255, 255, 255, 0.08) !important;
+    }
+    nav.top-nav .navbar-collapse > .navbar-nav:first-child > .gu-current :is(.btn, a:not(.btn):not(:has(.btn))) {
+        background: var(--pill-active) !important;
+        color: #fff !important;
+    }
+    nav.top-nav .navbar-collapse > .navbar-nav:first-child .btn > span {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Stash's pages: the outline set used on the phone, not Stash's
+       solid glyphs */
+    nav.top-nav .navbar-collapse > .navbar-nav:first-child > :is(.gu-tab, .gu-more):not(.gu-plugin) .btn svg {
+        display: none !important;
+    }
+    nav.top-nav .navbar-collapse > .navbar-nav:first-child > :is(.gu-tab, .gu-more):not(.gu-plugin) .btn::before {
+        content: "";
+        flex: 0 0 auto;
+        width: var(--tabbar-more-icon);
+        height: var(--tabbar-more-icon);
+        background-color: currentColor;
+        -webkit-mask: var(--gu-nav-icon, var(--gu-nav-fallback)) center / contain no-repeat;
+        mask: var(--gu-nav-icon, var(--gu-nav-fallback)) center / contain no-repeat;
+    }
+    /* A plugin's page keeps its own icon at the same size; one with
+       none gets the fallback circle */
+    nav.top-nav .navbar-collapse > .navbar-nav:first-child > :is(.gu-plugin, :not(.gu-tab):not(.gu-more)) :is(.btn, a:not(.btn):not(:has(.btn))) :is(svg, img) {
+        display: block !important;
+        width: var(--tabbar-more-icon) !important;
+        height: var(--tabbar-more-icon) !important;
+        margin: 0 !important;
+        flex: 0 0 auto;
+        object-fit: contain;
+    }
+    nav.top-nav .navbar-collapse > .navbar-nav:first-child > :is(.gu-plugin, :not(.gu-tab):not(.gu-more)) :is(.btn, a:not(.btn):not(:has(.btn))) i {
+        font-size: var(--tabbar-more-icon) !important;
+        line-height: 1;
+        flex: 0 0 auto;
+    }
+    nav.top-nav .navbar-collapse > .navbar-nav:first-child > :is(.gu-plugin, :not(.gu-tab):not(.gu-more)) :is(.btn, a:not(.btn):not(:has(.btn))):not(:has(svg, img, i))::before {
+        content: "";
+        flex: 0 0 auto;
+        width: var(--tabbar-more-icon);
+        height: var(--tabbar-more-icon);
+        background-color: currentColor;
+        -webkit-mask: var(--gu-nav-fallback) center / contain no-repeat;
+        mask: var(--gu-nav-fallback) center / contain no-repeat;
+    }
+
+    /* A plugin's count sits at the row's right end, centred */
+    nav.top-nav .navbar-collapse > .navbar-nav:first-child > * :is(.badge, [class*="badge"], [class*="count"]),
+    nav.top-nav .navbar-collapse > .navbar-nav:first-child > * > a ~ *,
+    nav.top-nav .navbar-collapse > .navbar-nav:first-child > * > .btn ~ *,
+    nav.top-nav .navbar-collapse > .navbar-nav:first-child > * .btn > span ~ * {
+        top: 50% !important;
+        right: 0.8rem !important;
+        transform: translateY(-50%) !important;
+        font-size: 0.75rem !important;
+    }
+}
+
+/* ═══ Page icons (phone tab bar, More panel and the tablet menu) ═════
+   One outline icon per page, drawn with a mask so it follows the text
+   colour. Only custom properties: nothing shows unless a layout below
+   draws them. */
+nav.top-nav .navbar-brand,
+nav.top-nav .navbar-collapse > .navbar-nav:first-child > * {
+    --gu-nav-fallback: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3C/svg%3E");
+}
+/* Home: a house, roof, walls and an arched door, in the same
+   stroke and size as the rest of the set */
+nav.top-nav .navbar-brand,
+nav.top-nav [data-gu-key="home"] {
+    --gu-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 10.6 12 3.8l8.5 6.8'/%3E%3Cpath d='M5.8 9v9.7A1.8 1.8 0 0 0 7.6 20.5h8.8a1.8 1.8 0 0 0 1.8-1.8V9'/%3E%3Cpath d='M10 20.5v-4.7a2 2 0 0 1 4 0v4.7'/%3E%3C/svg%3E");
+}
+nav.top-nav [data-gu-key="scenes"] {
+    --gu-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M10.2 8.6l5.4 3.4-5.4 3.4z'/%3E%3C/svg%3E");
+}
+nav.top-nav [data-gu-key="images"] {
+    --gu-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4.5' width='18' height='15' rx='3'/%3E%3Ccircle cx='8.5' cy='9.5' r='1.7'/%3E%3Cpath d='M4 16.5l4.5-3.5 3.5 2.6 3-2.1 4 3'/%3E%3C/svg%3E");
+}
+nav.top-nav [data-gu-key="galleries"] {
+    --gu-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='7' width='13.5' height='13' rx='2.6'/%3E%3Cpath d='M7 4h10.5A3.5 3.5 0 0 1 21 7.5V17'/%3E%3C/svg%3E");
+}
+nav.top-nav [data-gu-key="performers"] {
+    --gu-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='3.6'/%3E%3Cpath d='M5 20c1.6-3.6 4.1-5.2 7-5.2s5.4 1.6 7 5.2'/%3E%3C/svg%3E");
+}
+nav.top-nav [data-gu-key="studios"] {
+    --gu-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='6.5' width='12' height='11' rx='2.6'/%3E%3Cpath d='M15 10.5l6-3v9l-6-3z'/%3E%3C/svg%3E");
+}
+nav.top-nav [data-gu-key="tags"] {
+    --gu-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 4.5h6.6l9.9 9.9-6.6 6.6-9.9-9.9z'/%3E%3Ccircle cx='7.6' cy='8.6' r='1.4'/%3E%3C/svg%3E");
+}
+nav.top-nav [data-gu-key="groups"],
+nav.top-nav [data-gu-key="movies"] {
+    --gu-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='2.6'/%3E%3Cpath d='M3 10h18M3 14h18M8 5v14M16 5v14'/%3E%3C/svg%3E");
+}
+nav.top-nav [data-gu-key="markers"] {
+    --gu-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20.5s6.5-5.4 6.5-10.5a6.5 6.5 0 1 0-13 0c0 5.1 6.5 10.5 6.5 10.5z'/%3E%3Ccircle cx='12' cy='10' r='2.4'/%3E%3C/svg%3E");
+}
+
+/* A plugin item wrapped in our box (nav-tabbar.js, .gu-probe):
+   invisible on wider screens, so the menu is exactly as Stash drew it. */
+nav.top-nav .navbar-collapse > .navbar-nav:first-child > .gu-probe {
+    display: contents;
+}
+
+/* ═══ Phone: below 576px — floating icon tab bar ══════════════════════ */
+/* Bar:  Home · Scenes · Images · Galleries · Performers · More
+   More: every other page (Studios, Tags, plugin pages …) as labelled rows,
+         then stats, settings, help and logout.
+   The overflow pages stay in Stash's menu in the DOM; CSS just lifts
+   them out of the bar and lays them over the More panel when it's open. */
+
+/* ═══ Accessibility ═══════════════════════════════════════════════════ */
+@media (prefers-reduced-motion: reduce) {
+    nav.top-nav .btn {
+        transition: none !important;
+    }
+    nav.top-nav .navbar-collapse {
+        animation: none !important;
+    }
+}
+/* Users who've asked their OS for less transparency get a solid bar */
+@media (prefers-reduced-transparency: reduce) {
+    nav.top-nav.navbar::before {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+        -webkit-mask-image: none;
+        mask-image: none;
+        background: var(--bg-0);
+        inset: 0;
+    }
+}

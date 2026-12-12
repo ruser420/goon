@@ -1,6 +1,6 @@
 name: Goon UI
 description: Dark grey theme for Stash with redesigned cards and pages, a scenes-only home page, a tasks page and Insights. (In development - nothing changes yet.)
-version: 1.0.0
+version: 0.0.1
 
 exec:
   - python
@@ -12,6 +12,53 @@ interface: raw
 
 ui:
   javascript:
+    - dist/base/js/core.js
+    - dist/base/js/cards-common.js
+    - dist/base/js/page-actions.js
+    - dist/base/js/nav-tabbar.js
+    - dist/base/js/scene-cards.js
+    - dist/base/js/list-toolbar.js
+    - dist/base/js/performer-cards.js
+    - dist/base/js/performer-page.js
+    - dist/base/js/gallery-cards.js
+    - dist/base/js/image-cards.js
+    - dist/base/js/marker-cards.js
+    - dist/base/js/card-rating.js
+    - dist/base/js/group-cards.js
+    - dist/base/js/group-page.js
+    - dist/base/js/studio-page.js
+    - dist/base/js/tag-data.js
+    - dist/base/js/tag-categories.js
+    - dist/base/js/tag-page.js
+    - dist/base/js/status-bar.js
+    - dist/base/js/mobile-header.js
     - dist/goon-ui.js
   css:
+    - dist/base/css/tokens.css
+    - dist/base/css/themes.css
+    - dist/base/css/components.css
+    - dist/base/css/page-actions.css
+    - dist/base/css/navbar.css
+    - dist/base/css/cards.css
+    - dist/base/css/performer-cards.css
+    - dist/base/css/performer-page.css
+    - dist/base/css/gallery-cards.css
+    - dist/base/css/studio-cards.css
+    - dist/base/css/image-cards.css
+    - dist/base/css/marker-cards.css
+    - dist/base/css/card-rating.css
+    - dist/base/css/group-cards.css
+    - dist/base/css/group-page.css
+    - dist/base/css/studio-page.css
+    - dist/base/css/scene-page.css
+    - dist/base/css/tag-categories.css
+    - dist/base/css/tag-page.css
+    - dist/base/css/mobile-chrome.css
+    - dist/base/css/mobile-header.css
+    - dist/base/css/settings.css
+    - dist/base/css/toolbar.css
+    - dist/base/css/tagger.css
+    - dist/base/css/menus.css
+    - dist/base/css/sidebar.css
+    - dist/base/css/focus.css
     - dist/goon-ui.css

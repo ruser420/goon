@@ -1,0 +1,13 @@
+/* Goon UI - the one theme: dark grey (Sticky's "Blindfold" values, always on). */
+html:root {
+    --accent-soft: #c9ccd2;
+    --gradient-top: #2e3034;
+    --gradient-mid: #1b1c1f;
+    --bg-0: #121214;
+    --surface-solid: #3d3f44;
+    --panel-solid: #1e1f22;
+    --bg-0-rgb: 18, 18, 20;
+    --glass-rgb: 26, 27, 30;
+    --glass-hi-rgb: 54, 56, 60;
+    --deep-rgb: 6, 6, 8;
+}
