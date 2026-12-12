@@ -20,7 +20,6 @@ ui:
     - dist/base/js/scene-cards.js
     - dist/base/js/list-toolbar.js
     - dist/base/js/performer-cards.js
-    - dist/base/js/performer-page.js
     - dist/base/js/gallery-cards.js
     - dist/base/js/image-cards.js
     - dist/base/js/marker-cards.js
@@ -39,6 +38,7 @@ ui:
     - dist/sections/tasks.js
     - dist/sections/ratings.js
     - dist/sections/cards.js
+    - dist/sections/performer.js
   css:
     - dist/base/css/tokens.css
     - dist/base/css/themes.css
@@ -47,7 +47,6 @@ ui:
     - dist/base/css/navbar.css
     - dist/base/css/cards.css
     - dist/base/css/performer-cards.css
-    - dist/base/css/performer-page.css
     - dist/base/css/gallery-cards.css
     - dist/base/css/studio-cards.css
     - dist/base/css/image-cards.css
@@ -70,3 +69,4 @@ ui:
     - dist/goon-ui.css
     - dist/sections/tasks.css
     - dist/sections/cards.css
+    - dist/sections/performer.css
