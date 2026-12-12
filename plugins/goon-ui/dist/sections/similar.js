@@ -129,16 +129,64 @@
   G.similar = { find, sceneOf, FIELDS };
 
   // -------------------------------------------------------------- mini card --
+  // Previews: hover on desktop. On a phone (no hover): press and hold a card, and on Home
+  // (autoPreview) the card nearest the middle of the screen plays by itself while scrolling.
+  // Nothing plays while SFW is on.
+  const TOUCH = window.matchMedia("(hover: none)");
+  const feed = { els: new Map(), active: null, subs: new Set(), raf: 0 };
+  function pickActive() {
+    feed.raf = 0;
+    const mid = window.innerHeight * 0.45;
+    let best = null, bestD = Infinity;
+    feed.els.forEach((el, key) => {
+      const r = el.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > window.innerHeight || !r.height) return;
+      const d = Math.abs((r.top + r.bottom) / 2 - mid);
+      if (d < bestD) { bestD = d; best = key; }
+    });
+    if (best !== feed.active) { feed.active = best; feed.subs.forEach((f) => f(best)); }
+  }
+  const schedule = () => { if (!feed.raf) feed.raf = requestAnimationFrame(pickActive); };
+  window.addEventListener("scroll", schedule, { passive: true });
+  window.addEventListener("resize", schedule);
+  function useFeed(key, ref, on) {
+    const [active, setActive] = React.useState(false);
+    React.useEffect(() => {
+      if (!on || !ref.current) return undefined;
+      feed.els.set(key, ref.current);
+      const sub = (k) => setActive(k === key);
+      feed.subs.add(sub);
+      schedule();
+      return () => { feed.els.delete(key); feed.subs.delete(sub); if (feed.active === key) feed.active = null; };
+    }, [key, on]);
+    return on && active;
+  }
+
   function Mini(props) {
     const s = props.scene;
     const file = (s.files || [])[0] || {};
     const [hover, setHover] = React.useState(false);
+    const [held, setHeld] = React.useState(false);
+    const ref = React.useRef(null);
+    const hold = React.useRef({ t: 0, fired: false });
+    const sfw = G.sfw && G.sfw.use ? G.sfw.use() : false;
+    const inFeed = useFeed("m" + s.id + (props.className || ""), ref, !!props.autoPreview && TOUCH.matches);
     const href = "/scenes/" + s.id + (props.query || "");
+    const play = !sfw && s.paths && s.paths.preview && (hover || held || inFeed);
+    const touchStart = () => { hold.current.fired = false; clearTimeout(hold.current.t);
+      hold.current.t = setTimeout(() => { hold.current.fired = true; setHeld(true); }, 350); };
+    const touchEnd = () => { clearTimeout(hold.current.t); if (held) setTimeout(() => setHeld(false), 50); };
     return h("div", { className: "gu-mini" + (props.className ? " " + props.className : "") },
-      h("a", { href, className: "gu-mini-pic", onMouseEnter: () => setHover(true), onMouseLeave: () => setHover(false),
-        onClick: (e) => { if (e.metaKey || e.ctrlKey || e.button === 1) return; e.preventDefault(); G.navigate(href); } },
-        h("img", { src: s.paths && s.paths.screenshot, alt: "", loading: "lazy" }),
-        hover && s.paths && s.paths.preview ? h("video", { src: s.paths.preview, autoPlay: true, muted: true, loop: true, playsInline: true }) : null,
+      h("a", { href, ref, className: "gu-mini-pic",
+        onMouseEnter: () => { if (!TOUCH.matches) setHover(true); }, onMouseLeave: () => setHover(false),
+        onTouchStart: touchStart, onTouchMove: () => clearTimeout(hold.current.t), onTouchEnd: touchEnd, onTouchCancel: touchEnd,
+        onContextMenu: (e) => { if (TOUCH.matches) e.preventDefault(); },
+        onClick: (e) => {
+          if (hold.current.fired) { e.preventDefault(); hold.current.fired = false; return; }   // a hold only previews
+          if (e.metaKey || e.ctrlKey || e.button === 1) return; e.preventDefault(); G.navigate(href);
+        } },
+        h("img", { src: s.paths && s.paths.screenshot, alt: "", loading: "lazy", draggable: false }),
+        play ? h("video", { src: s.paths.preview, autoPlay: true, muted: true, loop: true, playsInline: true }) : null,
         file.duration ? h("span", { className: "gu-mini-dur" }, G.fmt.duration(file.duration)) : null),
       h("div", { className: "gu-mini-line" },
         h("span", { className: "gu-mini-name", title: s.title || file.basename }, s.title || file.basename),

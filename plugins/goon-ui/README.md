@@ -26,7 +26,8 @@ remembered.
 | Tab | Setting | What it does |
 |---|---|---|
 | General | Default orientation | What each new visit starts on: Straight (default), Gay, Trans or All |
-| General | Straight / Gay / Trans tags | The tags each orientation uses. None set: Gay = the tag named `Gay`, Trans = the tag named `Transgender`, Straight = every scene without those |
+| General | Straight / Gay / Trans tags | The tags each orientation shows (any of them). Blank by default |
+| General | Without the other orientations' tags | Per orientation: also leave out scenes with the other orientations' tags (off by default) |
 | General | SFW | Same as the top-bar switch |
 | Home | Recommended | 0, 4, 5 or 6 recommended scenes at the start of page 1 (default 6) |
 | Home | Scenes per page | Includes the recommended ones (default 40) |
@@ -45,9 +46,9 @@ remembered.
 - Home, Scenes (camera), Performers, Studios (director's chair), Tags as icon-over-label
   buttons; the bar is static and partly see-through. When the row would run into the buttons
   on the right it moves to the left edge.
-- **Orientation** menu: each one shows scenes with its tags (Settings > Goon UI > General);
-  with none set, Gay shows the tag `Gay`, Trans the tag `Transgender`, Straight hides both, All
-  has no filter. It filters scenes only, wherever scenes
+- **Orientation** menu: each one shows scenes with its tags (Settings > Goon UI > General) and,
+  with its box ticked, none of the other orientations' tags. With no tags and no tick it shows
+  everything; All has no filter. Nothing is matched by tag name. It filters scenes only, wherever scenes
   are listed (Scenes, Home, similar scenes, scene tabs on performer, studio and tag pages).
   Counts on cards stay full totals. Each new visit starts on the default.
 - **SFW** switch: every picture becomes a dark box and a playing video is paused and hidden.
@@ -64,6 +65,8 @@ top, under them. ☰ slides out a thin strip of icons (Home, Scenes, Performers,
 ⌄ for a row with orientation, Browser, Cleanup, Tasks, Stats, Stash's settings; ✕ closes it,
 and so does any pick that changes the page). The orientation button opens its own row of
 choices. Page titles start right of the icons.
+Home previews: the scene nearest the middle of the screen plays its preview while you scroll;
+press and hold any scene card to preview it (a hold doesn't open the scene). Not while SFW is on.
 Below it a tiny SFW switch.
 
 **Saved filters:** "Set as default" on a phone keeps a separate phone default (in Goon UI's
@@ -168,8 +171,8 @@ Shared files are written with a `.bak` copy and a `.tmp` + replace.
 - Stash's log (Settings > Logs) and the browser console show lines prefixed `[Goon UI]`.
 - Anything Goon UI can't draw falls back to Stash's own version.
 - After an update: Settings > Plugins > Reload Plugins, then a hard refresh (Cmd+Shift+R).
-- Orientation filter does nothing: set its tags in Settings > Goon UI > General, or name them
-  exactly `Gay` and `Transgender`.
+- Orientation filter does nothing: it starts blank. Add tags (and the tick box) in
+  Settings > Goon UI > General.
 
 ## Files
 
