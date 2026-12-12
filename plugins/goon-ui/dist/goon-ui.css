@@ -151,3 +151,7 @@ html.gu-settings-on #settings-container > .tab-content { display: none; }
 .gu-results-stats { margin-left: .75rem; font-size: .78rem; font-weight: 600; padding: .1rem .55rem; border-radius: 999px;
   background: rgba(255,255,255,.1); color: inherit; }
 .gu-results-stats:hover { background: rgba(255,255,255,.18); color: inherit; text-decoration: none; }
+
+/* No Donate or Help buttons in the top bar (user's choice) */
+nav.top-nav .navbar-buttons > a[href*="opencollective"],
+nav.top-nav .navbar-buttons > button.nav-utility[title="Help"] { display: none !important; }

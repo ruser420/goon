@@ -25,7 +25,7 @@
       height_cm weight measurements fake_tits penis_length circumcised career_start career_end tattoos piercings alias_list
       favorite tags { id name } image_path scene_count o_counter stash_ids { endpoint stash_id } rating100 details custom_fields }
     findScenes(scene_filter: {performers: {value: [$id], modifier: INCLUDES}}, filter: {per_page: -1}) {
-      scenes { id play_count play_duration last_played_at organized studio { id name } files { duration size } } } }`;
+      scenes { id play_count play_duration last_played_at organized studio { id name } files { duration size } tags { id name } } } }`;
 
   // "#N of your performers": ranked by rating, ties by O count, then by play count.
   async function rank(p, myPlays) {
@@ -224,6 +224,10 @@
     const studios = {};
     scenes.forEach((s) => { if (s.studio) { const k = s.studio.id; studios[k] = studios[k] || { s: s.studio, n: 0 }; studios[k].n++; } });
     const top = Object.values(studios).sort((x, y) => y.n - x.n)[0];
+    // the tags most of their scenes carry
+    const tagN = {};
+    scenes.forEach((s) => (s.tags || []).forEach((t) => { tagN[t.id] = tagN[t.id] || { t, n: 0 }; tagN[t.id].n++; }));
+    const topTags = Object.values(tagN).sort((x, y) => y.n - x.n || x.t.name.localeCompare(y.t.name)).slice(0, 8);
     const org = scenes.length ? Math.round(100 * scenes.filter((s) => s.organized).length / scenes.length) : null;
     const length = sum(scenes, (s) => sum(s.files || [], (f) => f.duration));
     const size = sum(scenes, (s) => sum(s.files || [], (f) => f.size));
@@ -248,7 +252,7 @@
           h("h2", { className: "gu-pf-name" }, p.name, p.disambiguation ? h("span", { className: "gu-muted" }, ` (${p.disambiguation})`) : null),
           h("button", { type: "button", className: "gu-round-btn" + (more ? " on" : ""), title: more ? "Less" : "More", onClick: () => setMore(!more) }, G.icon("chevDown", 16)),
           h("button", { type: "button", className: "gu-round-btn gu-pf-fav" + (p.favorite ? " on" : ""), title: p.favorite ? "Favourite" : "Add to favourites", onClick: setFav }, "♥"),
-          (p.urls || []).map((u) => h("a", { key: u, href: u, target: "_blank", rel: "noopener noreferrer", className: "gu-pf-url", title: u }, hostOf(u)))),
+          (p.urls || []).length ? h(LinksMenu, { urls: p.urls }) : null),
         p.alias_list && p.alias_list.length ? h("div", { className: "gu-pf-alias" }, "Also known as ", p.alias_list.join(", ")) : null,
         h("div", { className: "gu-pf-rate" },
           h(Stars, { value: p.rating100, size: 22, onChange: locked ? null : setRating,
@@ -267,6 +271,7 @@
           ["Country", p.country], ["Ethnicity", p.ethnicity],
           ["Career", career ? `${career}${careerYears != null && careerYears >= 0 ? ` (${careerYears} yr${careerYears === 1 ? "" : "s"})` : ""}` : null],
           ["Tags", p.tags.length ? h("span", { className: "gu-pf-tags" }, p.tags.map((t) => h(Link, { key: t.id, href: "/tags/" + t.id, className: "gu-tagchip" }, t.name))) : null],
+          ["Top tags", topTags.length ? h("span", { className: "gu-pf-tags" }, topTags.map((x) => h(Link, { key: x.t.id, href: "/tags/" + x.t.id, className: "gu-tagchip", title: `${x.n} of their scenes` }, x.t.name, h("span", { className: "gu-muted" }, " " + x.n)))) : null],
           ["StashDB", p.stash_ids.length ? "Linked" : "Not linked"],
           ["Top studio", top ? h(Link, { href: "/studios/" + top.s.id }, `${top.s.name} (${top.n})`) : null],
           ["Organized", org != null ? org + "%" : null],
@@ -280,6 +285,15 @@
           h("button", { type: "button", className: "btn btn-danger", onClick: () => clickStash("button.delete") }, "Delete"))),
       h(BodyPanel, { p }),
       ratingsOpen && G.ratings ? h(G.ratings.RatingsCard, { performer: p, onClose: () => setRatingsOpen(false) }) : null);
+  }
+  // The performer's links, in a small menu instead of a row of names.
+  function LinksMenu(props) {
+    const pop = G.ui.usePopover();
+    return h("div", { className: "gu-pf-links", ref: pop.ref },
+      h("button", { type: "button", className: "gu-round-btn gu-pf-links-btn" + (pop.open ? " on" : ""), title: "Links", onClick: () => pop.setOpen(!pop.open) },
+        G.icon("link", 15), h("span", null, props.urls.length), G.icon("chevDown", 12)),
+      pop.open ? h("div", { className: "gu-pop gu-pf-links-menu" }, props.urls.map((u) =>
+        h("a", { key: u, href: u, target: "_blank", rel: "noopener noreferrer", className: "gu-pf-links-item", title: u, onClick: () => pop.setOpen(false) }, hostOf(u)))) : null);
   }
   function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return "link"; } }
 

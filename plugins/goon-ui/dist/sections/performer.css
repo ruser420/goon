@@ -13,8 +13,11 @@ html.gu-perf-on #performer-page > .detail-header:not(.edit) { display: none; }
 .gu-pf-namerow .gu-round-btn.on .gu-icon { transform: rotate(180deg); }
 .gu-pf-fav { font-size: 1.05rem; color: rgba(255,255,255,.45); }
 .gu-pf-fav.on { color: #ff4d6d; }
-.gu-pf-url { font-size: .8rem; padding: .15rem .55rem; border-radius: 999px; background: rgba(255,255,255,.08); color: inherit; }
-.gu-pf-url:hover { background: rgba(255,255,255,.16); text-decoration: none; color: inherit; }
+.gu-pf-links { position: relative; }
+.gu-pf-links-btn { width: auto !important; padding: 0 .55rem !important; gap: .3rem; display: inline-flex; align-items: center; font-size: .8rem; }
+.gu-pf-links-menu { left: 0; top: calc(100% + 6px); min-width: 200px; max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: .1rem; }
+.gu-pf-links-item { padding: .35rem .6rem; border-radius: 6px; color: inherit; font-size: .9rem; white-space: nowrap; }
+.gu-pf-links-item:hover { background: rgba(255,255,255,.1); text-decoration: none; color: inherit; }
 .gu-pf-alias { opacity: .65; font-size: .9rem; margin-top: -.4rem; }
 .gu-pf-details { margin: 0; opacity: .85; white-space: pre-wrap; }
 

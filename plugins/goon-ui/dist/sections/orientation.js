@@ -7,8 +7,9 @@
  *   All                     no filter
  *
  * Stash has no global filter, so every GraphQL request that carries a SceneFilterType
- * variable gets the tag rule added on its way out (the Scenes page, scene tabs on performer /
- * studio / tag pages, our home grid and similar scenes). Requests made with goonRaw (Stats)
+ * variable gets the tag rule added on its way out (the Scenes page, scene tabs on performer
+ * pages, our home grid and similar scenes). Studios and Tags pages are left alone. On the
+ * Performers list the PerformerFilterType gets the performer rule (scenes + gender). Requests made with goonRaw (Stats)
  * are left alone. Turning Goon UI off removes it with the rest of the plugin.
  *
  * The choice lives in this tab (sessionStorage); a new visit starts on the default from
@@ -57,6 +58,20 @@
     return inc || exc;
   }
 
+  // Performers list (/performers): who belongs to the orientation, by their scenes and gender
+  // (never by performer tags). Trans: trans-female and trans-male performers. Straight and Gay:
+  // performers with a scene of that orientation (when it has a rule), never trans genders.
+  const TRANS_G = ["TRANSGENDER_FEMALE", "TRANSGENDER_MALE"];
+  function performerRule(choice) {
+    if (choice === "trans") return { gender: { value_list: TRANS_G, modifier: "INCLUDES" } };
+    const notTrans = { gender: { value_list: TRANS_G, modifier: "EXCLUDES" } };
+    const r = rule(choice);
+    return r ? Object.assign({ scenes_filter: r }, { AND: notTrans }) : notTrans;
+  }
+  // Studios and Tags pages (and their scene tabs) are never filtered.
+  const UNFILTERED = /^\/(studios|tags)(\/|$)/;
+  const PERFORMER_LIST = /^\/performers\/?$/;
+
   // AND our rule onto the request's own filter, at the deepest free AND.
   function addRule(filter, r) {
     if (!filter || typeof filter !== "object") return r;
@@ -70,9 +85,9 @@
     return out;
   }
 
-  function sceneFilterVars(query) {
+  function filterVars(query, type) {
     const names = [];
-    const re = /\$(\w+)\s*:\s*SceneFilterType\b/g;
+    const re = new RegExp("\\$(\\w+)\\s*:\\s*" + type + "\\b", "g");
     let m;
     while ((m = re.exec(query))) names.push(m[1]);
     return names;
@@ -82,14 +97,17 @@
     try {
       const url = typeof input === "string" ? input : (input && input.url) || "";
       const choice = current();
-      if (choice !== "all" && /\/graphql(\?|$)/.test(url) && init && !init.goonRaw && typeof init.body === "string"
-          && init.body.indexOf("SceneFilterType") >= 0) {
-        const r = rule(choice);
+      const path = window.location.pathname;
+      const perf = PERFORMER_LIST.test(path);
+      const type = perf ? "PerformerFilterType" : "SceneFilterType";
+      if (choice !== "all" && !UNFILTERED.test(path) && /\/graphql(\?|$)/.test(url) && init && !init.goonRaw && typeof init.body === "string"
+          && init.body.indexOf(type) >= 0) {
+        const r = perf ? performerRule(choice) : rule(choice);
         if (r) {
           let body;
           try { body = JSON.parse(init.body); } catch (e) { return realFetch(input, init); }
           const one = (b) => {
-            const names = sceneFilterVars(b.query || "");
+            const names = filterVars(b.query || "", type);
             if (!names.length) return b;
             const vars = Object.assign({}, b.variables || {});
             names.forEach((n) => { vars[n] = addRule(vars[n], r); });

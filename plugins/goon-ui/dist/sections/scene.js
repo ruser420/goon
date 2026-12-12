@@ -141,22 +141,51 @@
   const SUBS = [["scene-file-info-panel", "File info"], ["scene-markers-panel", "Markers"], ["scene-queue-panel", "Queue"], ["scene-edit-panel", "Edit"]];
   function stashTab(key) { return document.querySelector(`.scene-tabs .nav-link[data-rb-event-key="${key}"]`); }
   // Closed by default; a click on "File info" opens or closes it (the tabs inside it too).
+  // Our own History tab sits after Stash's: every play and O of this scene, newest first.
   function Tabs(props) {
     const [, force] = React.useState(0);
     const [open, setOpen] = React.useState(false);
-    React.useEffect(() => { setOpen(false); }, [props.id]);
+    const [hist, setHist] = React.useState(false);
+    React.useEffect(() => { setOpen(false); setHist(false); }, [props.id]);
     React.useEffect(() => {
       document.documentElement.classList.toggle("gu-scene-closed", !open);
+      document.documentElement.classList.toggle("gu-scene-hist", open && hist);
       const t = setInterval(() => force((n) => n + 1), 600);
       return () => clearInterval(t);
-    }, [open]);
+    }, [open, hist]);
     const active = (document.querySelector(".scene-tabs .nav-link.active") || {}).dataset;
     const act = active && active.rbEventKey;
     return h("div", { className: "gu-scene-sec" + (open ? " open" : "") },
       h("button", { type: "button", className: "gu-scene-toggle", onClick: () => setOpen(!open), "aria-expanded": open },
-        G.icon("chevRight", 16), h("span", null, "File info"), h("span", { className: "gu-muted" }, "Markers · Queue · Edit")),
-      open ? h("div", { className: "gu-tabs gu-scene-tabs" }, SUBS.filter(([k]) => stashTab(k)).map(([k, label]) =>
-        h("button", { key: k, type: "button", className: "gu-tab" + (act === k ? " gu-tab-on" : ""), onClick: () => { const a = stashTab(k); if (a) a.click(); force((n) => n + 1); } }, label))) : null);
+        G.icon("chevRight", 16), h("span", null, "File info"), h("span", { className: "gu-muted" }, "Markers · Queue · Edit · History")),
+      open ? h("div", { className: "gu-tabs gu-scene-tabs" },
+        SUBS.filter(([k]) => stashTab(k)).map(([k, label]) =>
+          h("button", { key: k, type: "button", className: "gu-tab" + (!hist && act === k ? " gu-tab-on" : ""),
+            onClick: () => { setHist(false); const a = stashTab(k); if (a) a.click(); force((n) => n + 1); } }, label)),
+        h("button", { key: "hist", type: "button", className: "gu-tab" + (hist ? " gu-tab-on" : ""), onClick: () => setHist(true) }, "History")) : null,
+      open && hist ? h(History, { id: props.id }) : null);
+  }
+
+  function History(props) {
+    const [d, setD] = React.useState(null);
+    React.useEffect(() => {
+      let ok = true;
+      G.gql(`query($id: ID!) { findScene(id: $id) { play_count o_counter play_duration last_played_at play_history o_history } }`, { id: props.id }, { raw: true })
+        .then((r) => ok && setD(r.findScene)).catch(() => ok && setD({ error: true }));
+      return () => { ok = false; };
+    }, [props.id]);
+    if (!d) return h("div", { className: "gu-scene-hist gu-muted" }, "Loading…");
+    if (d.error) return h("div", { className: "gu-scene-hist gu-muted" }, "Couldn't read the history.");
+    const ev = (d.play_history || []).map((t) => ({ t, k: "Played" })).concat((d.o_history || []).map((t) => ({ t, k: "O" })))
+      .sort((a, b) => new Date(b.t) - new Date(a.t));
+    const when = (t) => { const x = new Date(t); return x.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) + " · " + x.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }); };
+    return h("div", { className: "gu-scene-hist" },
+      h("div", { className: "gu-scene-hist-sum gu-muted" },
+        `${d.play_count || 0} plays · ${d.o_counter || 0} O's` + (d.play_duration ? ` · ${G.fmt.duration(d.play_duration)} watched` : "")),
+      ev.length ? h("ol", { className: "gu-scene-hist-list" }, ev.map((e, i) => h("li", { key: i },
+        h("span", { className: "gu-scene-hist-k" + (e.k === "O" ? " gu-scene-hist-o" : "") }, e.k === "O" ? G.icon("drop", 13) : G.icon("play", 13), e.k),
+        h("span", null, when(e.t)))))
+        : h("div", { className: "gu-muted" }, "No plays or O's yet."));
   }
 
   // ------------------------------------------------------------- similar --

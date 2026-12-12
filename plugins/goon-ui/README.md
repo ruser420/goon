@@ -48,14 +48,20 @@ remembered.
   on the right it moves to the left edge.
 - **Orientation** menu: each one shows scenes with its tags (Settings > Goon UI > General) and,
   with its box ticked, none of the other orientations' tags. With no tags and no tick it shows
-  everything; All has no filter. Nothing is matched by tag name. It filters scenes only, wherever scenes
-  are listed (Scenes, Home, similar scenes, scene tabs on performer, studio and tag pages).
-  Counts on cards stay full totals. Each new visit starts on the default.
+  everything; All has no filter. Nothing is matched by tag name. It filters scenes wherever
+  they are listed (Scenes, Home, recommended and similar scenes, scene tabs on performer
+  pages), but never the Studios or Tags pages. The Performers list shows who belongs to it, by
+  their scenes and gender (Trans: trans-female and trans-male performers; Straight and Gay:
+  performers in that orientation's scenes, trans genders left out). Counts on cards stay full
+  totals. Each new visit starts on the default.
 - **SFW** switch: every picture becomes a dark box and a playing video is paused and hidden.
   **Esc** toggles it (not while typing or with a pop-up open). Saved in `sfw.json`, so it
   follows you to every device.
 - **Stats** (chart icon, replaces Stash's statistics icon) and **Tasks** (beside the
   cog): while a task runs, 5 bars fill red to green; a number shows queued tasks.
+- No Donate or Help buttons.
+- A refresh of a list sorted at random (Performers, Studios, Tags, Scenes) gives a new order;
+  Back keeps the order.
 - Between 768 and 1199 px wide the pages sit in Stash's menu (☰) with the orientation and SFW.
 
 ### Phone (under 768 px)
@@ -93,7 +99,8 @@ One plain grid of picture cards (name, tiny duration badge, ⓘ); one video per 
 recommended scenes: a random tag from your 10 most played tags, a random scene with it, and
 the scenes most like it (Home's weights). One line marks where they end (vertical on desktop, across on phones); they are
 never repeated further on. The rest follow the Home filter. Pages at the bottom; a random
-order stays the same while paging and reshuffles on a new visit to Home.
+order and the recommended scenes stay the same while paging and coming Back; the Home button,
+a refresh or a new visit reshuffle them. Recommended scenes follow the orientation.
 
 ### Scene page
 
@@ -102,14 +109,15 @@ thumbnail and markers stay on the bar). Buttons: ±10 s, speed, previous / next,
 **💧 O** (adds an O). Volume and speed are remembered. **← / →** skip 10 seconds (not while
 typing). Below: title, date, studio, length, size, resolution, stars, O's, plays, Watch later,
 **Query** (80 lookup), performers with photos, tags; then **File info**, closed until clicked,
-with Markers, Queue and Edit inside (Stash's own panels); then 12 **similar scenes** and **More**.
+with Markers, Queue and Edit inside (Stash's own panels) and **History** (every play and O,
+newest first); then 12 **similar scenes** and **More**.
 
 ### Performer page
 
-Photo; name, ⌄ (details), ♥, links; 5 stars (locked once a category is rated); **Ratings**
+Photo; name, ⌄ (details), ♥, links (a small menu); 5 stars (locked once a category is rated); **Ratings**
 (the ratings card); 💧 O's; **Query** (60-62); aliases; hours watched · "#N of rated
 performers" (by rating, then O's, then plays) · last watched; gender, age, country,
-ethnicity, career, tags, StashDB link, top studio, organized %, content. Edit, Auto tag,
+ethnicity, career, tags, top tags (the tags most of their scenes carry), StashDB link, top studio, organized %, content. Edit, Auto tag,
 Merge, Submit to Stash-Box and Delete press Stash's own buttons (Edit shows Stash's form).
 **Body** panel: measurements figure with cm lines, or front / back tattoo and piercing maps
 placed from the tattoo and piercing text, then height, weight, measurements, cup, hair,
@@ -141,16 +149,23 @@ Every list shows its top 5; **Show all** opens the full list and reads the libra
 Tabs (last one remembered; `/goonstats?tab=performers` opens one; Stash keeps its own `/stats`):
 - **Library**: counts, size, length, % organized; Scenes, Performers, Studios and Tags lists,
   each with a "by" pick (scene count, duration, size, plays, O's...) and a Most / Least first
-  arrow (most first by default); resolution, scenes added per month.
+  arrow (most first by default); resolution; orientations (by the tags in Settings) and
+  ethnicities; scenes added per month.
 - **Gooning**: hours, plays, O's, most O's in a day and in a week, streaks; most played / O'd
-  tags, performers (gender pick, Female first), ethnicities, countries, orientations; O calendar
-  (newest month first), O's per week / month / year, day × hour grid,
+  tags, performers (gender pick, Female first), ethnicities, countries (full names),
+  orientations, each with a Most / Least first arrow; O calendar (newest month first), O's per
+  week / month / year (newest first), day × hour grid,
   30-day average, longest streaks, averages.
-- **Review**: scenes missing performers, tags or studio; tags, studios and performers
-  missing images or details; performers to organize (links to Cleanup).
-- **Performers** (gender, ethnicity and age filters): body finder, tattoo and piercing search,
-  library comparison (against favourites, "works for you", "built like them"), body stats drawn
-  on an average body figure, biggest and smallest.
+- **Review**: scenes missing performers, tags or studio (with thumbnails, newest first);
+  tags, studios and performers missing images or details (most scenes first); every list has
+  the arrow. Performers to organize: photos, a "by" pick (not organized, organized, %, scenes,
+  plays, O's, name) and the arrow; links to Cleanup.
+- **Body Stats** (gender, ethnicity and age filters): biggest and smallest (height, weight,
+  bust, waist, hips, cup, BMI, waist:hip, age, tattoos, piercings, scenes, O's, plays; Most /
+  Least first); body finder (a value - closest first - or a range like 34-36 in each box,
+  inches / feet'inches / pounds or cm / kg, a proximity bar, ✕ to clear; a figure follows what
+  you type); tattoo and piercing search (✕ clears it); library comparison (fills the body
+  finder with the performer's numbers); body stats (averages, spread, range).
 
 ## Data
 
