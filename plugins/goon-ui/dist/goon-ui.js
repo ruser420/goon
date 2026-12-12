@@ -104,6 +104,7 @@
     orientationDefault: "straight",
     orientationTags: { straight: [], gay: [], trans: [] },   // tag ids per orientation (blank = none)
     orientationExclude: { straight: false, gay: false, trans: false },   // also leave out the others' tags
+    orientationViewer: "man",   // Performers list: man = Straight shows women, Gay men
     home: {
       recommended: 6, perPage: 40, sort: "random", direction: "desc",
       favoritesOnly: false, watchLaterOnly: false, includeTags: [], excludeTags: [],

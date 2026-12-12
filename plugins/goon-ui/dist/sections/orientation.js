@@ -62,11 +62,15 @@
   // (never by performer tags). Trans: trans-female and trans-male performers. Straight and Gay:
   // performers with a scene of that orientation (when it has a rule), never trans genders.
   const TRANS_G = ["TRANSGENDER_FEMALE", "TRANSGENDER_MALE"];
+  // The Performers list shows one gender for Straight and Gay, from Settings > "You are":
+  // a man sees women for Straight and men for Gay; a woman the other way round.
   function performerRule(choice) {
     if (choice === "trans") return { gender: { value_list: TRANS_G, modifier: "INCLUDES" } };
-    const notTrans = { gender: { value_list: TRANS_G, modifier: "EXCLUDES" } };
+    const woman = opts().orientationViewer === "woman";
+    const g = (choice === "straight") !== woman ? "FEMALE" : "MALE";
+    const gender = { gender: { value_list: [g], modifier: "INCLUDES" } };
     const r = rule(choice);
-    return r ? Object.assign({ scenes_filter: r }, { AND: notTrans }) : notTrans;
+    return r ? Object.assign({ scenes_filter: r }, { AND: gender }) : gender;
   }
   // Studios and Tags pages (and their scene tabs) are never filtered.
   const UNFILTERED = /^\/(studios|tags)(\/|$)/;
