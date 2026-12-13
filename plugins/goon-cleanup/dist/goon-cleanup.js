@@ -20,6 +20,7 @@
 
   const PLUGIN_ID = "goon-cleanup";   // the plugin id (folder + <id>.yml) - used for operations and settings
   const BASE = "/cleanup";
+  const SETTINGS_ADDRESS = "/settings?tab=interface#goon-cleanup";   // the "Goon Cleanup" tab in Stash's Settings (settings.js)
   const DEFAULT_PATH = "/cleanup/tags/review";
   // the last category / page opened is where the Cleanup button and /cleanup go next time
   // (kept in this browser)
@@ -352,8 +353,8 @@
           key: p.id, to: `${BASE}/${sec.id}/${p.id}`,
           className: "cu-nav-link" + (p.id === pageId ? " active" : ""),
         }, p.label))) : null,
-      h(Link, { to: `${BASE}/settings`, className: "cu-nav-link cu-nav-gear" + (!sec && pageId === "settings" ? " active" : "") },
-        h("span", { title: "Cleanup settings" }, "⚙")));
+      h(Link, { to: SETTINGS_ADDRESS, className: "cu-nav-link cu-nav-gear" },
+        h("span", { title: "Cleanup settings (Stash Settings › Goon Cleanup)" }, "⚙")));
   }
 
   function CleanupPage() {
@@ -375,16 +376,14 @@
     let redirect = null;
     if (!parts.length) redirect = lastPath();
     else if (sec && pages.length && !parts[1]) redirect = `${BASE}/${sec.id}/${pages[0].id}`;
+    else if (isSettings) redirect = SETTINGS_ADDRESS;   // the settings live in Stash's Settings now
     useEffect(() => { if (redirect) navigate(redirect, true); }, [redirect]);
     const here = sec && page && parts.length === 2 ? `${BASE}/${sec.id}/${page.id}` : null;
     useEffect(() => { if (here) rememberPath(here); }, [here]);
 
     let body;
     if (redirect) body = null;
-    else if (isSettings) {
-      const S = window.CleanupSettings && window.CleanupSettings.Page;
-      body = h(ErrorBoundary, { key: path }, S ? h(S, { onExit: () => navigate(lastPath()) }) : h(UnderConstruction, { title: "Settings" }));
-    } else if (!sec || (parts[1] && !page) || parts.length > 2) {
+    else if (!sec || (parts[1] && !page) || parts.length > 2) {
       body = h("div", { className: "cu-construction" },
         h("h4", null, "Page not found"),
         h(Link, { to: DEFAULT_PATH }, "Back to Cleanup"));
@@ -395,7 +394,7 @@
     }
 
     return h("div", { className: "cleanup-page container-fluid" },
-      h(NavBar, { sec, pageId: isSettings ? "settings" : page ? page.id : null }),
+      h(NavBar, { sec, pageId: page ? page.id : null }),
       h("div", { className: "cu-body" }, body));
   }
 

@@ -149,6 +149,11 @@ User's choice, 2026-12-10. Goon Browser is the reference (`dist/goon-browser.js`
 - Opened by a cog (⚙) in the plugin's own page; Close button top right of the settings panel.
   Exception (user's choice, 2026-12-12): Goon UI has no page of its own, so its settings are a
   "Goon UI" tab in Stash's Settings (between Interface and Security), same tab look inside.
+  Goon Cleanup's settings moved there too (user's choice, 2026-12-13): a "Goon Cleanup" tab right
+  after Goon UI's (after Interface without Goon UI), opened by Cleanup's cog; Goon Browser's tab,
+  if it gets one, goes right after Goon Cleanup's. Order: Interface, Goon UI, Goon Cleanup, Goon
+  Browser, Security. Each adds a `div.nav-item > a.nav-link#configuration-tabs-tab-goon-<name>`
+  and shows its panel at `/settings?tab=interface#goon-<name>`.
 - Tabs across the top, first tab **General**, others per topic (Browser: General, Sites).
   The last-used tab is remembered (localStorage key `goon-<name>-options-tab`); it is NOT
   part of the address (Cleanup may keep its `/cleanup/settings` route - one address, tab

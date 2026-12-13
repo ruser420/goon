@@ -1,5 +1,7 @@
 /*
- * Cleanup - Settings page (⚙ at the right end of the page bar, address /cleanup/settings).
+ * Cleanup - its settings, shown as a "Goon Cleanup" tab in Stash's Settings (under Goon UI's tab,
+ * above Goon Browser's; right after Interface when Goon UI isn't installed). The ⚙ at the right end
+ * of Cleanup's page bar opens it; the old address /cleanup/settings goes there too.
  * The only place to change them (stored in Stash's plugin settings store, not shown on Settings > Plugins):
  *   General tab
  *     searxngUrl         SearXNG server as Stash reaches it (web image search; empty = off)
@@ -144,15 +146,92 @@
 
     return h("div", { className: "cu-set" },
       h("div", { className: "cu-set-head" },
-        h("h4", { className: "m-0" }, "Cleanup settings"),
+        h("h1", { className: "cu-set-title" }, "Goon Cleanup"),
         h("div", { className: "cu-set-inline" },
           state ? h("span", { className: state.ok ? "cu-set-ok" : "cu-set-err" }, state.text) : null,
-          h("button", { type: "button", className: "btn btn-sm btn-secondary", title: "Back to the page you came from (Esc)",
-            onClick: onExit }, "✕ Close"))),
+          onExit ? h("button", { type: "button", className: "btn btn-sm btn-secondary", title: "Back to the page you came from (Esc)",
+            onClick: onExit }, "✕ Close") : null)),
       h("div", { className: "cu-tabs" }, TABS.map((t) => h("button", { key: t.id, type: "button",
         className: "cu-tab" + (tab === t.id ? " cu-tab-on" : ""), onClick: () => pickTab(t.id) }, t.label))),
       h("div", { className: "cu-set-body" }, body));
   }
 
-  window.CleanupSettings = { Page };
+  // ------------------------------------------------ tab in Stash's Settings --
+  // Stash has no hook for a settings tab, so (like Goon UI) a "Goon Cleanup" link is added to its
+  // tab list and, while it is on, our panel is drawn in the settings area with Stash's own pane
+  // hidden. Address: /settings?tab=interface#goon-cleanup (Stash turns an unknown ?tab= into Tasks).
+  // "On" is a flag kept in this browser tab: set by our link or the #goon-cleanup address, cleared
+  // by any other settings tab or by leaving Settings.
+  const STASH_TAB = "goon-cleanup";
+  const LINK_ID = "configuration-tabs-tab-goon-cleanup";
+  const SS_ON = "goon-cleanup.settings-on";
+  const ADDRESS = "/settings?tab=interface#" + STASH_TAB;
+  function setOn(v) { try { v ? sessionStorage.setItem(SS_ON, "1") : sessionStorage.removeItem(SS_ON); } catch (e) { /* ignore */ } }
+  function onSettings() { return window.location.pathname.replace(/\/+$/, "") === "/settings"; }
+  function onOurTab() {
+    if (!onSettings()) { setOn(false); return false; }
+    if (window.location.hash === "#" + STASH_TAB) setOn(true);
+    try { return sessionStorage.getItem(SS_ON) === "1"; } catch (e) { return false; }
+  }
+
+  let host = null;
+  function getHost() {
+    if (host) return host;
+    const C = window.Cleanup, RD = window.PluginApi && window.PluginApi.ReactDOM;
+    if (!C || !RD) return null;
+    host = document.createElement("div");
+    host.id = "cu-settings-host";
+    host.className = "cleanup-page";
+    const el = C.React.createElement(C.ErrorBoundary || "div", null, C.React.createElement(Page, {}));
+    if (RD.createRoot) RD.createRoot(host).render(el); else RD.render(el, host);
+    return host;
+  }
+
+  function place() {
+    const iface = document.getElementById("configuration-tabs-tab-interface");
+    if (!iface) { if (host && host.parentElement) host.remove(); document.documentElement.classList.remove("cu-settings-on"); return; }
+    // right after Goon UI's tab when it's there, else right after Interface
+    const ui = document.getElementById("configuration-tabs-tab-goon-ui");
+    const after = ((ui && ui.closest(".nav-item")) || iface.closest(".nav-item"));
+    let ours = document.getElementById(LINK_ID);
+    if (!ours) {
+      const wrap = document.createElement("div");
+      wrap.className = "nav-item";
+      ours = document.createElement("a");
+      ours.id = LINK_ID;
+      ours.href = ADDRESS;
+      ours.className = "nav-link";
+      ours.setAttribute("role", "tab");
+      ours.textContent = "Goon Cleanup";
+      ours.addEventListener("click", (e) => { e.preventDefault(); setOn(true); window.Cleanup.navigate(ADDRESS); setTimeout(place, 0); setTimeout(place, 250); });
+      wrap.appendChild(ours);
+    }
+    if (ours.parentElement.previousElementSibling !== after) after.parentElement.insertBefore(ours.parentElement, after.nextSibling);
+    const on = onOurTab();
+    ours.classList.toggle("active", on);
+    if (on) {
+      document.querySelectorAll("a.nav-link.active[id^='configuration-tabs-tab-']").forEach((a) => { if (a !== ours) a.classList.remove("active"); });
+      const area = document.getElementById("settings-container");
+      const hst = getHost();
+      if (area && hst && hst.parentElement !== area) area.appendChild(hst);
+    } else if (host && host.parentElement) {
+      host.remove();
+    }
+    document.documentElement.classList.toggle("cu-settings-on", on);
+  }
+
+  // any other settings tab turns ours off
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest && e.target.closest("a.nav-link[id^='configuration-tabs-tab-']");
+    if (a && a.id !== LINK_ID) { setOn(false); setTimeout(place, 0); setTimeout(place, 250); }
+  }, true);
+  let queued = false;
+  const run = () => { queued = false; try { place(); } catch (e) { console.warn("[Goon Cleanup] settings tab", e); } };
+  new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(run); setTimeout(run, 150); } })
+    .observe(document.documentElement, { childList: true, subtree: true });
+  window.addEventListener("hashchange", run);
+  window.addEventListener("popstate", () => setTimeout(run, 0));
+  run();
+
+  window.CleanupSettings = { Page, ADDRESS };
 })();

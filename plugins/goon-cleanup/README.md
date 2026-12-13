@@ -15,11 +15,12 @@ source. Paths below are **inside the Stash container**.
 
 ## Settings
 
-Only on Cleanup's own **⚙ Settings** page (right end of the page bar, `/cleanup/settings`;
-**✕ Close** or Esc returns to the page you were on). Nothing is listed on Stash's Settings >
-Plugins page. Tabs across the top: **General**, **Coverart** (with a sub-tab for Performers,
-Studios and Tags) and **Files** (Scenes › Files, below); the last tab and sub-tab used are remembered. Every change saves on its own
-("Saved." next to Close).
+In Stash's **Settings**, on its own **Goon Cleanup** tab (under Goon UI's tab, above Goon
+Browser's; right after Interface without Goon UI). The **⚙** at the right end of Cleanup's page
+bar opens it (so does the old address `/cleanup/settings`). Nothing is listed on Settings >
+Plugins. Tabs across the top: **General**, **Coverart** (with a sub-tab for Performers,
+Studios and Tags) and **Files** (Scenes › Files, below); the last tab and sub-tab used are
+remembered. Every change saves on its own ("Saved." next to the title).
 
 | Tab | Setting | What it does | Default |
 |---|---|---|---|
@@ -320,7 +321,7 @@ every move (MOVE / FAIL / UNDO / RMDIR).
 goon-cleanup.yml         plugin definition
 dist/goon-cleanup.js     button, page, category bar, shared helpers
 dist/goon-cleanup.css    (styles for the page frame)
-dist/sections/settings.js  ⚙ Settings page
+dist/sections/settings.js  settings (the Goon Cleanup tab in Stash's Settings)
 dist/sections/*.js/.css  one file pair per category
 dist/sections/tags-*.js  one file per Tags page (tags.js = shared tag data)
 dist/sections/coverart.js/.css  Coverart parts shared by Performers, Studios and Tags (Modify, Confirm)

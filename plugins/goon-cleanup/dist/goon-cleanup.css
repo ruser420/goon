@@ -44,6 +44,10 @@
 /* Settings page (dist/sections/settings.js) - tabs as in CLAUDE.md section 10 */
 .cleanup-page .cu-set { max-width: 760px; }
 .cleanup-page .cu-set-head { display: flex; justify-content: space-between; align-items: center; }
+.cleanup-page .cu-set-title { font-size: 1.75rem; margin: 0; }
+/* the "Goon Cleanup" tab in Stash's Settings: Stash's own pane hidden while ours shows */
+html.cu-settings-on #settings-container > .tab-content { display: none; }
+#cu-settings-host { max-width: 780px; margin-left: auto; margin-right: auto; padding-top: 0; }
 .cleanup-page .cu-tabs { display:flex; gap:.25rem; margin-top:.75rem; border-bottom:1px solid rgba(255,255,255,.12); padding-bottom:.35rem; }
 .cleanup-page .cu-tab { background:transparent; border:0; color:inherit; opacity:.75; padding:.3rem .8rem; border-radius:6px; font-size:.9rem; }
 .cleanup-page .cu-tab:hover { opacity:1; background:rgba(255,255,255,.06); }
