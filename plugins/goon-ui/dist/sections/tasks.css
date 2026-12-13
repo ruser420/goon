@@ -17,3 +17,4 @@
 .gu-job-state--bad { background: rgba(220,53,69,.2); color: #f28b95; }
 .gu-job-error { font-size: .85rem; color: #f28b95; margin-top: .3rem; }
 .gu-job-warn { color: #e0b020; }
+.gu-tasks-more { margin-top: .5rem; }

@@ -125,7 +125,7 @@ with Markers and Edit inside (Stash's own panels; Edit has an **Organized** tick
 ### Performer page
 
 Photo; name, ⌄ (details), ♥, links (a small menu); 5 stars (locked once a category is rated); **Ratings**
-(the ratings card); 💧 O's; **Query**; aliases; hours watched · "#N of rated
+(the ratings card); 💧 O's; **Query**; **Browser** (only with Goon Browser installed: opens it with the name in Keywords, ready to search); aliases; hours watched · "#N of rated
 performers" (by rating, then O's, then plays) · last watched; gender, age, country,
 ethnicity, career, tags, top tags (the tags most of their scenes carry), StashDB link, top studio, organized %, content. Edit, Auto tag,
 Merge, Submit to Stash-Box and Delete press Stash's own buttons (Edit shows Stash's form).
@@ -162,7 +162,8 @@ screen: **← / →** 10 seconds, click or **Space** pauses, **↑** next scene,
 
 ### Tasks (`/tasks`)
 
-Running (step, progress, elapsed, time left, ✕), Queued (✕), Completed (the last 7 days:
+Running (step, progress, elapsed, time left, ✕), Queued (✕), Completed (newest 10, **Show more**
+for 10 more; the last 7 days:
 Goon UI saves each task as it ends, while a Stash page is open, and drops ones older than a
 week). Stash's own queue is hidden from Settings > Tasks, and the Menu items switches are
 hidden from Settings > Interface (Goon UI's top bar doesn't use them).
