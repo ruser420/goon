@@ -124,7 +124,7 @@
         h("span", { className: "gu-pill", title: "Plays" }, G.icon("play", 12), d.play_count || 0),
         h("button", { type: "button", className: "btn btn-secondary btn-sm" + (on ? " active" : ""),
           onClick: () => G.watch.toggle(d.id, d.title || f.basename).catch((e) => G.alertLine(e.message)) },
-          G.icon(on ? "check" : "clock", 14), on ? " Watch later" : " Watch later"),
+          G.icon(on ? "check" : "eye", 14), on ? " Queued" : " Queue"),
         h(G.ui.QueryButton, { kind: "scene", text: G.sceneQueryText(d) })),
       d.details ? h("p", { className: "gu-scene-details" }, d.details) : null,
       d.performers.length ? h("div", { className: "gu-scene-perfs" }, d.performers.map((p) =>

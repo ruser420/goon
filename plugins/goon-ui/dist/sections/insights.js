@@ -580,7 +580,6 @@
       h(List, { title: "Tags without an image", by: "Scenes", rows: tags.filter((t) => noImg(t.image_path)).map((t) => [t.name, "/tags/" + t.id, null, t.scene_count]) }),
       h(List, { kind: "studio", title: "Studios without an image", by: "Scenes", rows: studios.filter((t) => noImg(t.image_path)).map((t) => [t.name, "/studios/" + t.id, null, t.scene_count, t.name]) }),
       h(List, { kind: "performer", title: "Performers without a photo", by: "Scenes", round: true, rows: perfs.filter((p) => noImg(p.image_path)).map((p) => [p.name, "/performers/" + p.id, null, p.scene_count, p.name]) }),
-      h(List, { pics: true, kind: "performer", title: "Performers without details", by: "Scenes", round: true, rows: perfs.filter((p) => !p.details).map((p) => [p.name, "/performers/" + p.id, pic(p), p.scene_count, p.name]) }),
       h(Card, { title: "Performers to organize", sub: String(rows.length), wide: true }, h(OrgBody, { rows, pic })));
   }
   function OrgBody(props) {

@@ -1,0 +1,23 @@
+/* Goon UI - Queue page and its full-screen player (sections/queue.js) */
+.gu-queue-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .6rem; margin: 0 0 1rem; }
+.gu-queue-h { display: inline-flex; align-items: center; gap: .4rem; font-size: 1.4rem; font-weight: 700; margin: 0 .8rem 0 0; }
+.gu-queue-h .gu-muted { font-size: .95rem; font-weight: 400; }
+.gu-queue-bar .btn { display: inline-flex; align-items: center; gap: .35rem; }
+.gu-queue-sort { width: auto !important; min-width: 9rem; height: 31px !important; padding: .15rem .5rem !important; font-size: .875rem; }
+.gu-queue-hide { margin: 0 0 0 .4rem; }
+.gu-queue-empty { padding: 1.5rem .2rem; }
+
+.gu-qp { position: fixed; inset: 0; z-index: 2147483100; background: #000; display: flex; align-items: center; justify-content: center; }
+.gu-qp-video { width: 100%; height: 100%; object-fit: contain; background: #000; cursor: pointer; }
+.gu-qp-wait { color: #aaa; }
+.gu-qp-label { position: absolute; left: 0; right: 0; top: 0; padding: 1.2rem 1.5rem 2.5rem; pointer-events: none;
+  background: linear-gradient(rgba(0,0,0,.75), rgba(0,0,0,0)); color: #fff; }
+.gu-qp-title { font-size: 1.3rem; font-weight: 700; }
+.gu-qp-sub { font-size: .85rem; opacity: .75; margin-top: .2rem; }
+.gu-qp-paused { position: absolute; pointer-events: none; color: rgba(255,255,255,.85); filter: drop-shadow(0 2px 8px rgba(0,0,0,.6)); }
+
+@media (max-width: 767.98px) {
+  .gu-queue-bar { padding-left: 44px; }
+  .gu-queue-sort { min-width: 0; }
+}
+.gu-queue-nav { gap: .45rem; }
