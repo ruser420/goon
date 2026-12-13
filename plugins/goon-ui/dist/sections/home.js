@@ -1,7 +1,7 @@
 /*
  * Goon UI - home page: a plain grid of scenes, nothing else.
  *
- *   Page 1 starts with the recommended scenes (Settings > Goon UI > Home: 0, 4, 5 or 6):
+ *   Page 1 starts with the recommended scenes (Settings > Goon UI > Home: any number, 0 = none):
  *   a random tag from your 10 most played tags -> a random scene with that tag -> that scene
  *   and the scenes most similar to it (Home's own weights, genders and "match to watched").
  *   A single vertical line marks where they end. The rest come from the home filter (sort,
@@ -169,7 +169,7 @@
       loading ? h("div", { className: "gu-home-grid gu-home-grid--loading" }, Array.from({ length: 12 }, (_, i) => h("div", { key: i, className: "gu-mini gu-mini--ghost" }, h("div", { className: "gu-mini-pic" }))))
         : h("div", { className: "gu-home-grid" },
           rec.map((s) => h(G.cards.Mini, { key: "r" + s.id, scene: s, className: "gu-home-rec", autoPreview: true, counts: true })),
-          rest.map((s, i) => h(G.cards.Mini, { key: s.id, scene: s, className: i === 0 && rec.length ? "gu-home-first" : "", autoPreview: true }))),
+          rest.map((s, i) => h(G.cards.Mini, { key: s.id, scene: s, className: i === 0 && rec.length ? "gu-home-first" : "", autoPreview: true, counts: true }))),
       data && data.error ? h("div", { className: "gu-muted" }, "Couldn't load scenes: " + data.error) : null,
       data && !loading && !rec.length && !rest.length ? h("div", { className: "gu-home-empty gu-muted" }, "No scenes match the home filter (Settings > Goon UI > Home).") : null,
       h(Pager, { page, pages, go }));

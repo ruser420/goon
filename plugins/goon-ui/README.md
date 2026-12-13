@@ -30,7 +30,7 @@ remembered.
 | General | Straight / Gay / Trans tags | The tags each orientation shows (any of them). Blank by default |
 | General | Without the other orientations' tags | Per orientation: also leave out scenes with the other orientations' tags (off by default) |
 | General | SFW | Same as the top-bar switch |
-| Home | Recommended | 0, 4, 5 or 6 recommended scenes at the start of page 1 (default 6) |
+| Home | Recommended | How many recommended scenes start page 1: any number, 0 = none (default 6) |
 | Home | Scenes per page | Includes the recommended ones (default 40) |
 | Home | Sort, direction | Random (default), most played, most O'd, rating, newest, ... |
 | Home | Only... | Favourite performers only, Watch later only, play count from/to |
@@ -85,7 +85,7 @@ Below it a tiny SFW switch.
 
 Mostly picture, with an ⓘ that opens the rest (tap on phones).
 
-- **Scene**: title + ⓘ (with Query, 80), performers, duration. ⋮ on hover (desktop): 5 stars and Watch later.
+- **Scene**: title + ⓘ (with Query, 80), performers, duration; the badge on the picture shows plays (▶) left of the O count. ⋮ on hover (desktop): 5 stars and Watch later.
 - **Performer**: name + ⓘ, scene count · age. ⓘ: plays, O's, ethnicity, country, height,
   measurements, birthday, the 8 ratings, Query (60-62).
 - **Tag**: name + ⓘ, scene count. **Studio**: name + ⓘ, scenes · performers, Query (70-72).
@@ -103,9 +103,9 @@ count.
 
 ### Home
 
-One plain grid of picture cards (name, tiny duration badge, ⓘ); one video per row on phones. Page 1 starts with the
+One plain grid of picture cards (name, plays and O's, ⓘ; tiny duration badge); one video per row on phones. Page 1 starts with the
 recommended scenes: a random tag from your 10 most played tags, a random scene with it, and
-the scenes most like it (Home's weights); these show their plays and O's beside the ⓘ. One line marks where they end (vertical on desktop, across on phones); they are
+the scenes most like it (Home's weights). One line marks where they end (vertical on desktop, across on phones); they are
 never repeated further on. The rest follow the Home filter. Pages at the bottom; a random
 order and the recommended scenes stay the same while paging and coming Back; the Home button,
 a refresh or a new visit reshuffle them. Recommended scenes follow the orientation.
@@ -113,12 +113,12 @@ a refresh or a new visit reshuffle them. Recommended scenes follow the orientati
 ### Scene page
 
 Player about 75% wide with the controls below the video (no preview strip; Stash's hover
-thumbnail and markers stay on the bar). Buttons: ±10 s, speed, previous / next, **Random**,
-**💧 O** (adds an O). Volume and speed are remembered. **← / →** skip 10 seconds (not while
-typing). Below: title, date, studio, length, size, resolution, stars, O's, plays, Watch later,
-**Query** (80 lookup), performers with photos, tags; then **File info**, closed until clicked,
-with Markers, Queue and Edit inside (Stash's own panels) and **History** (every play and O,
-newest first); then 12 **similar scenes** (plays and O's beside the ⓘ) and **More**.
+thumbnail and markers stay on the bar). Buttons: ±10 s, speed, previous / next, **Random**.
+Volume and speed are remembered. **← / →** skip 10 seconds (not while
+typing). Below: title, date, studio, length, size, resolution, stars, O's (click to add an O), plays, Watch later,
+**Query** (80 lookup), the description (always shown), performers with photos, tags; then **File info**, closed until clicked,
+with Markers and Edit inside (Stash's own panels; Edit has an **Organized** tick) and
+**History** (every play and O, newest first, each with a ✕ to delete it); then 12 **similar scenes** (plays and O's beside the ⓘ) and **More**.
 
 ### Performer page
 
@@ -153,7 +153,10 @@ keeps them). Stash's own queue is hidden from Settings > Tasks.
 
 Opens at once from the copy saved in this browser at the last visit, then reads the library
 again behind it ("Updating…", then "Up to date"); **Refresh** reads it again by hand.
-Every list shows its top 5; **Show all** opens the full list and reads the library fresh.
+Every list shows its top 10; a card's title (›) opens the whole list in a window over the page
+(Esc or ✕ closes it) and reads the library fresh. In **Review** those windows have ticks: pick
+scenes (80), performers (60-62) or studios (70-72) and **Add to query** writes them to
+`query_me.txt`.
 Tabs (last one remembered; `/goonstats?tab=performers` opens one; Stash keeps its own `/stats`):
 - **Library**: counts, size, length, % organized; Scenes, Performers, Studios and Tags lists,
   each with a "by" pick (scene count, duration, size, plays, O's...) and a Most / Least first
