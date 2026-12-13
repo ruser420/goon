@@ -385,10 +385,13 @@
 
   // -------------------------------------------------------------- chip --
   // A name that will be used. x = remove from this video (moves it to the "New" panel).
-  function Chip({ name, isNew, onRemove, what }) {
+  function Chip({ name, isNew, onRemove, what, queried, onQuery }) {
     return h("span", { className: "sb-tag" + (isNew ? " sb-tag-new" : "") },
       h("span", { className: "sb-tag-name", title: isNew ? `New ${what} - will be created in Stash` : `Existing ${what} in Stash` },
         name, isNew ? h("small", { className: "sb-newmark" }, " new") : null),
+      onQuery ? h("button", { type: "button", className: "sb-tag-btn sb-qbtn" + (queried ? " sb-qbtn-on" : ""),
+        title: queried ? `In the query list - click to take "${name}" off` : `Add "${name}" to the query list`,
+        onClick: () => onQuery(name, !queried) }, queried ? "Q\u2713" : "Q") : null,
       h("button", { type: "button", className: "sb-tag-btn", title: "Remove from this video", onClick: onRemove }, "×"));
   }
 
@@ -567,7 +570,7 @@
 
   // ------------------------------------------------------------- card --
 
-  function Card({ card, quickTags, onChange, onDownload, rules, tagIndex, perfIndex, onOpenPanel }) {
+  function Card({ card, quickTags, queriedPerformers, onQuery, onChange, onDownload, rules, tagIndex, perfIndex, onOpenPanel }) {
     const set = (patch) => onChange(card.url, patch);
     const P = splitNames(card, "performer", rules, perfIndex);
     const T = splitNames(card, "tag", rules, tagIndex);
@@ -624,6 +627,7 @@
         h("label", { className: "sb-label" }, "Performers"),
         h("div", { className: "sb-chips" },
           P.used.length ? P.used.map((u) => h(Chip, { key: u.name, name: u.name, isNew: u.isNew, what: "performer",
+            queried: queriedPerformers.has(u.name.toLowerCase()), onQuery: (n, on) => onQuery("performer", n, on),
             onRemove: () => remove(true, u.name) })) : h("span", { className: "sb-none" }, "none")),
         P.fresh.length ? h("button", { type: "button", className: "btn btn-sm btn-outline-secondary sb-newbtn",
           onClick: () => onOpenPanel(card.url, "performer") }, `New performers (${P.fresh.length}) ▸`) : null,
@@ -665,35 +669,26 @@
 
   // ------------------------------------------------------- query list --
   // query_me.txt (shared with Goon Cleanup; the backend knows where it is):
-  //   # 60 - performer find scenes          <- KEY lines: number - meaning
-  //   performer | Jane Doe | 60              <- TYPE | SEARCH TEXT | IDENTIFIERS
+  //   # notes                                <- the user's, ignored here
+  //   performer | Jane Doe                   <- TYPE | SEARCH TEXT
+  //   performer | Jane Doe | 60 - 62         <- older lines: identifiers at the end, ignored
   function parseQuery(text) {
-    const key = new Map();
     const cats = new Map();
     String(text || "").split("\n").forEach((raw, line) => {
       const l = raw.trim();
-      if (!l) return;
-      if (l.startsWith("#")) {
-        const m = l.match(/^#\s*(\d+)\s*-\s*(.+)$/);
-        if (m) key.set(m[1], m[2].trim());
-        return;
-      }
+      if (!l || l.startsWith("#")) return;
       const a = l.indexOf("|");
       if (a < 0) return;
       const b = l.lastIndexOf("|");
       const type = l.slice(0, a).trim().toLowerCase() || "(no type)";
       const q = (b > a ? l.slice(a + 1, b) : l.slice(a + 1)).trim();
-      const ids = b > a ? (l.slice(b + 1).match(/\d+/g) || []) : [];
       if (!cats.has(type)) cats.set(type, []);
-      cats.get(type).push({ line, type, text: q, ids });
+      cats.get(type).push({ line, type, text: q });
     });
     const byName = (x, y) => x.localeCompare(y, undefined, { sensitivity: "base" });
     const list = [...cats.entries()].sort((x, y) => byName(x[0], y[0]))
       .map(([type, items]) => ({ type, items: items.sort((x, y) => byName(x.text, y.text)) }));
-    list.forEach((c) => c.items.forEach((it) => {
-      it.labels = it.ids.map((n) => key.get(n) || `#${n} (not in the KEY)`);
-    }));
-    return { key, cats: list, count: list.reduce((n, c) => n + c.items.length, 0) };
+    return { cats: list, count: list.reduce((n, c) => n + c.items.length, 0) };
   }
 
   // A dropdown: categories first (click to open), then the lines inside them.
@@ -712,7 +707,7 @@
     }, [open]);
 
     const f = filter.trim().toLowerCase();
-    const match = (it) => !f || it.text.toLowerCase().includes(f) || it.labels.some((x) => x.toLowerCase().includes(f));
+    const match = (it) => !f || it.text.toLowerCase().includes(f);
     const nChecked = checked ? Object.values(checked).filter(Boolean).length : 0;
 
     return h("div", { className: "sb-qdd", ref },
@@ -745,8 +740,7 @@
                   onChange: (e) => setChecked({ ...checked, [it.line]: e.target.checked }) }) : null,
                 h("button", { type: "button", className: "sb-qdd-pick", title: edit ? `line ${it.line + 1}` : "Put in the search box",
                   onClick: () => { onPick(it); if (!edit) setOpen(false); } },
-                  h("div", null, it.text || "(empty)"),
-                  it.labels.length ? h("div", { className: "sb-qdd-ids" }, it.labels.join(" · ")) : null))) : null);
+                  h("div", null, it.text || "(empty)")))) : null);
           }).concat(parsed.cats.some((c) => c.items.some(match)) ? [] : [h("div", { key: "none", className: "sb-hint p-2" }, "No matches.")])
             : h("div", { className: "sb-hint p-2" }, "query_me.txt has no search lines yet.")),
         edit ? h("div", { className: "sb-qdd-foot" },
@@ -811,8 +805,8 @@
     return h("div", { className: "sb-editor" },
       h("h5", null, `Query list - ${nLines} search${nLines === 1 ? "" : "es"}`),
       h("small", { className: "sb-hint" },
-        `${initial.path}. One search per line: TYPE | SEARCH TEXT | IDENTIFIERS. ` +
-        "# lines (notes and the KEY) are kept as they are. Deleting ticked lines only changes the text below - " +
+        `${initial.path}. One search per line: TYPE | SEARCH TEXT (anything after a second | on older lines is ignored). ` +
+        "# lines (notes) are kept as they are. Deleting ticked lines only changes the text below - " +
         "nothing is written until you press Save (the previous version is kept as query_me.txt.bak)."),
       h("div", { className: "sb-row mt-2 sb-qe-top" },
         h(QueryDropdown, { parsed, label: "Go to a line", edit: true, checked, setChecked, onPick: jump, onDelete: deleteTicked })),
@@ -1061,8 +1055,20 @@
     const [rules, setRules] = useState(parseRules(null));
     const [editor, setEditor] = useState(null);   // null = closed, else the text being edited
     const [query, setQuery] = useState({ text: "", stamp: "", path: "", exists: false });   // query_me.txt
-    const [qEditor, setQEditor] = useState(null);     // null = closed, else what the editor opened with
+    const [qEditor, setQEditor] = useState(null);
+    const [picked, setPicked] = useState(null);       // the query-list line being searched     // null = closed, else what the editor opened with
     const queryParsed = React.useMemo(() => parseQuery(query.text), [query.text]);
+    const queriedPerformers = React.useMemo(() => {
+      const c = queryParsed.cats.find((x) => x.type === "performer");
+      return new Set(c ? c.items.map((it) => it.text.toLowerCase()) : []);
+    }, [queryParsed]);
+    // Query toggle on a performer chip: add / remove "performer | Name" in query_me.txt
+    async function setQueried(type, text, on) {
+      try {
+        setQuery(await op({ mode: "query_me_set", type, text, on: on ? "true" : "false" }));
+        setMessage(on ? `"${text}" added to the query list.` : `"${text}" taken off the query list.`);
+      } catch (e) { setError("Could not change the query list: " + e.message); }
+    }
     const [tagIndex, setTagIndex] = useState(null);   // your Stash tag names/aliases
     const [perfIndex, setPerfIndex] = useState(null); // your Stash performer names/aliases
     const [panel, setPanel] = useState(null);         // {url, kind} of the open "New" panel
@@ -1132,6 +1138,7 @@
 
     // a line picked under the Search button -> its search text goes into the search box
     function pickQuery(it) {
+      setPicked(it);
       if (fields.includes("keywords")) setKeywords(it.text);
       else if (fields.includes("performers")) setPerformers(it.text);
       else if (fields.includes("tags")) setTags(it.text);
@@ -1386,7 +1393,21 @@
           h("div", { className: "mt-2" },
             h(QueryDropdown, { parsed: queryParsed, label: `Search from query list (${queryParsed.count})`,
               onOpen: () => loadQuery().catch((e) => setError("Could not read query_me.txt: " + e.message)),
-              onPick: pickQuery })),
+              onPick: pickQuery }),
+            picked ? h("div", { className: "sb-picked" },
+              h("div", { className: "sb-picked-text", title: `${picked.type} | ${picked.text}` },
+                h("small", null, picked.type), " ", picked.text),
+              h("div", { className: "sb-row" },
+                h("button", { type: "button", className: "btn btn-outline-danger btn-sm",
+                  title: "Done with this search: delete its line from query_me.txt (a .bak is kept)",
+                  onClick: async () => {
+                    try {
+                      const r = await op({ mode: "query_me_remove", type: picked.type, text: picked.text });
+                      setQuery(r); setMessage(`Removed "${picked.text}" from the query list.`); setPicked(null);
+                    } catch (e) { setError("Could not remove it: " + e.message); }
+                  } }, "Done - remove"),
+                h("button", { type: "button", className: "btn btn-secondary btn-sm sb-opt-fit", title: "Keep it in the list",
+                  onClick: () => setPicked(null) }, "\u00d7 Keep"))) : null),
 
           h("hr", null),
           h("label", { className: "sb-label" }, "Paste a video URL"),
@@ -1464,7 +1485,7 @@
             (visible.length === cards.length ? `${cards.length} results` : `${visible.length} of ${cards.length} results fit the length filter`)
             + (loadingCount ? ` · loading details...` : "")) : null,
           h("div", { className: "sb-grid" },
-            visible.map((c) => h(Card, { key: c.url, card: c, quickTags: options.quickTags || [], onChange: updateCard, onDownload: download,
+            visible.map((c) => h(Card, { key: c.url, card: c, quickTags: options.quickTags || [], queriedPerformers, onQuery: setQueried, onChange: updateCard, onDownload: download,
               rules, tagIndex, perfIndex, onOpenPanel: (url, kind) => setPanel({ url, kind }) }))),
           hasMore ? h("button", { type: "button", className: "btn btn-secondary w-100 my-3", disabled: busy, onClick: () => doSearch(page + 1) },
             busy ? "Loading..." : "Load more") : null

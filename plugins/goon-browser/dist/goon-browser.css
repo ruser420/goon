@@ -111,7 +111,6 @@
 .sb-qdd-pick { flex: 1; background: transparent; border: 0; color: inherit; text-align: left; padding: 0.25rem 0.35rem;
   border-radius: 4px; cursor: pointer; }
 .sb-qdd-pick:hover { background: rgba(13,110,253,0.3); }
-.sb-qdd-ids { font-size: 0.72rem; opacity: 0.6; }
 .sb-qdd-foot { display: flex; gap: 0.4rem; margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid rgba(255,255,255,0.1); }
 .sb-qe-top { max-width: 440px; }
 .sb-qe-text { white-space: pre; overflow-x: auto; }
@@ -155,3 +154,8 @@
 .goon-browser .sb-opt-siterow { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
 .goon-browser .sb-opt-sitename { font-weight: 600; }
 .goon-browser .sb-opt-login { display: flex; flex-direction: column; gap: 0.35rem; margin-top: 0.5rem; }
+.goon-browser .sb-picked { margin-top: 0.4rem; padding: 0.4rem; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; }
+.goon-browser .sb-picked-text { font-size: 0.85rem; margin-bottom: 0.35rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.goon-browser .sb-picked-text small { opacity: 0.6; text-transform: uppercase; font-size: 0.7rem; }
+.goon-browser .sb-qbtn { font-size: 0.7rem; font-weight: 600; }
+.goon-browser .sb-qbtn-on { color: #75b798; opacity: 1; }

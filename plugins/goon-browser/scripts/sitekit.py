@@ -481,7 +481,7 @@ def tag_rules_summary():
 
 
 # ------------------------------------------------------------ query list --
-# QUERY_FILE - shared with Goon Cleanup (it adds lines from its Query buttons). Format: "TYPE | SEARCH TEXT | IDENTIFIERS", # lines = notes and the KEY.
+# QUERY_FILE - shared with Goon Cleanup (it adds lines from its Query buttons). Format: "TYPE | SEARCH TEXT" (older lines may end in "| 60 - 62": ignored), # lines = the user's notes.
 # The page parses it; here we only read and write the whole file.
 
 
@@ -517,6 +517,73 @@ def save_query_text(text, stamp):
     with open(tmp, "w", encoding="utf-8") as f:
         f.write(text)
     os.replace(tmp, QUERY_FILE)   # all at once, so a reader never sees half a file
+    return query_text()
+
+
+def set_query_line(qtype, text, on):
+    """The Query toggle on a card: on -> add "type | text" (if no line for it yet, case
+    ignored), off -> remove its line(s). Lines only change by this user click (CLAUDE.md 6)."""
+    qtype = " ".join(str(qtype or "").split()).lower()
+    text = " ".join(str(text or "").split())
+    if not qtype or not text or "|" in text:
+        raise RuntimeError("Nothing to add to the query list")
+    if not on:
+        try:
+            return remove_query_line(qtype, text)
+        except RuntimeError:
+            return query_text()            # already gone
+    cur = query_text()                    # read fresh right before writing
+    for raw in cur["text"].split("\n"):
+        l = raw.strip()
+        if l and not l.startswith("#") and "|" in l:
+            a, b = l.index("|"), l.rindex("|")
+            if (l[:a].strip().lower(), (l[a + 1:b] if b > a else l[a + 1:]).strip().lower()) == (qtype, text.lower()):
+                return cur                 # already listed
+    new = cur["text"]
+    if new and not new.endswith("\n"):
+        new += "\n"
+    new += f"{qtype} | {text}\n"
+    os.makedirs(os.path.dirname(QUERY_FILE), exist_ok=True)
+    if cur["exists"]:
+        with open(QUERY_FILE + ".bak", "w", encoding="utf-8") as f:
+            f.write(cur["text"])
+    tmp = QUERY_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(new)
+    os.replace(tmp, QUERY_FILE)
+    log.info(f"Added to query_me.txt: {qtype} | {text}")
+    return query_text()
+
+
+def remove_query_line(qtype, text):
+    """Delete the line(s) TYPE | SEARCH TEXT (case ignored) - the user's "Done" button after
+    searching it. The whole line goes, old identifiers ("| 60 - 62") included. # lines are never touched. Read fresh, .bak, .tmp + os.replace."""
+    want = ((qtype or "").strip().lower(), (text or "").strip().lower())
+    if not want[1]:
+        raise RuntimeError("Nothing to remove")
+    cur = query_text()
+    if not cur["exists"]:
+        raise RuntimeError("query_me.txt doesn't exist")
+    keep, removed = [], 0
+    for raw in cur["text"].split("\n"):
+        l = raw.strip()
+        if l and not l.startswith("#") and "|" in l:
+            a, b = l.index("|"), l.rindex("|")
+            t = l[:a].strip().lower()
+            q = (l[a + 1:b] if b > a else l[a + 1:]).strip().lower()
+            if (t, q) == want:
+                removed += 1
+                continue
+        keep.append(raw)
+    if not removed:
+        raise RuntimeError("That line isn't in query_me.txt any more")
+    with open(QUERY_FILE + ".bak", "w", encoding="utf-8") as f:
+        f.write(cur["text"])
+    tmp = QUERY_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write("\n".join(keep))
+    os.replace(tmp, QUERY_FILE)
+    log.info(f"Removed from query_me.txt: {qtype} | {text}")
     return query_text()
 
 

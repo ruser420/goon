@@ -105,8 +105,14 @@ Any capitalization; `#` lines are notes. Saving keeps the previous version as `.
 The shared search list (`/plugins/data/global/query_me.txt`, format in the
 [repo README](../../README.md#query_metxt---the-shared-search-list); Goon Cleanup's Query buttons add lines).
 
-- **Search from query list** (under Search): categories → lines, numbers shown as their KEY
-  text. Clicking a line puts its search text into Keywords. Re-reads the file each time.
+- **Search from query list** (under Search): categories → lines (`TYPE | SEARCH TEXT`;
+  identifiers at the end of older lines are ignored). Clicking a line puts its search text into Keywords. Re-reads the file each time.
+  The picked line then shows under the dropdown with two buttons: **Done - remove** deletes
+  that line from the file once you've finished searching it (previous version kept as
+  `query_me.txt.bak`); **× Keep** just hides it and leaves the line in the list.
+- **Q on a performer chip** (result cards): an on/off toggle. **Q** adds
+  `performer | Name` to the list; **Q✓** (green) means it's already there - click to take
+  the line off again (old identifiers on it go too).
 - **Edit query list** (above the rules button): whole-file editor. **Go to a line** has the
   same tree with tick boxes: clicking a line jumps the cursor to it; tick lines (or a whole
   category) and **Delete ticked** removes them from the text. Nothing is written until
