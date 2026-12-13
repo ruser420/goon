@@ -355,6 +355,53 @@ def save_options(values):
     return get_options()
 
 
+def _site_name(site_id):
+    try:
+        return getattr(load_site(site_id), "INFO", {}).get("name") or site_id
+    except Exception:
+        return site_id
+
+
+def get_session(site_id, force_login=False):
+    """A requests.Session for this site, logged in if the site needs it."""
+    mod = load_site(site_id)
+    info = getattr(mod, "INFO", {})
+    folder = site_dir(site_id)
+    cookies = cookie_file(site_id)
+    stamp = os.path.join(folder, ".last_ok")
+
+    s = _new_session()
+    if not info.get("needs_login"):
+        _load_cookies(s, cookies)
+        return s
+
+    with open(os.path.join(folder, ".lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        _load_cookies(s, cookies)
+
+        if (not force_login and os.path.exists(cookies) and os.path.exists(stamp)
+                and time.time() - os.path.getmtime(stamp) < LOGIN_RECHECK_SECONDS):
+            return s
+
+        if not force_login and os.path.exists(cookies) and mod.is_logged_in(s, log):
+            open(stamp, "w").close()
+            return s
+
+        username, password = login_for(site_id)
+
+        log.info(f"[{site_id}] logging in...")
+        s.cookies.clear()
+        mod.login(s, username, password, log)
+        if not mod.is_logged_in(s, log):
+            if os.path.exists(stamp):
+                os.remove(stamp)
+            raise RuntimeError(f"{site_id}: login failed (wrong password, CAPTCHA, or the site changed)")
+        _save_cookies(s, cookies)
+        open(stamp, "w").close()
+        log.info(f"[{site_id}] login OK")
+        return s
+
+
 # -------------------------------------------------------------- tag rules --
 
 def _read_lines(path):
