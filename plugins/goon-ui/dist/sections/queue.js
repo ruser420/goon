@@ -123,7 +123,6 @@
     const orderKey = order.join(",");
     const [scenes, setScenes] = React.useState(null);
     const [rec, setRec] = React.useState(() => { const v = ss.get(); return v && v.rec ? v.rec : null; });
-    const [page, setPage] = React.useState(1);
     const [play, setPlay] = React.useState(null);   // {list, start, queued}
 
     // the queued scenes (kept when one is taken off, read again when one is added)
@@ -153,11 +152,6 @@
 
     const queued = scenes ? sortScenes(scenes.filter((s) => watch.has(String(s.id))), order, o.sort, o.direction) : [];
     const recs = o.hideRecommended ? [] : (rec || []).filter((s) => !watch.has(String(s.id)));
-    const per = Math.max(4, Number(o.perPage) || 40);
-    const pages = Math.max(1, Math.ceil(queued.length / per));
-    const pg = Math.min(page, pages);
-    const shown = queued.slice((pg - 1) * per, pg * per);
-    const lastPage = pg === pages;
     // from: start at this scene of the list (a card clicked), else at the first
     const start = (list, from) => {
       const full = list.concat(recs);
@@ -172,7 +166,6 @@
       if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
     };
     const remove = (s) => G.watch.toggle(s.id, s.title).catch((e) => G.alertLine(e.message));
-    const go = (p) => { setPage(p); window.scrollTo(0, 0); };
 
     return h("div", { className: "gu-home gu-queue" },
       h("div", { className: "gu-queue-bar" },
@@ -190,10 +183,9 @@
           h("span", null, "Hide recommended"))),
       !scenes ? h("div", { className: "gu-muted gu-queue-empty" }, "Loading the queue…")
         : h("div", { className: "gu-home-grid" },
-          shown.map((s) => h(G.cards.Mini, { key: s.id, scene: s, counts: true, autoPreview: true, onPick: pick, onRemove: remove, removeTitle: "Take off the Queue" })),
-          lastPage ? recs.map((s, i) => h(G.cards.Mini, { key: "r" + s.id, scene: s, counts: true, autoPreview: true, onPick: pick, className: "gu-queue-rec" + (i === 0 && shown.length ? " gu-home-first" : "") })) : null),
+          queued.map((s) => h(G.cards.Mini, { key: s.id, scene: s, counts: true, autoPreview: true, onPick: pick, onRemove: remove, removeTitle: "Take off the Queue" })),
+          recs.map((s, i) => h(G.cards.Mini, { key: "r" + s.id, scene: s, counts: true, autoPreview: true, onPick: pick, className: "gu-queue-rec" + (i === 0 && queued.length ? " gu-home-first" : "") }))),
       scenes && !queued.length ? h("div", { className: "gu-muted gu-queue-empty" }, "Nothing queued yet - add scenes with Queue on the player page or the ⋮ menu on a scene card.") : null,
-      G.ui.Pager ? h(G.ui.Pager, { page: pg, pages, go }) : null,
       play ? h(Player, { list: play.list, start: play.start, queued: play.queued, onClose: close }) : null);
   }
 

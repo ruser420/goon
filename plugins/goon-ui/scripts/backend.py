@@ -17,11 +17,14 @@ Modes:
   query.get    {kind, text}    -> {"on": bool}               (global query_me.txt)
   query.toggle {kind, text, on} -> {"status", "line", "on"}
   query.addMany {kind, texts}  -> {"added", "count"}
+  tasks.history                -> {"jobs": [...]}            (DATA_DIR/task_history.json, last 7 days)
+  tasks.record {jobs}          saves finished tasks, drops ones older than 7 days -> {"jobs": [...]}
 """
 import json
 import os
 import re
 import sys
+import time
 
 PLUGIN_ID = "goon-ui"
 PLUGIN_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -32,6 +35,8 @@ QUERY_FILE = os.environ.get("GOON_QUERY_FILE", os.path.join(GLOBAL_DIR, "query_m
 SFW_FILE = os.environ.get("GOON_SFW_FILE", os.path.join(GLOBAL_DIR, "sfw.json"))
 WATCH_FILE = os.environ.get("GOON_WATCH_FILE", os.path.join(GLOBAL_DIR, "watch_later.txt"))
 OPTIONS_FILE = os.path.join(DATA_DIR, "options.json")
+TASKS_FILE = os.path.join(DATA_DIR, "task_history.json")
+TASKS_KEEP_DAYS = 7
 
 QUERY_HEADER = "# query_me.txt - one search per line:  TYPE | SEARCH TEXT"
 # The TYPEs Goon UI's Query buttons write (CLAUDE.md section 6).
@@ -243,6 +248,52 @@ def query_add_many(kind, texts):
     return {"added": added, "count": len(texts)}
 
 
+# ------------------------------------------------------------ task history --
+# Stash forgets finished tasks after a short while (and on a restart); the page sends each
+# finished task here so the Tasks page can show the last week.
+
+JOB_FIELDS = ("id", "description", "status", "error", "addTime", "startTime", "endTime")
+
+
+def _job_key(job):
+    return "%s|%s|%s" % (job.get("description") or "", job.get("startTime") or "", job.get("endTime") or "")
+
+
+def _tasks_read():
+    data = _read_json(TASKS_FILE, [])
+    jobs = data if isinstance(data, list) else []
+    cut = time.time() - TASKS_KEEP_DAYS * 86400
+    return [j for j in jobs if isinstance(j, dict) and float(j.get("saved") or 0) >= cut]
+
+
+def tasks_history():
+    return {"jobs": _tasks_read()}
+
+
+def tasks_record(jobs):
+    if not isinstance(jobs, list):
+        raise RuntimeError("jobs must be a list")
+    keep = _tasks_read()
+    seen = {_job_key(j) for j in keep}
+    now = time.time()
+    added = 0
+    for job in jobs:
+        if not isinstance(job, dict) or job.get("status") not in ("FINISHED", "FAILED", "CANCELLED"):
+            continue
+        item = {k: job.get(k) for k in JOB_FIELDS if job.get(k) is not None}
+        key = _job_key(item)
+        if key in seen:
+            continue
+        item["saved"] = now
+        keep.append(item)
+        seen.add(key)
+        added += 1
+    if added or len(keep) != len(_read_json(TASKS_FILE, [])):
+        keep = keep[-2000:]
+        _write_text(TASKS_FILE, json.dumps(keep, indent=1) + "\n", backup=False)
+    return {"jobs": keep}
+
+
 # --------------------------------------------------------------------- main --
 
 def handle(args, conn):
@@ -267,6 +318,10 @@ def handle(args, conn):
         return query_toggle(args.get("kind"), args.get("text"), args.get("on") not in (False, "false", 0, None))
     if mode == "query.addMany":
         return query_add_many(args.get("kind"), args.get("texts"))
+    if mode == "tasks.history":
+        return tasks_history()
+    if mode == "tasks.record":
+        return tasks_record(args.get("jobs"))
     raise RuntimeError(f"Unknown mode: {mode}")
 
 

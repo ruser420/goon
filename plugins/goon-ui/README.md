@@ -36,7 +36,6 @@ remembered.
 | Home | Only... | Favourite performers only, Queue only, play count from/to |
 | Home | Tags to include / exclude | Scenes with any / none of these |
 | Home | Weights, genders, match to watched | How Recommended picks scenes (as below) |
-| Queue | Queue scenes per page | Queue page (default 40) |
 | Queue | Recommended scenes | After the queue, past the divider: any number, 0 = none (default 12) |
 | Queue | Hide recommended | Only the queue (off by default; also a switch on the page) |
 | Queue | Weights, genders, match to watched | How the Queue's recommended scenes are picked (like Home's) |
@@ -89,7 +88,7 @@ Below it a tiny SFW switch.
 
 Mostly picture, with an ⓘ that opens the rest (tap on phones).
 
-- **Scene**: title + ⓘ (with Query), performers, duration; the badge on the picture shows plays (▶) left of the O count. ⋮ on hover (desktop): 5 stars and Add to Queue.
+- **Scene**: title + ⓘ (with Queue and Query), performers, duration; the badge on the picture shows plays (▶) left of the O count. ⋮ on hover (desktop): 5 stars and Add to Queue.
 - **Performer**: name + ⓘ, scene count · age. ⓘ: plays, O's, ethnicity, country, height,
   measurements, birthday, the 8 ratings, Query.
 - **Tag**: name + ⓘ, scene count. **Studio**: name + ⓘ, scenes · performers, Query.
@@ -153,7 +152,8 @@ The scenes you queued (Queue on the player page or Add to Queue in a card's ⋮ 
 list Watch later used) as Home-style cards with plays and O's; ✕ on a card takes it off. Sort
 pick (order added, title, release date, length, plays, O's, rating) with an ascending /
 descending button. After the last queue scene a divider, then recommended scenes like the
-queued ones (never ones already queued; **Hide recommended** switches them off).
+queued ones (never ones already queued; **Hide recommended** switches them off). All queue
+scenes show on one page, no paging.
 
 **Play now** plays the queue in the order shown, **Shuffle** in a random order; clicking a card
 plays from that scene on. Both carry on into the recommended scenes. The player fills the
@@ -162,8 +162,10 @@ screen: **← / →** 10 seconds, click or **Space** pauses, **↑** next scene,
 
 ### Tasks (`/tasks`)
 
-Running (step, progress, elapsed, time left, ✕), Queued (✕), Completed (as long as Stash
-keeps them). Stash's own queue is hidden from Settings > Tasks.
+Running (step, progress, elapsed, time left, ✕), Queued (✕), Completed (the last 7 days:
+Goon UI saves each task as it ends, while a Stash page is open, and drops ones older than a
+week). Stash's own queue is hidden from Settings > Tasks, and the Menu items switches are
+hidden from Settings > Interface (Goon UI's top bar doesn't use them).
 
 ### Stats (`/goonstats`)
 
@@ -199,6 +201,7 @@ Kept outside the plugin folder, so updates and reinstalls never touch it:
 
 ```
 /plugins/data/goon/goon-ui/options.json   the Goon UI settings
+/plugins/data/goon/goon-ui/task_history.json  finished tasks of the last 7 days (Tasks page)
 /plugins/data/global/sfw.json             SFW on/off, shared by every Goon plugin and device
 /plugins/data/global/watch_later.txt      the Queue: one scene per line, "id | title", in the order added
 /plugins/data/global/query_me.txt         Query buttons add "TYPE | TEXT" lines here

@@ -92,13 +92,45 @@
 
   // ------------------------------------------------------------- Tasks icon --
   // 5 bars that fill with the running task's progress, red -> green; a number for queued tasks.
+  // Finished tasks go to the plugin's task history (Stash drops them from jobQueue the moment they
+  // end, and forgets them on a restart); the Tasks page shows a week. Stash numbers jobs 1, 2, 3...
+  // and findJob still answers for finished ones, so each poll also asks for the next few numbers.
+  const JOB = "id status subTasks description progress startTime endTime addTime error";
+  const DONE = ["FINISHED", "FAILED", "CANCELLED"];
+  const jobKey = (j) => (j.description || "") + "|" + (j.startTime || "") + "|" + (j.endTime || "");
+  const recorded = new Set();
+  let lastJob = Number(G.readLS("goon-ui.jobs.last", 0)) || 0;
+  function recordJobs(list) {
+    const fresh = list.filter((j) => j && DONE.indexOf(j.status) >= 0 && !recorded.has(jobKey(j)));
+    if (!fresh.length) return;
+    fresh.forEach((j) => recorded.add(jobKey(j)));
+    G.op("tasks.record", { jobs: fresh.map((j) => ({ id: j.id, description: j.description, status: j.status, error: j.error, addTime: j.addTime, startTime: j.startTime, endTime: j.endTime })) })
+      .then(() => window.dispatchEvent(new Event("gu-tasks-recorded")))
+      .catch((e) => { fresh.forEach((j) => recorded.delete(jobKey(j))); console.warn("[Goon UI] task history", e); });
+  }
+  function pollJobs() {
+    const ids = [];
+    for (let i = Math.max(1, lastJob); i <= lastJob + 8; i++) ids.push(i);
+    const q = "{ jobQueue { " + JOB + " } " + ids.map((i) => `j${i}: findJob(input: {id: "${i}"}) { ${JOB} }`).join(" ") + " }";
+    return G.gql(q, null, { raw: true }).then((d) => {
+      const found = ids.map((i) => d["j" + i]).filter(Boolean);
+      const queue = d.jobQueue || [];
+      const top = Math.max(0, ...found.map((j) => Number(j.id) || 0), ...queue.map((j) => Number(j.id) || 0));
+      if (lastJob > 0 && !d["j" + lastJob] && !queue.length && top === 0) lastJob = 0; // Stash restarted: numbers start again
+      else if (top > lastJob) lastJob = top;
+      G.writeLS("goon-ui.jobs.last", lastJob);
+      recordJobs(found);
+      return queue;
+    });
+  }
+  G.jobKey = jobKey;
   function useJobs(interval) {
     const [jobs, setJobs] = React.useState([]);
     React.useEffect(() => {
       let stop = false, timer = null;
       const tick = () => {
-        G.gql("{ jobQueue { id status subTasks description progress startTime endTime addTime error } }", null, { raw: true })
-          .then((d) => { if (!stop) setJobs(d.jobQueue || []); }).catch(() => {})
+        pollJobs()
+          .then((q) => { if (!stop) setJobs(q); }).catch(() => {})
           .finally(() => { if (!stop) timer = setTimeout(tick, document.hidden ? 10000 : interval || 2000); });
       };
       tick();

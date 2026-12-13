@@ -113,7 +113,7 @@
     },
     similar: { weights: Object.assign({}, WEIGHTS), genders: [], watched: 50 },
     // The Queue page (/queue): queue scenes per page, then recommended scenes like them.
-    queue: { perPage: 40, recommended: 12, hideRecommended: false, sort: "added", direction: "asc",
+    queue: { recommended: 12, hideRecommended: false, sort: "added", direction: "asc",
       weights: Object.assign({}, WEIGHTS), genders: [], watched: 50 },
     phoneDefaults: {},   // saved-filter defaults for phones, by list (sections/phonedefaults.js)
   };
@@ -448,6 +448,17 @@
     return s;
   }
 
+  // Queue button (eye): adds the scene to the Queue / takes it off.
+  function QueueButton(props) {
+    const ids = useWatch();
+    const on = ids.has(String(props.id));
+    return h("button", {
+      type: "button", className: "btn btn-secondary btn-sm gu-queue-btn" + (on ? " active" : ""),
+      title: on ? "In your Queue - click to take it off" : "Add to your Queue",
+      onClick: (e) => { e.preventDefault(); e.stopPropagation(); toggleWatch(props.id, props.title).catch((er) => alertLine(er.message)); },
+    }, icon(on ? "check" : "eye", 14), on ? " Queued" : " Queue");
+  }
+
   function isPhone() { return window.matchMedia("(max-width: 767.98px)").matches; }
 
   Object.assign(G, {
@@ -456,7 +467,7 @@
     onOptions: (fn) => optionListeners.push(fn), DEFAULTS,
     readLS, writeLS, isPhone, alertLine, rate,
     fmt: { duration: fmtDuration, hours: fmtHours, size: fmtSize, age, cmToFtIn, date: fmtDate },
-    sceneQueryText, lastNav: () => lastNav, entryKey: () => (window.history.state && window.history.state.key) || "", ui: { Stars, Modal, usePopover, QueryButton, InfoButton, Facts, Link },
+    sceneQueryText, lastNav: () => lastNav, entryKey: () => (window.history.state && window.history.state.key) || "", ui: { Stars, Modal, usePopover, QueryButton, QueueButton, InfoButton, Facts, Link },
     watch: { toggle: toggleWatch, use: useWatch, has: (id) => watchIds.has(String(id)), ids: () => Array.from(watchIds), ready: () => watchReady },
   });
   Object.defineProperty(G, "options", { get: () => options, configurable: true });
