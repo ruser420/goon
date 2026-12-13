@@ -1,6 +1,6 @@
 /*
  * Goon UI - card changes on top of the base cards:
- *   Scene      title + ⓘ, performers and duration; ⋮ menu (desktop, on hover): 5 stars + Watch later
+ *   Scene      title + ⓘ, performers and duration; ⋮ menu (desktop, on hover): 5 stars + Queue
  *   Performer  name + ⓘ, then scene count · age; pop-out: plays, O's, ethnicity, country, height,
  *              measurements, birthday, ratings (read-only), Query
  *   Tag        name + ⓘ, scene count; pop-out: description, parents / sub-tags, plays, O's
@@ -74,7 +74,7 @@
           stop(e);
           G.watch.toggle(s.id, s.title || ((s.files || [])[0] || {}).basename).catch((er) => G.alertLine(er.message));
           pop.setOpen(false);
-        } }, G.icon("clock", 18), h("span", null, on ? "Remove from Watch later" : "Watch later"))) : null);
+        } }, G.icon("eye", 18), h("span", null, on ? "Remove from Queue" : "Add to Queue"))) : null);
   }
   C.SceneInfo = SceneInfo;
   C.SceneMenu = SceneMenu;

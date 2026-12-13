@@ -173,10 +173,13 @@
     const href = "/scenes/" + s.id + (props.query || "");
     const play = !sfw && s.paths && s.paths.preview && (hover || inFeed);
     return h("div", { className: "gu-mini" + (props.className ? " " + props.className : "") },
+      props.onRemove ? h("button", { type: "button", className: "gu-mini-x", title: props.removeTitle || "Remove",
+        onClick: (e) => { e.preventDefault(); e.stopPropagation(); props.onRemove(s); } }, "✕") : null,
       h("a", { href, ref, className: "gu-mini-pic",
         onMouseEnter: () => { if (!TOUCH.matches) setHover(true); }, onMouseLeave: () => setHover(false),
         onClick: (e) => {
-          if (e.metaKey || e.ctrlKey || e.button === 1) return; e.preventDefault(); G.navigate(href);
+          if (e.metaKey || e.ctrlKey || e.button === 1) return; e.preventDefault();
+          if (props.onPick) props.onPick(s); else G.navigate(href);
         } },
         h("img", { src: s.paths && s.paths.screenshot, alt: "", loading: "lazy", draggable: false }),
         play ? h("video", { src: s.paths.preview, autoPlay: true, muted: true, loop: true, playsInline: true }) : null,

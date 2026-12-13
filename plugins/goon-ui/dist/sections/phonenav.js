@@ -2,7 +2,7 @@
  * Goon UI - phone navigation (screens under 768px). No top bar, no bottom bar: two small icons
  * stacked in the top left, pinned while scrolling.
  *   ☰  slides out a thin strip: Home, Scenes, Performers, Studios, Tags, and ⌄ which opens a
- *      row of icons: orientation, Browser, Cleanup, Tasks, Stats, Stash's settings.
+ *      row of icons: orientation, Queue, Browser, Cleanup, Tasks, Stats, Stash's settings.
  *      The strip closes on its ✕, and by itself once a pick changes the page.
  * Pages start at the very top of the screen; the icons sit over them.
  *   SFW a tiny toggle, the same as on desktop.
@@ -84,6 +84,7 @@
         more ? h("div", { className: "gu-pn-more-row" },
           O ? h("button", { type: "button", className: "gu-pn-item gu-pn-ori" + (ori ? " on" : ""), title: "Which scenes to show",
             onClick: () => setOri(!ori) }, oIcon(curO[2]), h("span", null, curO[1]), G.icon("chevDown", 14)) : null,
+          h(Item, { path, href: "/queue", label: "Queue", icon: G.icon("eye", 20), done: close }),
           other("goon-browser-nav") ? h(Item, { path, href: "/browser", label: "Goon Browser", icon: svg(P.globe), onClick: () => other("goon-browser-nav").click(), done: close }) : null,
           other("goon-cleanup-nav") ? h(Item, { path, href: "/cleanup", label: "Goon Cleanup", icon: svg(P.broom), onClick: () => other("goon-cleanup-nav").click(), done: close }) : null,
           G.ui.TasksIcon ? h("div", { className: "gu-pn-item gu-pn-tasks", title: "Tasks" }, h(G.ui.TasksIcon)) : null,

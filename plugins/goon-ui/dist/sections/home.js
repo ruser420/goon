@@ -5,7 +5,7 @@
  *   a random tag from your 10 most played tags -> a random scene with that tag -> that scene
  *   and the scenes most similar to it (Home's own weights, genders and "match to watched").
  *   A single vertical line marks where they end. The rest come from the home filter (sort,
- *   favourites, tags, Watch later, play count). The total per page includes the recommended
+ *   favourites, tags, Queue, play count). The total per page includes the recommended
  *   scenes. Random order and the recommended scenes stay the same while paging and coming
  *   back; the Home button, a refresh or a new visit start a new shuffle.
  */
@@ -59,8 +59,14 @@
     return Object.keys(n).sort((a, b) => n[b] - n[a]).slice(0, 10);
   }
 
-  async function recommend(o, count) {
+  // seeds (optional, the Queue page): start from a random one of these scenes instead of a tag.
+  // skip: scene ids to leave out of the result.
+  async function recommend(o, count, seeds, skip) {
     if (!count) return [];
+    if (seeds && seeds.length) {
+      const seed0 = seeds[Math.floor(Math.random() * seeds.length)];
+      return G.similar.find(seed0, { weights: o.weights, genders: o.genders, watched: o.watched }, { count, exclude: skip ? Array.from(skip) : [] });
+    }
     const tags = await topTags();
     const q = `query($f: SceneFilterType) { findScenes(scene_filter: $f, filter: {per_page: 1, sort: "random_${Math.floor(Math.random() * 1e8)}"}) { scenes { ${G.SCENE_FIELDS} } } }`;
     let seed = null;
@@ -174,6 +180,9 @@
       data && !loading && !rec.length && !rest.length ? h("div", { className: "gu-home-empty gu-muted" }, "No scenes match the home filter (Settings > Goon UI > Home).") : null,
       h(Pager, { page, pages, go }));
   }
+
+  G.recommend = recommend;
+  G.ui.Pager = Pager;
 
   api.patch.instead("FrontPage", function () {
     try { return h(Home); } catch (e) {

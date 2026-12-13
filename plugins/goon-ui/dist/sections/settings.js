@@ -149,7 +149,7 @@
       h(Row, { label: "Only" },
         h("div", null,
           h(Toggle, { label: "Favourite performers' scenes", value: hm.favoritesOnly, onChange: (v) => save({ favoritesOnly: v }) }),
-          h(Toggle, { label: "Watch later list", value: hm.watchLaterOnly, onChange: (v) => save({ watchLaterOnly: v }) }))),
+          h(Toggle, { label: "Queue (scenes in your Queue)", value: hm.watchLaterOnly, onChange: (v) => save({ watchLaterOnly: v }) }))),
       h(Row, { label: "Play count", hint: "From / to. 0 to 0 = never played. Empty = any." },
         h("div", { className: "gu-inline" },
           h(Num, { value: hm.playMin, min: 0, placeholder: "from", onChange: (v) => save({ playMin: v }) }),
@@ -177,7 +177,25 @@
       h(Row, { label: "Match to watched", hint: "At most this share may be scenes you've played." }, h(Watched, { value: s.watched, onChange: (v) => save({ watched: v }) })));
   }
 
-  const TABS = [["general", "General", General], ["home", "Home", Home], ["similar", "Similar scenes", Similar]];
+  function Queue(props) {
+    const q = Object.assign({}, G.DEFAULTS.queue, props.o.queue || {});
+    const save = (patch) => G.saveOptions({ queue: patch });
+    return h(React.Fragment, null,
+      h("h6", null, "Layout"),
+      h(Row, { label: "Queue scenes per page", hint: "The Queue page (eye button in the top bar)." },
+        h(Num, { value: q.perPage, min: 4, max: 500, onChange: (v) => save({ perPage: v || 40 }) })),
+      h(Row, { label: "Recommended scenes", hint: "After the last queue scene, past the divider. Any number; 0 = none." },
+        h(Num, { value: q.recommended, min: 0, max: 200, onChange: (v) => save({ recommended: v === "" ? 0 : Math.max(0, Math.round(v)) }) })),
+      h(Row, { label: "Hide recommended", hint: "Also a switch on the Queue page." },
+        h(Toggle, { label: "Only the queue", value: q.hideRecommended, onChange: (v) => save({ hideRecommended: v }) })),
+      h("h6", null, "Recommended"),
+      h("div", { className: "gu-set-note" }, "Starts from a random scene in your Queue and finds scenes like it (never ones already queued). Play now and Shuffle carry on into them."),
+      h(Weights, { value: q.weights, onChange: (v) => save({ weights: v }) }),
+      h(Row, { label: "Genders that count", hint: "For shared performers." }, h(GenderField, { value: q.genders, onChange: (v) => save({ genders: v }) })),
+      h(Row, { label: "Match to watched", hint: "At most this share may be scenes you've played." }, h(Watched, { value: q.watched, onChange: (v) => save({ watched: v }) })));
+  }
+
+  const TABS = [["general", "General", General], ["home", "Home", Home], ["queue", "Queue", Queue], ["similar", "Similar scenes", Similar]];
   function Panel() {
     const o = G.useOptions();
     const [tab, setTab] = useState(() => G.readLS(LS_TAB, "general"));

@@ -112,6 +112,9 @@
       weights: Object.assign({}, WEIGHTS), genders: [], watched: 50,
     },
     similar: { weights: Object.assign({}, WEIGHTS), genders: [], watched: 50 },
+    // The Queue page (/queue): queue scenes per page, then recommended scenes like them.
+    queue: { perPage: 40, recommended: 12, hideRecommended: false, sort: "added", direction: "asc",
+      weights: Object.assign({}, WEIGHTS), genders: [], watched: 50 },
     phoneDefaults: {},   // saved-filter defaults for phones, by list (sections/phonedefaults.js)
   };
   const LS_OPTIONS = "goon-ui.options";
@@ -416,7 +419,7 @@
     return gql(`mutation($id: ID!, $r: Int) { ${m} { id rating100 } }`, { id, r: rating100 }, { raw: true });
   }
 
-  // Watch later: one shared list, cached here and refreshed when the tab comes back.
+  // The Queue (was Watch later): one shared list (watch_later.txt), cached here and refreshed when the tab comes back.
   let watchIds = new Set(readLS("goon-ui.watch", []));
   const watchListeners = [];
   function loadWatch() {
@@ -431,7 +434,7 @@
       if (on) watchIds.add(String(id)); else watchIds.delete(String(id));
       writeLS("goon-ui.watch", [...watchIds]);
       watchListeners.forEach((f) => f(watchIds));
-      alertLine(on ? "Added to Watch later" : "Removed from Watch later");
+      alertLine(on ? "Added to Queue" : "Removed from Queue");
       return on;
     });
   }

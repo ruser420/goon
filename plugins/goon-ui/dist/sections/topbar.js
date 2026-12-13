@@ -129,6 +129,13 @@
       onClick: (e) => { e.preventDefault(); G.navigate("/goonstats"); } }, G.icon("chart", 18));
   }
 
+  // Queue (eye) - before Goon Browser's button; looks like the other Goon buttons
+  function QueueBtn() {
+    const n = G.watch.use().size;
+    return h("a", { href: "/queue", id: "goon-ui-queue-nav", className: "btn nav-link d-flex align-items-center gu-extra gu-queue-nav", title: "Queue" + (n ? ` (${n})` : ""),
+      onClick: (e) => { e.preventDefault(); G.navigate("/queue"); } }, G.icon("eye", 17), h("span", null, "Queue"));
+  }
+
   // ------------------------------------------------------------ placement --
   function holder(id, cls) {
     let el = document.getElementById(id);
@@ -141,6 +148,8 @@
   G.mount(insightsHost, InsightsIcon);
   const tasksHost = holder("gu-nav-tasks", "gu-nav-util");
   G.mount(tasksHost, TasksIcon);
+  const queueHost = holder("gu-nav-queue", "gu-nav-util gu-nav-queue");
+  G.mount(queueHost, QueueBtn);
 
   // Filled, like Stash's other menu icons. phonenav.js draws the same shapes.
   G.NAV_SVG = {
@@ -171,6 +180,10 @@
     if (buttons) {
       const stats = buttons.querySelector('a[href="/stats"]');
       if (stats && insightsHost.nextElementSibling !== stats) buttons.insertBefore(insightsHost, stats);
+      // Queue first of the Goon buttons (before Browser), else before Stats
+      const first = buttons.querySelector("#goon-browser-nav") || buttons.querySelector(".gu-extra:not(.gu-queue-nav)") || insightsHost;
+      const at = first && first.parentElement === buttons ? first : first && first.closest(".navbar-buttons > *");
+      if (at && queueHost.nextElementSibling !== at && at !== queueHost) buttons.insertBefore(queueHost, at);
       const cog = buttons.querySelector('a[href="/settings"]');
       if (cog && tasksHost.nextElementSibling !== cog) buttons.insertBefore(tasksHost, cog);
     }

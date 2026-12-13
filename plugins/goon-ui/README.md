@@ -33,9 +33,13 @@ remembered.
 | Home | Recommended | How many recommended scenes start page 1: any number, 0 = none (default 6) |
 | Home | Scenes per page | Includes the recommended ones (default 40) |
 | Home | Sort, direction | Random (default), most played, most O'd, rating, newest, ... |
-| Home | Only... | Favourite performers only, Watch later only, play count from/to |
+| Home | Only... | Favourite performers only, Queue only, play count from/to |
 | Home | Tags to include / exclude | Scenes with any / none of these |
 | Home | Weights, genders, match to watched | How Recommended picks scenes (as below) |
+| Queue | Queue scenes per page | Queue page (default 40) |
+| Queue | Recommended scenes | After the queue, past the divider: any number, 0 = none (default 12) |
+| Queue | Hide recommended | Only the queue (off by default; also a switch on the page) |
+| Queue | Weights, genders, match to watched | How the Queue's recommended scenes are picked (like Home's) |
 | Similar scenes | Weights | 0 to 5 per factor; defaults: performers 5, tags 4, studio 2, file name 2, O's 2, plays 1, rating 3, date 1, length 1. File name = keywords both file names share |
 | Similar scenes | Genders | Only these performers' genders count (empty = all) |
 | Similar scenes | Match to watched | 0, 25, 50 (default), 75 or 100%: at most that share of the list may be scenes already played |
@@ -46,7 +50,7 @@ remembered.
 
 - Home, Scenes (camera), Performers, Studios (director's chair), Tags as icon-over-label
   buttons; the bar is static and partly see-through. The pages, orientation and SFW sit on
-  the left; Browser, Cleanup, Stats, Tasks and the cog on the right.
+  the left; **Queue** (eye), Browser, Cleanup, Stats, Tasks and the cog on the right.
 - **Orientation** menu: each one shows scenes with its tags (Settings > Goon UI > General) and,
   with its box ticked, none of the other orientations' tags. With no tags and no tick it shows
   everything; All has no filter. Nothing is matched by tag name. It filters scenes wherever
@@ -85,7 +89,7 @@ Below it a tiny SFW switch.
 
 Mostly picture, with an ⓘ that opens the rest (tap on phones).
 
-- **Scene**: title + ⓘ (with Query), performers, duration; the badge on the picture shows plays (▶) left of the O count. ⋮ on hover (desktop): 5 stars and Watch later.
+- **Scene**: title + ⓘ (with Query), performers, duration; the badge on the picture shows plays (▶) left of the O count. ⋮ on hover (desktop): 5 stars and Add to Queue.
 - **Performer**: name + ⓘ, scene count · age. ⓘ: plays, O's, ethnicity, country, height,
   measurements, birthday, the 8 ratings, Query.
 - **Tag**: name + ⓘ, scene count. **Studio**: name + ⓘ, scenes · performers, Query.
@@ -114,7 +118,7 @@ a refresh or a new visit reshuffle them. Recommended scenes follow the orientati
 Player about 75% wide with the controls below the video (no preview strip; Stash's hover
 thumbnail and markers stay on the bar). Buttons: ±10 s, speed, previous / next, **Random**.
 Volume and speed are remembered. **← / →** skip 10 seconds (not while
-typing). Below: title, date, studio, length, size, resolution, stars, O's (click to add an O), plays, Watch later,
+typing). Below: title, date, studio, length, size, resolution, stars, O's (click to add an O), plays, **Queue** (adds / removes it),
 **Query**, the description (always shown), performers with photos, tags; then **File info**, closed until clicked,
 with Markers and Edit inside (Stash's own panels; Edit has an **Organized** tick) and
 **History** (every play and O, newest first, each with a ✕ to delete it); then 12 **similar scenes** (plays and O's beside the ⓘ) and **More**.
@@ -143,6 +147,19 @@ performer's Stash rating. Stored in the performer's custom fields `goon_rating_f
 
 Sticky's headers; the studio page adds **Query**.
 
+### Queue (`/queue`)
+
+The scenes you queued (Queue on the player page or Add to Queue in a card's ⋮ menu; the same
+list Watch later used) as Home-style cards with plays and O's; ✕ on a card takes it off. Sort
+pick (order added, title, release date, length, plays, O's, rating) with an ascending /
+descending button. After the last queue scene a divider, then recommended scenes like the
+queued ones (never ones already queued; **Hide recommended** switches them off).
+
+**Play now** plays the queue in the order shown, **Shuffle** in a random order; clicking a card
+plays from that scene on. Both carry on into the recommended scenes. The player fills the
+screen: **← / →** 10 seconds, click or **Space** pauses, **↑** next scene, **↓** previous,
+**Esc** back to the Queue page. A scene counts as played after 30 seconds of watching.
+
 ### Tasks (`/tasks`)
 
 Running (step, progress, elapsed, time left, ✕), Queued (✕), Completed (as long as Stash
@@ -166,7 +183,7 @@ Tabs (last one remembered; `/goonstats?tab=performers` opens one; Stash keeps it
   week / month / year (newest first), day × hour grid,
   30-day average, longest streaks, averages.
 - **Review**: scenes missing performers, tags or studio (with thumbnails, newest first);
-  tags, studios and performers missing images or details (most scenes first); every list has
+  tags, studios and performers missing images (most scenes first); every list has
   the arrow. Performers to organize: photos, a "by" pick (not organized, organized, %, scenes,
   plays, O's, name) and the arrow; links to Cleanup.
 - **Body Stats** (gender, ethnicity and age filters): biggest and smallest (height, weight,
@@ -183,7 +200,7 @@ Kept outside the plugin folder, so updates and reinstalls never touch it:
 ```
 /plugins/data/goon/goon-ui/options.json   the Goon UI settings
 /plugins/data/global/sfw.json             SFW on/off, shared by every Goon plugin and device
-/plugins/data/global/watch_later.txt      Watch later: one scene per line, "id | title"
+/plugins/data/global/watch_later.txt      the Queue: one scene per line, "id | title", in the order added
 /plugins/data/global/query_me.txt         Query buttons add "TYPE | TEXT" lines here
 ```
 
@@ -204,8 +221,8 @@ Shared files are written with a `.bak` copy and a `.tmp` + replace.
 goon-ui.yml                 plugin definition (no Stash settings)
 dist/goon-ui.js / .css      core: helpers, options, shared pieces, top-bar look
 dist/sections/              orientation, topbar, settings, tasks, ratings, cards, performer,
-                            similar, scene, home, insights (Stats), phonenav, phonedefaults,
+                            similar, scene, home, queue, insights (Stats), phonenav, phonedefaults,
                             bulkquery (Query in bulk Edit Performers)
 dist/base/                  Sticky's theme, renamed to gu-, with LICENSE-sticky
-scripts/backend.py          Stash entry point: options, sfw, watch later, query list
+scripts/backend.py          Stash entry point: options, sfw, queue, query list
 ```
