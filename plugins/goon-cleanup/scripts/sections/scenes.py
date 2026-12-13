@@ -4,7 +4,8 @@ Called by backend.py for mode "scenes.<action>".
 
   ping   health check
   log    add a line to the Cleanup log (common.LOG_FILE)   args: line
-  query  add "scene | text | ident" to /plugins/data/global/query_me.txt   args: text, ident, label
+  query_list   [search texts (lowercase)] of the scene lines in /plugins/data/global/query_me.txt
+  query_set    Query button: add / remove "scene | text"   args: text, on
 """
 import common
 
@@ -18,9 +19,8 @@ def handle(action, args, ctx):
             raise RuntimeError("Nothing to log")
         common.write_log("SCENES  " + line)
         return {"ok": True}
-    if action == "query":
-        r = common.add_query("scene", args.get("text") or "", args.get("ident") or "", args.get("label") or "")
-        if r["status"] != "exists":
-            common.write_log(f"SCENES  QUERY   {r['line']}")
-        return r
+    if action == "query_list":
+        return common.list_queries("scene")
+    if action == "query_set":
+        return common.query_set("scene", args.get("text") or "", str(args.get("on")).lower() in ("true", "1", "yes"), "SCENES")
     raise RuntimeError(f"Unknown scenes action: {action}")

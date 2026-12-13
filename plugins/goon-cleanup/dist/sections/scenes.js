@@ -203,11 +203,10 @@
   };
 
   // ----------------------------------------------------- query_me.txt --
-  // The Query button adds "scene | <text> | 86" to /plugins/data/global/query_me.txt (no duplicates).
+  // The Query button adds "scene | <text>" to /plugins/data/global/query_me.txt (no duplicates);
+  // "Queried ✓" takes the line off again.
   // Text: "Performer - Performer -- Title", else "Performer - Performer", else "Title",
   // else the filename broken apart into words.
-  S.QUERY_ID = "86";
-  S.QUERY_LABEL = "scene from cleanup review";
 
   const JUNK = new Set(["mp4", "mkv", "avi", "wmv", "mov", "webm", "m4v", "flv", "ts", "hd", "uhd", "fhd", "sd", "4k", "8k",
     "hevc", "x264", "x265", "h264", "h265", "av1", "xxx", "web", "dl", "webrip", "webdl", "hdr", "fps", "60fps", "30fps"]);
@@ -226,11 +225,12 @@
     if (perf && title) return `${perf} -- ${title}`;
     return perf || title || S.cleanFilename(scene.filename);
   };
-  // -> "added" | "updated" (identifier added to an existing line) | "exists"
-  S.addQuery = async function addQuery(scene) {
-    const r = await window.Cleanup.op("scenes.query", { text: S.queryText(scene), ident: S.QUERY_ID, label: S.QUERY_LABEL });
-    return r.status;
+  S.queryKey = (scene) => S.queryText(scene).split(/\s+/).filter(Boolean).join(" ").toLowerCase();
+  // -> Set of the lowercase texts listed
+  S.queryList = async function queryList() {
+    return new Set((await window.Cleanup.op("scenes.query_list", {})) || []);
   };
+  S.querySet = (scene, on) => window.Cleanup.op("scenes.query_set", { text: S.queryText(scene), on: on ? "true" : "false" });
 
   // the confirm text for deleting a scene
   S.deleteText = (scene) => `Delete "${scene.name}"${scene.size ? ` (${S.fmtSize(scene.size)})` : ""}? `

@@ -4,8 +4,8 @@
  * Same layout as Tags › Review: sidebar (search, quick views, Make default,
  * gender / age / rating / scenes / favorites / country / image filters, sort) + table
  * (image, name ⓘ, rating, scenes, O's, plays, age, gender M/F/T/N).
- * Row: Modify (side panel, performers-modify.js: fill / edit / merge / delete) and Query (pop-up:
- * Find scenes / Find new scenes / Update performer card -> query_me.txt; "Query (n)" when set).
+ * Row: Modify (side panel, performers-modify.js: fill / edit / merge / delete) and Query
+ * (adds "performer | Name" to query_me.txt; "Queried ✓" takes it off again).
  * All performers load at once; plays are added up from scenes in the background.
  * Classes start with cu-perf-.
  */
@@ -117,13 +117,7 @@
 
   const COLS = 10;
 
-  // the Query pop-up (shared, goon-cleanup.js): three tickboxes, each saves straight away
-  function QueryPopup({ p, ids, onChange, onClose }) {
-    return h(window.Cleanup.QueryPopup, { title: p.name, items: P.QUERY_IDS, ids,
-      onToggle: (q, on) => P.querySet(p.name, q, on), onChange: (newIds) => onChange(p, newIds), onClose });
-  }
-
-  function Row({ p, plays, onModify, qIds, onQuery }) {
+  function Row({ p, plays, onModify, qOn, onQuery }) {
     const { useState } = window.Cleanup.React;
     const [info, setInfo] = useState(false);
     const muted = (t) => h("span", { className: "cu-perf-muted" }, t);
@@ -144,10 +138,7 @@
       h("td", { className: "cu-perf-stars" }, P.fmtStars(p.rating)),
       h("td", { className: "cu-perf-actions" },
         h("button", { type: "button", className: "btn btn-sm btn-outline-info", onClick: () => onModify(p) }, "Modify"),
-        h("button", { type: "button", className: "btn btn-sm cu-perf-qbtn " + (qIds && qIds.length ? "btn-outline-info" : "btn-outline-secondary"),
-          title: qIds && qIds.length ? "In query_me.txt: " + P.QUERY_IDS.filter((q) => qIds.includes(q.id)).map((q) => q.title).join(", ") : "Add to query_me.txt",
-          onClick: () => onQuery(p) }, "Query",
-        h("span", { className: "cu-perf-qcount" }, qIds && qIds.length ? qIds.length : ""))));
+        h(window.Cleanup.QueryButton, { on: qOn, onToggle: (on) => onQuery(p, on) })));
     if (!info) return row;
     const link = (base, x) => h("a", { key: x.id, href: `/${base}/${x.id}`, target: "_blank", rel: "noreferrer" }, x.name);
     const join = (items) => items.reduce((acc, el, i) => (i ? acc.concat([", ", el]) : [el]), []);
@@ -194,8 +185,7 @@
     const rv = C.useReview("performer");
     const [note, setNote] = useState(null);
     const [modify, setModify] = useState(null);   // performer whose Modify panel is open
-    const [queries, setQueries] = useState(new Map());   // lowercase name -> identifiers in query_me.txt
-    const [queryFor, setQueryFor] = useState(null);      // performer whose Query pop-up is open
+    const [queries, setQueries] = useState(new Set());   // lowercase names listed in query_me.txt
     const touched = useRef(false);
 
     useEffect(() => {
@@ -260,8 +250,9 @@
       });
       setNote([`"${src.name}" merged into "${dest.name}".`].concat(result.warnings).join(" "));
     }
-    function afterQuery(qp, ids) {
-      setQueries((m) => { const n = new Map(m); if (ids.length) n.set(P.queryKey(qp.name), ids); else n.delete(P.queryKey(qp.name)); return n; });
+    async function toggleQuery(qp, on) {
+      await P.querySet(qp.name, on);
+      setQueries((m) => { const n = new Set(m); if (on) n.add(P.queryKey(qp.name)); else n.delete(P.queryKey(qp.name)); return n; });
     }
 
     function afterDelete(dp, warn) {
@@ -377,7 +368,7 @@
               h(Header, { label: "Ethnicity", k: "ethnicity", sort, setSort }),
               h(Header, { label: "Rating", k: "rating", sort, setSort }),
               h("th", null))),
-            h("tbody", null, rows.slice(0, shown).map((p) => h(Row, { key: p.id, p, plays, onModify: setModify, qIds: queries.get(P.queryKey(p.name)), onQuery: setQueryFor })))))
+            h("tbody", null, rows.slice(0, shown).map((p) => h(Row, { key: p.id, p, plays, onModify: setModify, qOn: queries.has(P.queryKey(p.name)), onQuery: toggleQuery })))))
           : h("div", { key: "none", className: "cu-perf-muted mt-3" }, "No performers match."),
         rows.length > shown ? h("button", { key: "more", type: "button", className: "btn btn-secondary w-100 my-3",
           onClick: () => setShown(shown + PAGE) }, `Show ${Math.min(PAGE, rows.length - shown)} more`) : null,
@@ -386,8 +377,6 @@
 
     return h("div", { className: "cu-perf-layout" }, side, h("div", { className: "cu-perf-main" }, main),
       modify && list && P.ModifyPanel ? h(P.ModifyPanel, { performer: modify, list, onClose: () => setModify(null),
-        onSaved: afterSave, onMerged: afterMerge, onDeleted: afterDelete }) : null,
-      queryFor ? h(QueryPopup, { p: queryFor, ids: queries.get(P.queryKey(queryFor.name)) || [], onChange: afterQuery,
-        onClose: () => setQueryFor(null) }) : null);
+        onSaved: afterSave, onMerged: afterMerge, onDeleted: afterDelete }) : null);
   };
 })();

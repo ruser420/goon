@@ -29,17 +29,8 @@
 .cu-pick-none { opacity: 0.6; font-size: 0.75rem; }
 .cu-pick-err { color: #ea868f; font-size: 0.8rem; }
 
-/* shared Query pop-up */
-.cu-qback { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 1060; display: flex; align-items: center; justify-content: center; }
-.cu-qbox { width: min(360px, 92vw); background: #1f2a32; color: #f5f8fa; border-radius: 8px; padding: 1rem; box-shadow: 0 8px 30px rgba(0,0,0,0.5); }
-.cu-qhead { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 0.6rem; }
-.cu-qrow { display: block; font-size: 1rem; margin: 0.35rem 0; cursor: pointer; }
-.cu-qmuted { opacity: 0.6; }
-.cu-qsmall { font-size: 0.75rem; margin-top: 0.6rem; }
-.cu-qerr { color: #ea868f; font-size: 0.85rem; margin-top: 0.3rem; }
-/* shared Query button: same size set or not; set = blue outline + small dim count */
-.cu-qbtn { min-width: 5rem; }
-.cu-qcount { display: inline-block; width: 0.7rem; margin-left: 0.2rem; font-size: 0.68rem; opacity: 0.7; vertical-align: super; line-height: 1; text-align: left; }
+/* shared Query button: same width set or not; set ("Queried ✓") = blue outline */
+.cu-qbtn { min-width: 6rem; }
 
 /* "Needs review" tickbox (Modify panels) */
 .cu-review-tick { margin: 0.2rem 0 0.4rem; font-size: 0.9rem; }
@@ -75,3 +66,12 @@
   .cleanup-page .cu-set-row { grid-template-columns: 1fr; gap: 0.2rem; }
   .cleanup-page .cu-set-under { margin-left: 0; }
 }
+
+/* Review lists never make the page wider than the window: long names / file names wrap, and if
+   the table is still too wide only the list scrolls sideways, with its buttons (Modify, Query...)
+   pinned to the right edge so they are always in view. */
+.cleanup-page .cu-scenes-main, .cleanup-page .cu-perf-main, .cleanup-page .cu-studio-main, .cleanup-page .cu-tags-main { overflow-x: auto; }
+.cleanup-page td.cu-scenes-namecell, .cleanup-page td.cu-perf-namecell, .cleanup-page td.cu-studio-namecell, .cleanup-page td.cu-tags-namecell {
+  min-width: 9rem; overflow-wrap: anywhere; word-break: break-word; }
+.cleanup-page td.cu-scenes-actions, .cleanup-page td.cu-perf-actions, .cleanup-page td.cu-studio-actions, .cleanup-page td.cu-tags-actions {
+  position: sticky; right: 0; background: #202b33; z-index: 1; }

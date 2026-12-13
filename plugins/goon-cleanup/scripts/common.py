@@ -29,8 +29,7 @@ def version():
         return m.group(1).strip("\"'") if m else "?"
     except OSError:
         return "?"
-QUERY_HEADER = "# query_me.txt - one search per line:  TYPE | SEARCH TEXT | IDENTIFIERS"
-QUERY_KEY_TITLE = "# KEY (Sort chronologically when adding new identifier)"
+QUERY_HEADER = "# query_me.txt - one search per line:  TYPE | SEARCH TEXT"
 
 
 def log(level, message):
@@ -82,34 +81,35 @@ class Context:
 
 
 # ------------------------------------------------------------ query_me.txt --
-#   # query_me.txt - one search per line:  TYPE | SEARCH TEXT | IDENTIFIERS
-#   # KEY (Sort chronologically when adding new identifier)
-#   # 86 - scene from cleanup review
+#   # query_me.txt - one search per line:  TYPE | SEARCH TEXT
 #
-#   scene | Jane Doe -- Example Title | 86
-# The "#" lines at the top (header + KEY) are the user's: kept exactly as they are, never added to.
-# New identifiers go in the KEY by hand, once. Cleanup only adds / removes the search lines.
-# One line per TYPE + SEARCH TEXT (case ignored); identifiers on a line stay in number order.
+#   performer | Jane Doe
+#   scene | Jane Doe -- Example Title
+# The "#" lines at the top are the user's: kept exactly as they are, never added to.
+# One line per TYPE + SEARCH TEXT (case ignored). No identifiers any more: new lines are
+# "TYPE | TEXT"; an older line's " | 60 - 62" is ignored, kept as it is, and goes with the line
+# when the line is removed. Lines only change when the user clicks Query.
 
 
 def _read_query_file(path):
+    """-> (head lines, entries [kind or None, text, raw line])"""
     head, entries = [], []
     if not os.path.exists(path):
         return head, entries
     with open(path, encoding="utf-8") as f:
         for raw in f:
-            line = raw.rstrip("\n").strip()
+            raw = raw.rstrip("\n")
+            line = raw.strip()
             if not line:
                 continue
             if line.startswith("#"):
-                head.append(raw.rstrip("\n"))      # kept exactly
+                head.append(raw)                   # kept exactly
                 continue
             parts = [p.strip() for p in line.split("|")]
             if len(parts) >= 2 and parts[0] and parts[1]:
-                ids = [i.strip() for i in (parts[2] if len(parts) > 2 else "").split("-") if i.strip()]
-                entries.append([parts[0], parts[1], ids])
+                entries.append([parts[0].lower(), parts[1], line])
             else:
-                entries.append([None, line, []])  # a line in another format: kept as it is
+                entries.append([None, line, line])  # a line in another format: kept as it is
     return head, entries
 
 
@@ -120,10 +120,9 @@ def _clean(kind, text):
 
 
 def _write_query_file(path, head, entries):
-    out = list(head) if head else [QUERY_HEADER, QUERY_KEY_TITLE]   # a brand-new file gets the header only
+    out = list(head) if head else [QUERY_HEADER]   # a brand-new file gets the header only
     out.append("")
-    for k, t, ids in entries:
-        out.append(t if k is None else f"{k} | {t} | {' - '.join(ids)}")
+    out.extend(e[2] for e in entries)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     if os.path.exists(path):                     # previous version kept as .bak (same as Goon Browser)
         with open(path, encoding="utf-8") as f, open(path + ".bak", "w", encoding="utf-8") as b:
@@ -136,60 +135,58 @@ def _write_query_file(path, head, entries):
 
 def _find(entries, kind, text):
     for e in entries:
-        if e[0] and e[0].lower() == kind and e[1].lower() == text.lower():
+        if e[0] and e[0] == kind and e[1].lower() == text.lower():
             return e
     return None
 
 
-def add_query(kind, text, ident, label=None, path=None):
-    """Add one search to query_me.txt (label is ignored - the KEY is kept by hand).
-    -> {"status": "added" | "updated" | "exists", "line": ...}"""
+def add_query(kind, text, path=None):
+    """Add "kind | text" to query_me.txt. -> {"status": "added" | "exists", "line": ...}"""
     path = path or QUERY_FILE
     kind, text = _clean(kind, text)
-    ident = str(ident).strip()
-    if not kind or not text or not ident.isdigit():
+    if not kind or not text:
         raise RuntimeError("Nothing to add to query_me.txt")
     head, entries = _read_query_file(path)
-    status, hit = "added", _find(entries, kind, text)
-    if hit is None:
-        hit = [kind, text, [ident]]
-        entries.append(hit)
-    elif ident in hit[2]:
-        status = "exists"
-    else:
-        hit[2].append(ident)
-        hit[2].sort(key=lambda i: int(i) if i.isdigit() else 0)
-        status = "updated"
-    if status != "exists":
-        _write_query_file(path, head, entries)
-    return {"status": status, "line": f"{hit[0]} | {hit[1]} | {' - '.join(hit[2])}"}
+    hit = _find(entries, kind, text)
+    if hit is not None:
+        return {"status": "exists", "line": hit[2]}
+    line = f"{kind} | {text}"
+    entries.append([kind, text, line])
+    _write_query_file(path, head, entries)
+    return {"status": "added", "line": line}
 
 
-def remove_query(kind, text, ident, path=None):
-    """Take one identifier off a line; a line with none left is removed.
-    -> {"status": "removed" | "line removed" | "missing", "line": ...}"""
+def remove_query(kind, text, path=None):
+    """Remove the "kind | text" line (whatever follows on it). -> {"status": "removed" | "missing", "line": ...}"""
     path = path or QUERY_FILE
     kind, text = _clean(kind, text)
-    ident = str(ident).strip()
     head, entries = _read_query_file(path)
     hit = _find(entries, kind, text)
-    if hit is None or ident not in hit[2]:
+    if hit is None:
         return {"status": "missing", "line": ""}
-    hit[2].remove(ident)
-    line = f"{hit[0]} | {hit[1]} | {' - '.join(hit[2])}"
-    status = "removed"
-    if not hit[2]:
-        entries.remove(hit)
-        status = "line removed"
+    entries.remove(hit)
     _write_query_file(path, head, entries)
-    return {"status": status, "line": line}
+    return {"status": "removed", "line": hit[2]}
 
 
 def list_queries(kind, path=None):
-    """{ search text (lowercase): [identifiers] } for one type."""
+    """The search texts (lowercase) listed for one type."""
     kind = str(kind).strip().lower()
     _, entries = _read_query_file(path or QUERY_FILE)
-    return {t.lower(): ids for k, t, ids in entries if k and k.lower() == kind}
+    return sorted({t.lower() for k, t, _ in entries if k == kind})
+
+
+def query_set(kind, text, on, section):
+    """Query button: on -> add the line, off -> remove it. Logged. -> {status, line, on}"""
+    if on:
+        r = add_query(kind, text)
+        if r["status"] == "added":
+            write_log(f"{section}  QUERY+  {r['line']}")
+    else:
+        r = remove_query(kind, text)
+        if r["status"] == "removed":
+            write_log(f"{section}  QUERY-  {r['line']}")
+    return dict(r, on=bool(on))
 
 
 # ------------------------------------------------------- Coverart history --

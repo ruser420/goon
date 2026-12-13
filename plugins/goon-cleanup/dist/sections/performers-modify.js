@@ -27,6 +27,7 @@
         onClick: () => onChange(value != null && Math.round(value / 20) === n ? null : n * 20) }, n <= lit ? "★" : "☆")),
       h("span", { className: "cu-perf-muted cu-perf-small" }, value == null ? " unrated" : ""));
   }
+  P.StarPicker = StarPicker;   // also on Performers › Coverart cards
   const ADD = "__add__";
 
   // dropdown of the values in use + "Add new…" (shows a text box)

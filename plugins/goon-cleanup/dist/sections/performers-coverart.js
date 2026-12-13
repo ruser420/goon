@@ -103,7 +103,7 @@
 
   // ------------------------------------------------------------ card --
 
-  function Card({ p, hasHistory, onModify, onUndo }) {
+  function Card({ p, hasHistory, onModify, onUndo, onRate }) {
     const { useState } = window.Cleanup.React;
     const [info, setInfo] = useState(false);
     const muted = (t) => h("span", { className: "cu-perf-muted" }, t);
@@ -116,6 +116,7 @@
           h("a", { href: "/performers/" + p.id, target: "_blank", rel: "noreferrer", className: "cu-perf-name" }, p.name),
           p.favorite ? h("span", { className: "cu-perf-fav", title: "Favorite" }, " ★") : null,
           h("button", { type: "button", className: "cu-perf-info" + (info ? " active" : ""), title: "Details", onClick: () => setInfo(!info) }, "ⓘ")),
+        h("div", { className: "cu-cov-rate", title: "Rating - saved as soon as you click" }, h(P.StarPicker, { value: p.rating, onChange: (r) => onRate(p, r) })),
         h("div", { className: "cu-cov-cardfoot" },
           h("span", { className: "cu-perf-muted cu-perf-small" }, plural(p.scenes, "scene")),
           h("button", { type: "button", className: "btn btn-sm btn-outline-info", onClick: () => onModify(p) }, "Modify")),
@@ -185,6 +186,14 @@
     const rows = useMemo(() => (list ? sortRows(list.filter((p) => inView(view, p) && passFilters(p, f) && matches(p, q)), sort[0], sort[1], plays) : []),
       [list, view, f, q, sort, plays]);
     useEffect(() => { setShown(PAGE); }, [view, f, q, sort]);
+
+    // a star on a card: saved in Stash straight away
+    async function rate(p, r) {
+      try {
+        await C.gql("mutation($i: PerformerUpdateInput!) { performerUpdate(input: $i) { id } }", { i: { id: p.id, rating100: r } });
+        setList((l) => l.map((x) => (x.id === p.id ? Object.assign({}, x, { rating: r }) : x)));
+      } catch (e) { setNote({ text: `Couldn't save the rating for "${p.name}": ${e.message}`, undo: null }); }
+    }
 
     function afterSave(np, warn, pick) {
       setModify(null); setUndoPick(null);
@@ -265,7 +274,7 @@
         note ? h("div", { key: "note", className: "alert alert-info py-1 cu-cov-note" }, note.text,
           note.undo ? h("button", { type: "button", className: "btn btn-sm btn-outline-light ml-2", onClick: () => undo(note.undo) }, "↶ Undo") : null) : null,
         rows.length ? h("div", { key: "grid", className: "cu-cov-cards" }, rows.slice(0, shown).map((p) => h(Card, { key: p.id, p,
-          hasHistory: histIds.has(p.id), onModify: setModify, onUndo: undo })))
+          hasHistory: histIds.has(p.id), onModify: setModify, onUndo: undo, onRate: rate })))
           : h("div", { key: "none", className: "cu-perf-muted mt-3" }, "No performers match."),
         rows.length > shown ? h("button", { key: "more", type: "button", className: "btn btn-secondary w-100 my-3",
           onClick: () => setShown(shown + PAGE) }, `Show ${Math.min(PAGE, rows.length - shown)} more`) : null,

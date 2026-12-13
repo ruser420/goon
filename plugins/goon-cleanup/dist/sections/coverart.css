@@ -15,6 +15,9 @@
 .cleanup-page .cu-cov-cardname .cu-perf-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cleanup-page .cu-cov-cardfoot { display: flex; justify-content: space-between; align-items: center; margin-top: 0.3rem; }
 .cleanup-page .cu-cov-cardfoot .btn { padding: 0.1rem 0.5rem; font-size: 0.78rem; }
+.cleanup-page .cu-cov-rate { margin-top: 0.15rem; }
+.cleanup-page .cu-cov-rate .cu-perf-star { font-size: 1.05rem; padding: 0 0.05rem; }
+.cleanup-page .cu-cov-rate .cu-perf-small { font-size: 0.72rem; margin-left: 0.25rem; }
 .cleanup-page .cu-cov-info { margin-top: 0.45rem; background: rgba(255,255,255,0.05); border-radius: 6px; padding: 0.45rem 0.55rem;
   font-size: 0.78rem; display: flex; flex-direction: column; gap: 0.15rem; word-break: break-word; }
 .cleanup-page .cu-cov-info .btn { font-size: 0.75rem; padding: 0.1rem 0.4rem; }

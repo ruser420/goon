@@ -3,7 +3,7 @@
  *
  * Same layout as the other Review pages: sidebar (search, quick views with ▲/▼, Make default,
  * rating / scenes / parent / image filters, sort) + table (logo, name ⓘ, parent, scenes, plays,
- * O's, rating) with Modify (side panel, studios-modify.js) and Query (pop-up -> query_me.txt).
+ * O's, rating) with Modify (side panel, studios-modify.js) and Query (adds / removes "studio | Name" in query_me.txt).
  * All studios load at once; plays are added up from scenes in the background.
  * Classes start with cu-studio-.
  */
@@ -98,13 +98,12 @@
   }
 
   const COLS = 8;
-  function Row({ s, plays, onModify, qIds, onQuery, onOpen }) {
+  function Row({ s, plays, onModify, qOn, onQuery, onOpen }) {
     const { useState } = window.Cleanup.React;
     const [info, setInfo] = useState(false);
     const muted = (t) => h("span", { className: "cu-studio-muted" }, t);
     const link = (base, x) => h("a", { key: x.id, href: `/${base}/${x.id}`, target: "_blank", rel: "noreferrer" }, x.name);
     const join = (items) => items.reduce((acc, el, i) => (i ? acc.concat([", ", el]) : [el]), []);
-    const setQ = qIds && qIds.length;
     const row = h("tr", null,
       h("td", null, h(Logo, { s })),
       h("td", { className: "cu-studio-namecell" },
@@ -118,9 +117,7 @@
       h("td", { className: "cu-studio-stars" }, S.fmtStars(s.rating)),
       h("td", { className: "cu-studio-actions" },
         h("button", { type: "button", className: "btn btn-sm btn-outline-info", onClick: () => onModify(s) }, "Modify"),
-        h("button", { type: "button", className: "btn btn-sm cu-qbtn " + (setQ ? "btn-outline-info" : "btn-outline-secondary"),
-          title: setQ ? "In query_me.txt: " + S.QUERY_IDS.filter((q) => qIds.includes(q.id)).map((q) => q.title).join(", ") : "Add to query_me.txt",
-          onClick: () => onQuery(s) }, "Query", h("span", { className: "cu-qcount" }, setQ ? qIds.length : ""))));
+        h(window.Cleanup.QueryButton, { on: qOn, onToggle: (on) => onQuery(s, on) })));
     if (!info) return row;
     return h(window.Cleanup.React.Fragment, null, row, h("tr", { className: "cu-studio-inforow" },
       h("td", { colSpan: COLS },
@@ -163,8 +160,7 @@
     const rv = C.useReview("studio");
     const [note, setNote] = useState(null);
     const [modify, setModify] = useState(null);
-    const [queries, setQueries] = useState(new Map());
-    const [queryFor, setQueryFor] = useState(null);
+    const [queries, setQueries] = useState(new Set());   // lowercase names listed in query_me.txt
     const touched = useRef(false);
 
     useEffect(() => {
@@ -244,8 +240,9 @@
       reload();
       setNote(`"${st.name}" deleted.` + (warn ? " " + warn : ""));
     }
-    function afterQuery(st, ids) {
-      setQueries((m) => { const n = new Map(m); if (ids.length) n.set(S.queryKey(st.name), ids); else n.delete(S.queryKey(st.name)); return n; });
+    async function toggleQuery(st, on) {
+      await S.querySet(st.name, on);
+      setQueries((m) => { const n = new Set(m); if (on) n.add(S.queryKey(st.name)); else n.delete(S.queryKey(st.name)); return n; });
     }
 
     // ------------------------------------------------------- sidebar --
@@ -320,7 +317,7 @@
               h(Header, { label: "Rating", k: "rating", sort, setSort }),
               h("th", null))),
             h("tbody", null, rows.slice(0, shown).map((s) => h(Row, { key: s.id, s, plays, onModify: setModify,
-              qIds: queries.get(S.queryKey(s.name)), onQuery: setQueryFor })))))
+              qOn: queries.has(S.queryKey(s.name)), onQuery: toggleQuery })))))
           : h("div", { key: "none", className: "cu-studio-muted mt-3" }, "No studios match."),
         rows.length > shown ? h("button", { key: "more", type: "button", className: "btn btn-secondary w-100 my-3",
           onClick: () => setShown(shown + PAGE) }, `Show ${Math.min(PAGE, rows.length - shown)} more`) : null,
@@ -329,9 +326,6 @@
 
     return h("div", { className: "cu-studio-layout" }, side, h("div", { className: "cu-studio-main" }, main),
       modify && list && S.ModifyPanel ? h(S.ModifyPanel, { studio: modify, list, onClose: () => setModify(null),
-        onSaved: afterSave, onMerged: afterMerge, onDeleted: afterDelete }) : null,
-      queryFor ? h(C.QueryPopup, { title: queryFor.name, items: S.QUERY_IDS, ids: queries.get(S.queryKey(queryFor.name)) || [],
-        onToggle: (qi, on) => S.querySet(queryFor.name, qi, on), onChange: (ids) => afterQuery(queryFor, ids),
-        onClose: () => setQueryFor(null) }) : null);
+        onSaved: afterSave, onMerged: afterMerge, onDeleted: afterDelete }) : null);
   };
 })();

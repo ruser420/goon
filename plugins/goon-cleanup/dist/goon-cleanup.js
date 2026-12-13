@@ -181,32 +181,21 @@
         err ? h("div", { className: "cu-pick-err" }, err) : null) : null);
   }
 
-  // ------------------------------------------------------ Query pop-up --
-  // Tickboxes for query_me.txt identifiers; each tick saves straight away.
-  //   h(Cleanup.QueryPopup, { title, items: [{ id, title }], ids: [on ids],
-  //                           onToggle(item, on) -> Promise<new ids>, onChange(ids), onClose })
-  function QueryPopup({ title, items, ids, onToggle, onChange, onClose }) {
-    const [busy, setBusy] = useState(null);
+  // ------------------------------------------------------ Query button --
+  // One button per row: "Query" adds "TYPE | NAME" to query_me.txt, "Queried ✓" takes it off again.
+  //   h(Cleanup.QueryButton, { on, onToggle: (on) -> Promise })
+  function QueryButton({ on, onToggle, disabled }) {
+    const [busy, setBusy] = useState(false);
     const [err, setErr] = useState(null);
-    useEffect(() => {
-      const esc = (e) => { if (e.key === "Escape") onClose(); };
-      window.addEventListener("keydown", esc);
-      return () => window.removeEventListener("keydown", esc);
-    }, [onClose]);
-    async function toggle(item, on) {
-      setBusy(item.id); setErr(null);
-      try { onChange(await onToggle(item, on)); } catch (e) { setErr(e.message); }
-      setBusy(null);
+    async function click() {
+      setBusy(true); setErr(null);
+      try { await onToggle(!on); } catch (e) { setErr(e.message); }
+      setBusy(false);
     }
-    return h("div", { className: "cu-qback", onClick: onClose },
-      h("div", { className: "cu-qbox", onClick: (e) => e.stopPropagation() },
-        h("div", { className: "cu-qhead" }, h("strong", null, title),
-          h("button", { type: "button", className: "btn btn-sm btn-secondary", onClick: onClose }, "Close")),
-        items.map((q) => h("label", { key: q.id, className: "cu-qrow" },
-          h("input", { type: "checkbox", checked: ids.includes(q.id), disabled: !!busy, onChange: (e) => toggle(q, e.target.checked) }),
-          " " + q.title, busy === q.id ? h("span", { className: "cu-qmuted" }, " saving…") : null)),
-        err ? h("div", { className: "cu-qerr" }, err) : null,
-        h("div", { className: "cu-qmuted cu-qsmall" }, "Saved to query_me.txt for Goon Browser.")));
+    return h("button", { type: "button", disabled: busy || disabled,
+      className: "btn btn-sm cu-qbtn " + (err ? "btn-outline-danger" : on ? "btn-outline-info" : "btn-outline-secondary"),
+      title: err || (on ? "In query_me.txt (for Goon Browser) - click to take it off" : "Add to query_me.txt (for Goon Browser)"),
+      onClick: click }, busy ? "Saving…" : err ? "Failed" : on ? "Queried ✓" : "Query");
   }
 
   // --------------------------------------------- saved page defaults --
@@ -416,7 +405,7 @@
     HoverImg,
     PLUGIN_ID, BASE, React, h,
     gql, op, getConfig, setConfig, navigate, usePath, Link, UnderConstruction, ErrorBoundary,
-    NamePicker, searchNames, createTag, QueryPopup,
+    NamePicker, searchNames, createTag, QueryButton,
     getSettings, SETTINGS_DEFAULTS, readDefault, saveDefault, sameState, useReview, ReviewTick, reviewKey, reviewLoad, reviewSet,
   };
 
