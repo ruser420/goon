@@ -156,33 +156,29 @@
   const FULL_CAP = 5000;   // a whole list stops here, so a huge library stays quick
 
   // Ticks in a whole-list window (Review only): pick rows, then add them to query_me.txt.
-  const QUERY_IDS = { performer: [["60", "Find scenes"], ["61", "Find new scenes"], ["62", "Update card"]],
-    studio: [["70", "Find scenes"], ["71", "Find new scenes"], ["72", "Update card"]], scene: [["80", "Lookup"]] };
   function usePick() {
     const [sel, setSel] = React.useState(() => new Set());
     const toggle = (k) => setSel((cur) => { const n = new Set(cur); n.has(k) ? n.delete(k) : n.add(k); return n; });
     return { sel, setSel, toggle };
   }
   function QueryBar(props) {
-    const kind = props.kind, opts = QUERY_IDS[kind];
-    const [ids, setIds] = React.useState(() => new Set([opts[0][0]]));
+    const kind = props.kind;
     const [busy, setBusy] = React.useState(false);
     const texts = props.rows.filter((r) => props.pick.sel.has(r.key)).map((r) => r.text).filter(Boolean);
     const allOn = props.rows.length && props.rows.every((r) => props.pick.sel.has(r.key));
     const add = () => {
       setBusy(true);
-      G.op("query.addMany", { kind, texts, idents: Array.from(ids) })
-        .then((r) => { G.alertLine(`Query: ${r.count} added (${Array.from(ids).join(", ")})`); props.pick.setSel(new Set()); })
+      G.op("query.addMany", { kind, texts })
+        .then((r) => { G.alertLine(`Query: ${r.added} of ${r.count} added`); props.pick.setSel(new Set()); })
         .catch((e) => G.alertLine("Query: couldn't add - " + e.message)).finally(() => setBusy(false));
     };
     return h("div", { className: "gu-in-qbar" },
       h("label", { className: "gu-in-qall" }, h("input", { type: "checkbox", checked: !!allOn,
         onChange: () => props.pick.setSel(allOn ? new Set() : new Set(props.rows.map((r) => r.key))) }), " All"),
-      opts.map(([k, l]) => h("label", { key: k, className: "gu-in-qid" }, h("input", { type: "checkbox", checked: ids.has(k),
-        onChange: () => setIds((cur) => { const n = new Set(cur); n.has(k) ? n.delete(k) : n.add(k); return n; }) }), " " + l + " ", h("span", { className: "gu-muted" }, k))),
-      h("button", { type: "button", className: "btn btn-primary btn-sm", disabled: busy || !texts.length || !ids.size, onClick: add },
+      h("button", { type: "button", className: "btn btn-primary btn-sm", disabled: busy || !texts.length, onClick: add },
         texts.length ? `Add ${texts.length} to query` : "Add to query"));
   }
+
   // A ranked list: rows [label (node), value text, href, bar value]. Shows 5 until expanded.
   // Most / least first button (most first by default).
   function DirBtn(props) {

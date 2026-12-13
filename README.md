@@ -36,38 +36,26 @@ touch it (paths inside the Stash container):
 
 ## query_me.txt - the shared search list
 
-`/plugins/data/global/query_me.txt` collects searches to run later. Goon Cleanup's Query
-buttons add lines; Goon Browser searches from it and has an editor for it.
+`/plugins/data/global/query_me.txt` collects searches to run later. Goon Cleanup's and Goon UI's
+Query buttons add lines; Goon Browser searches from it and has an editor for it.
 
 ```
-# query_me.txt - one search per line:  TYPE | SEARCH TEXT | IDENTIFIERS
-# KEY (Sort chronologically when adding new identifier)
-# 60 - performer find scenes
-# 70 - studio find scenes
-# 80 - scene lookup
-# 86 - scene from cleanup review
+# query_me.txt - one search per line:  TYPE | SEARCH TEXT
 
-performer | Jane Doe | 60
-studio | example-studio.com | 70 - 72
-scene | Jane Doe - Mary Roe -- Example Title | 86
+performer | Jane Doe
+studio | example-studio.com
+scene | Jane Doe - Mary Roe -- Example Title
 ```
 
 - **TYPE**: lowercase (`performer`, `studio`, `scene`, ...).
 - **SEARCH TEXT**: what to search for.
-- **IDENTIFIERS**: numbers joined with ` - `, in number order; each says why the line is there.
-- One line per TYPE + SEARCH TEXT (case ignored). Adding the same search again with another
-  identifier adds the number to the existing line.
-- The `#` lines at the top (header + KEY) belong to you: plugins never change or add to them.
-  When a new identifier is used, add its KEY line by hand, once.
+- One line per TYPE + SEARCH TEXT (case ignored). **Query** adds the line; **Queried ✓** takes
+  it off again.
+- No identifiers any more (2026-12-13). Older lines that still end in ` | 60 - 62` are read
+  as TYPE | SEARCH TEXT, left as they are, and the numbers go with the line when it is removed.
+- The `#` lines at the top belong to you: plugins never change or add to them.
 - Plugins only add lines when you click a button, never on their own. Every write keeps the
   previous version as `query_me.txt.bak`.
-
-| Identifiers | Used by | Meaning |
-|---|---|---|
-| 60, 61, 62 | Goon Cleanup (Performers), Goon UI | find scenes, find new scenes, update performer card |
-| 70, 71, 72 | Goon Cleanup (Studios), Goon UI | find scenes, find new scenes, update studio card |
-| 80 | Goon UI (Scenes) | scene lookup |
-| 86 | Goon Cleanup (Scenes) | scene from cleanup review |
 
 ## review_me.txt - the "needs review" list
 

@@ -85,10 +85,10 @@ Below it a tiny SFW switch.
 
 Mostly picture, with an ⓘ that opens the rest (tap on phones).
 
-- **Scene**: title + ⓘ (with Query, 80), performers, duration; the badge on the picture shows plays (▶) left of the O count. ⋮ on hover (desktop): 5 stars and Watch later.
+- **Scene**: title + ⓘ (with Query), performers, duration; the badge on the picture shows plays (▶) left of the O count. ⋮ on hover (desktop): 5 stars and Watch later.
 - **Performer**: name + ⓘ, scene count · age. ⓘ: plays, O's, ethnicity, country, height,
-  measurements, birthday, the 8 ratings, Query (60-62).
-- **Tag**: name + ⓘ, scene count. **Studio**: name + ⓘ, scenes · performers, Query (70-72).
+  measurements, birthday, the 8 ratings, Query.
+- **Tag**: name + ⓘ, scene count. **Studio**: name + ⓘ, scenes · performers, Query.
 - Gallery, image, group and marker cards are Sticky's.
 
 ### Lists
@@ -96,10 +96,9 @@ Mostly picture, with an ⓘ that opens the rest (tap on phones).
 Sticky's layout. The results line shows total length and size ("94 scenes · 39h 18m ·
 27.9 GiB"); on Performers a **Stats** button opens Stats > Performers.
 
-On Performers, Stash's bulk **Edit** dialog has a **Query** row next to Favorite: tick Find
-scenes (60), Find new scenes (61) and/or Update card (62), and on **Apply** every selected
-performer is added to `query_me.txt` with them. Only performers selected on the current page
-count.
+On Performers, Stash's bulk **Edit** dialog has an **Add to query** tick next to Favorite: with
+it on, **Apply** adds every selected performer to `query_me.txt`. Only performers selected on the
+current page count.
 
 ### Home
 
@@ -116,14 +115,14 @@ Player about 75% wide with the controls below the video (no preview strip; Stash
 thumbnail and markers stay on the bar). Buttons: ±10 s, speed, previous / next, **Random**.
 Volume and speed are remembered. **← / →** skip 10 seconds (not while
 typing). Below: title, date, studio, length, size, resolution, stars, O's (click to add an O), plays, Watch later,
-**Query** (80 lookup), the description (always shown), performers with photos, tags; then **File info**, closed until clicked,
+**Query**, the description (always shown), performers with photos, tags; then **File info**, closed until clicked,
 with Markers and Edit inside (Stash's own panels; Edit has an **Organized** tick) and
 **History** (every play and O, newest first, each with a ✕ to delete it); then 12 **similar scenes** (plays and O's beside the ⓘ) and **More**.
 
 ### Performer page
 
 Photo; name, ⌄ (details), ♥, links (a small menu); 5 stars (locked once a category is rated); **Ratings**
-(the ratings card); 💧 O's; **Query** (60-62); aliases; hours watched · "#N of rated
+(the ratings card); 💧 O's; **Query**; aliases; hours watched · "#N of rated
 performers" (by rating, then O's, then plays) · last watched; gender, age, country,
 ethnicity, career, tags, top tags (the tags most of their scenes carry), StashDB link, top studio, organized %, content. Edit, Auto tag,
 Merge, Submit to Stash-Box and Delete press Stash's own buttons (Edit shows Stash's form).
@@ -142,7 +141,7 @@ performer's Stash rating. Stored in the performer's custom fields `goon_rating_f
 
 ### Studio and tag pages
 
-Sticky's headers; the studio page adds **Query** (70-72).
+Sticky's headers; the studio page adds **Query**.
 
 ### Tasks (`/tasks`)
 
@@ -155,8 +154,7 @@ Opens at once from the copy saved in this browser at the last visit, then reads 
 again behind it ("Updating…", then "Up to date"); **Refresh** reads it again by hand.
 Every list shows its top 10; a card's title (›) opens the whole list in a window over the page
 (Esc or ✕ closes it) and reads the library fresh. In **Review** those windows have ticks: pick
-scenes (80), performers (60-62) or studios (70-72) and **Add to query** writes them to
-`query_me.txt`.
+scenes, performers or studios and **Add to query** writes them to `query_me.txt`.
 Tabs (last one remembered; `/goonstats?tab=performers` opens one; Stash keeps its own `/stats`):
 - **Library**: counts, size, length, % organized; Scenes, Performers, Studios and Tags lists,
   each with a "by" pick (scene count, duration, size, plays, O's...) and a Most / Least first
@@ -186,7 +184,7 @@ Kept outside the plugin folder, so updates and reinstalls never touch it:
 /plugins/data/goon/goon-ui/options.json   the Goon UI settings
 /plugins/data/global/sfw.json             SFW on/off, shared by every Goon plugin and device
 /plugins/data/global/watch_later.txt      Watch later: one scene per line, "id | title"
-/plugins/data/global/query_me.txt         Query buttons add lines here (60-62, 70-72, 80)
+/plugins/data/global/query_me.txt         Query buttons add "TYPE | TEXT" lines here
 ```
 
 The query list format is in the [repo README](../../README.md#query_metxt---the-shared-search-list).
