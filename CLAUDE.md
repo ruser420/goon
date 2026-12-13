@@ -150,8 +150,8 @@ User's choice, 2026-12-10. Goon Browser is the reference (`dist/goon-browser.js`
   Exception (user's choice, 2026-12-12): Goon UI has no page of its own, so its settings are a
   "Goon UI" tab in Stash's Settings (between Interface and Security), same tab look inside.
   Goon Cleanup's settings moved there too (user's choice, 2026-12-13): a "Goon Cleanup" tab right
-  after Goon UI's (after Interface without Goon UI), opened by Cleanup's cog; Goon Browser's tab,
-  if it gets one, goes right after Goon Cleanup's. Order: Interface, Goon UI, Goon Cleanup, Goon
+  after Goon UI's (after Interface without Goon UI), opened by Cleanup's cog; Goon Browser's tab
+  (2026-12-13) goes right after Goon Cleanup's, opened by the Browser sidebar's cog. Order: Interface, Goon UI, Goon Cleanup, Goon
   Browser, Security. Each adds a `div.nav-item > a.nav-link#configuration-tabs-tab-goon-<name>`
   and shows its panel at `/settings?tab=interface#goon-<name>`.
 - Tabs across the top, first tab **General**, others per topic (Browser: General, Sites).
@@ -183,4 +183,5 @@ plugin isn't installed, the caller logs a warning and carries on.
 | Caller | Calls | Args | Answer used |
 |---|---|---|---|
 | Goon Browser (Finish Import, "Rename on download") | `goon-cleanup` `files.move` | `{ids: [sceneId], kind: "download"}` | `results[].ok/to/error`, `notMoved[].status/message` |
+| Goon Browser (page, Orientation boxes = "Goon UI's presets") | `goon-ui` `options.get` | `{}` | `orientationTags.straight/gay/trans` (tag ids) |
 

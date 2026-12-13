@@ -20,8 +20,8 @@ source. Paths below are **inside the Stash container**.
 
 ## Settings
 
-Nothing in Stash's plugin settings: every setting is in the Browser's own **Options**
-(the cog at the bottom of the sidebar), saved as soon as you change it.
+Stash **Settings > Goon Browser** (a tab after Goon UI's and Goon Cleanup's; the cog at the bottom of the
+Browser sidebar opens it). Nothing is in Stash's Plugins settings. Every change saves at once.
 
 | Setting | What it does |
 |---|---|
@@ -30,7 +30,7 @@ Nothing in Stash's plugin settings: every setting is in the Browser's own **Opti
 | Details loaded at once | how many result cards fill in performers/tags at the same time (1-10, default 4) |
 | Mark as organized | on = downloaded scenes are marked organized (default on) |
 | Rename on download | on = after the import, the file is moved and renamed with Goon Cleanup's Files settings (its folder and file-name patterns). Needs Goon Cleanup. Default on |
-| Default tags | tick boxes on every result card (default: none) |
+| Orientation boxes | Straight / Gay / Trans: the tags each box in the sidebar's **Every download** section adds. Blank = no box. Or "Goon UI's orientation presets" to use the tags set in Goon UI (needs Goon UI) |
 | Sites | a login per site, for sites that need one |
 
 ### Getting eporner working
@@ -38,8 +38,8 @@ Nothing in Stash's plugin settings: every setting is in the Browser's own **Opti
 eporner only lets logged-in users search and download properly.
 
 1. Make a free account on eporner.com.
-2. Open the Browser, click the **cog** at the bottom of the sidebar, and under **Sites**
-   click the red **Login not set** button next to Eporner. Enter the username and password
+2. Open Stash **Settings > Goon Browser** (or the cog at the bottom of the Browser sidebar),
+   go to **Sites** and click the red **Login not set** button next to Eporner. Enter the username and password
    and Save; the button turns blue.
 3. Pick **Eporner** and search. The first search logs in and keeps the
    cookies in the data folder; the login is re-checked every 30 minutes.
@@ -57,7 +57,11 @@ One page, `/browser`: search sidebar on the left, result cards on the right.
 ### The result cards
 
 - Tags on a card are the site's tags. **Suggested** are extra site keywords; click to add.
-  The tick boxes add your default tags (set in Options).
+  Site names in ALL CAPS (titles, performers, tags) are shown with normal capitals
+  ("JANE DOE" -> "Jane Doe").
+- **add a performer / add a tag** under the chips: suggestions from your Stash (name or
+  alias) show as you type; click one and it's added at once. A name that isn't in Stash:
+  **Add new ...** (created in Stash on download).
 - Tags and performers are matched against your Stash (name or alias). The card shows only
   names that will be used, under their real Stash name, each with × (remove from this video).
 - Everything from the site that is NOT in Stash, plus anything you removed, goes to the
@@ -73,19 +77,34 @@ One page, `/browser`: search sidebar on the left, result cards on the right.
 
   Because Stash matches aliases, merged names are recognised on every site from then on.
 
-### Options
+### The sidebar
 
-The cog at the bottom of the sidebar opens Options (click it again or Close to hide it).
-A red dot on the cog (and on the Sites tab) means a site needs a login that isn't saved yet.
-Two tabs; the last one used opens next time.
+From the top:
+- **Site**: one site, or **All sites** (searches every site at once; results take turns
+  from each site, and Sort by shows the sorts every site has).
+- **Keywords**, with an × to clear.
+- **Sort by**.
+- **Tags** and **Performers**: pick from your Stash (name or alias; a name that isn't in Stash
+  can still be used). The **+ / −** button left of the box says what the next name does:
+  green **+** = with it (sent to the site's search), red **−** = without it (results are
+  hidden once their details show that tag or performer). Names show as chips above the box;
+  × removes one.
+- **Length** min / max (minutes).
+- **Search**, then **Set as default**: the Browser opens with everything in the sidebar as it
+  is now - site, keywords, sort, tags, performers, length and Every download.
+- Query list (see below).
+- **Every download** - added to every video you download while it's set (on top of each
+  card's own tags/performers): the orientation boxes (set up in Settings), **Tags** and
+  **Performers** (pick existing ones, or **Add new ... to Stash**). Chips above each box; ×
+  removes. Separate from the search's with/without names.
+- Paste a URL, Select all / none, query list editor, rules, Clean up downloads, and the cog.
 
-- **General > Downloads**: quality, download folder, details loaded at once, mark as
-  organized, rename on download (see Settings).
-- **General > Default tags**: the tick boxes on every result card; empty at first. Below
-  them is a scrolling list of all your Stash tags (with scene counts); the search box
-  matches names and aliases. Click a tag to add it, click again to remove it. If nothing
-  matches, **Add "..." to Stash** creates the tag. Reorder with the arrows on each chip.
-  Saved as you change them.
+### Settings (Stash Settings > Goon Browser)
+
+Two tabs; the last one used opens next time. A red dot on the cog and on the Sites tab means
+a site needs a login that isn't saved yet.
+
+- **General**: Downloads (see Settings above) and **Orientation boxes**.
 - **Sites**: every site with its login button. Red = needs a login and none is saved,
   blue = saved (shows the username). Click it to enter, change or delete the login.
   When changing, leave the password empty to keep the saved one. The password is
@@ -148,13 +167,13 @@ Kept outside the plugin folder, so updates and reinstalls never touch it:
 ```
 /plugins/data/goon/goon-browser/ private data
   tag_rules.txt                  skip lists for every site (see Pages > Tag & performer rules)
-  options.json                   all settings (Options)
+  options.json                   all settings (Settings > Goon Browser) and the sidebar default
   <site>/cookies.txt             login cookies, created/refreshed automatically
   <site>/.categories.json        site caches
   _unsupported/<domain>.txt      report when a pasted URL from an unknown site fails
 
 /plugins/data/global/query_me.txt   search list shared with Goon Cleanup
-/plugins/data/global/.logins.json   site logins (Options > Sites); hidden, readable
+/plugins/data/global/.logins.json   site logins (Settings > Goon Browser > Sites); hidden, readable
                                     only by the user Stash runs as
 ```
 Unfinished downloads sit in `/tmp/goon-browser` until complete, so a cancelled download
@@ -193,7 +212,7 @@ $K search eporner --keywords "beach" --sort recent
 $K details "<video url>"              performers / tags / suggestions
 $I "<video url>" --quality 480p       full download + import
 ```
-On the command line the login comes from Options (`.logins.json`), otherwise from
+On the command line the login comes from Settings (`.logins.json`), otherwise from
 `/plugins/data/goon/goon-browser/<site>/login.conf` (`username=...` / `password=...`).
 
 ## Sites included
@@ -224,7 +243,7 @@ To add a site:
    the Browser can spot videos already in Stash. `sites/eporner` (login) and
    `sites/xvideos` (no login) are complete working examples.
 2. If it needs a login, set `needs_login: True` in `INFO`; the site then gets a login
-   button in Options. Nothing to add to `goon-browser.yml`.
+   button in Settings > Goon Browser > Sites. Nothing to add to `goon-browser.yml`.
 3. Optional: `sites/<site>/yt-dlp-fixes/yt_dlp_plugins/extractor/<fix>.py`.
 4. Test with `$K sites / login / search / details`, then use the Browser.
 

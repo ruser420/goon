@@ -159,3 +159,37 @@
 .goon-browser .sb-picked-text small { opacity: 0.6; text-transform: uppercase; font-size: 0.7rem; }
 .goon-browser .sb-qbtn { font-size: 0.7rem; font-weight: 600; }
 .goon-browser .sb-qbtn-on { color: #75b798; opacity: 1; }
+
+/* Name picker: suggestions you click (tags / performers, name or alias) */
+.goon-browser .sb-np { position: relative; }
+.goon-browser .sb-np-pop { position: absolute; left: 0; right: 0; top: 100%; z-index: 30; max-height: 240px; overflow-y: auto;
+  background: #2b2f33; border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; margin-top: 2px; box-shadow: 0 4px 14px rgba(0,0,0,0.5); }
+.goon-browser .sb-np-row { display: flex; width: 100%; gap: 0.5rem; align-items: center; background: transparent; border: 0; color: inherit;
+  text-align: left; padding: 0.2rem 0.5rem; font-size: 0.82rem; }
+.goon-browser .sb-np-row:hover { background: rgba(13,110,253,0.3); }
+.goon-browser .sb-np-have { opacity: 0.5; }
+.goon-browser .sb-np-new { color: #75b798; border-top: 1px solid rgba(255,255,255,0.1); }
+/* picked chips: green + (with), red - (without), plain */
+.goon-browser .sb-pchips { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-bottom: 0.3rem; }
+.goon-browser .sb-pchip { display: inline-flex; align-items: center; gap: 0.2rem; border-radius: 12px; padding: 0 0.15rem 0 0.5rem;
+  font-size: 0.78rem; border: 1px solid rgba(255,255,255,0.25); }
+.goon-browser .sb-pchip button { background: transparent; border: 0; color: inherit; opacity: 0.7; padding: 0 0.3rem; }
+.goon-browser .sb-pchip button:hover { opacity: 1; }
+.goon-browser .sb-pchip-inc { background: rgba(25,135,84,0.35); border-color: #198754; }
+.goon-browser .sb-pchip-exc { background: rgba(220,53,69,0.3); border-color: #dc3545; }
+.goon-browser .sb-ie { display: flex; gap: 0.3rem; align-items: flex-start; }
+.goon-browser .sb-ie .sb-np { flex: 1; min-width: 0; }
+.goon-browser .sb-ie-mode { flex: 0 0 2rem; font-weight: 700; color: #fff; padding: 0.1rem 0; }
+.goon-browser .sb-ie-inc { background: #198754; }
+.goon-browser .sb-ie-exc { background: #dc3545; }
+/* keyword box with a clear x */
+.goon-browser .sb-kw { position: relative; }
+.goon-browser .sb-kw input { padding-right: 1.6rem; }
+.goon-browser .sb-kw-x { position: absolute; right: 0.2rem; top: 50%; transform: translateY(-50%); background: transparent; border: 0;
+  color: inherit; opacity: 0.6; font-size: 1rem; line-height: 1; padding: 0 0.3rem; }
+.goon-browser .sb-kw-x:hover { opacity: 1; }
+.goon-browser .sb-every-h { margin: 0; }
+/* settings as a tab in Stash's Settings */
+html.sb-settings-on #settings-container > .tab-content { display: none; }
+#sb-settings-host { max-width: 780px; margin-left: auto; margin-right: auto; }
+#sb-settings-host .goon-browser { padding-top: 0.5rem; }

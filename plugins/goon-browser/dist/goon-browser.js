@@ -10,6 +10,7 @@
   "use strict";
 
   const PLUGIN_ID = "goon-browser";
+  const ALL = "all";   // the "All sites" choice in the Site dropdown
   const ROUTE = "/browser";   // not under /plugin/... - Stash serves plugin files there (refresh = 404)
 
   const api = window.PluginApi;
@@ -296,7 +297,7 @@
       quality: r.quality, uploader: r.uploader, extra: r.extra || {},
       duration: r.duration || null,
       preview_frames: r.preview_frames || [], preview_video: r.preview_video || null,
-      title: r.title || "", description: "", date: null, quick: {},
+      title: r.title || "", description: "", date: null,
       // site names (all site tags incl. keywords) + your changes on this card
       srcTags: [], srcPerformers: [],
       tagRemoved: [], tagAdded: [], perfRemoved: [], perfAdded: [],
@@ -395,59 +396,112 @@
       h("button", { type: "button", className: "sb-tag-btn", title: "Remove from this video", onClick: onRemove }, "×"));
   }
 
-  // ------------------------------------------------ stash name search --
-  // kind "tag" or "performer": search your existing Stash tags/performers (names + aliases)
-  function searchStash(kind, q) {
-    if (kind === "performer") {
-      return gql("query($q: String!) { findPerformers(filter: { q: $q, per_page: 15 }) { performers { name alias_list } } }", { q })
-        .then((d) => (d.findPerformers.performers || []).map((p) => ({ name: p.name, aliases: p.alias_list || [] })));
-    }
-    return gql("query($q: String!) { findTags(filter: { q: $q, per_page: 15 }) { tags { name aliases } } }", { q })
-      .then((d) => (d.findTags.tags || []).map((t) => ({ name: t.name, aliases: t.aliases || [] })));
-  }
-
-  // live suggestions for a text box; returns [matches, exact match or undefined]
-  function useStashMatches(kind, value) {
-    const [matches, setMatches] = useState([]);
-    useEffect(() => {
-      const q = value.trim();
-      if (q.length < 2) { setMatches([]); return undefined; }
-      let alive = true;
-      const t = setTimeout(() => {
-        searchStash(kind, q).then((m) => { if (alive) setMatches(m); }).catch(() => {});
-      }, 250);
-      return () => { alive = false; clearTimeout(t); };
-    }, [kind, value]);
-    const v = value.trim().toLowerCase();
-    const exact = matches.find((m) => m.name.toLowerCase() === v || m.aliases.some((a) => a.toLowerCase() === v));
-    return [matches, exact];
-  }
-
-  let boxCount = 0;
-
-  // "add a tag / performer + Enter" box with suggestions from Stash
-  function AddBox({ kind, onAdd }) {
+  // A text box over your Stash tags / performers (name or alias): suggestions show as you type,
+  // and clicking one picks it straight away (no Enter needed). Enter picks the exact match.
+  // onNew (optional): offered when nothing matches exactly - e.g. "Add new tag".
+  function NamePicker({ index, placeholder, onPick, onNew, newLabel, have }) {
     const [value, setValue] = useState("");
-    const [matches, exact] = useStashMatches(kind, value);
-    const listId = useRef("sb-add-" + (++boxCount)).current;
-    const add = () => {
-      const name = exact ? exact.name : value.trim();
-      if (name) onAdd(name);
-      setValue("");
-    };
-    return h("div", null,
-      h("input", {
-        className: "form-control form-control-sm sb-addtag", list: listId, value,
-        placeholder: kind === "performer" ? "add a performer + Enter" : "add a tag + Enter",
-        onChange: (e) => setValue(e.target.value),
-        onKeyDown: (e) => { if (e.key === "Enter") { e.preventDefault(); add(); } },
-      }),
-      h("datalist", { id: listId }, matches.map((m) => h("option", { key: m.name, value: m.name }))),
-      value.trim().length >= 2
-        ? h("div", { className: "sb-rename-status " + (exact ? "sb-ok" : "") },
-          exact ? `✓ existing ${kind} "${exact.name}"` : `new ${kind} (no exact match in Stash)`)
+    const [open, setOpen] = useState(false);
+    const v = value.trim().toLowerCase();
+    const owned = new Set((have || []).map((x) => x.toLowerCase()));
+    const rows = React.useMemo(() => {
+      if (!v || !index || !index.list) return [];
+      const out = [];
+      for (const t of index.list) {
+        const n = t.name.toLowerCase();
+        let rank = -1, alias = null;
+        if (n === v) rank = 0;
+        else if (n.startsWith(v)) rank = 1;
+        else if (n.includes(v)) rank = 2;
+        else {
+          alias = t.aliases.find((x) => x.toLowerCase().includes(v)) || null;
+          if (alias) rank = alias.toLowerCase() === v ? 0 : 3;
+        }
+        if (rank >= 0) out.push({ t, rank, alias });
+      }
+      out.sort((x, y) => x.rank - y.rank || y.t.scenes - x.t.scenes || x.t.name.localeCompare(y.t.name));
+      return out.slice(0, 40);
+    }, [index, v]);
+    const exact = rows.find((r) => r.rank === 0);
+    const pick = (name) => { setValue(""); setOpen(false); onPick(name); };
+    const makeNew = () => { const n = value.trim(); if (!n) return; setValue(""); setOpen(false); onNew(n); };
+    return h("div", { className: "sb-np" },
+      h("input", { className: "form-control form-control-sm", value, placeholder,
+        onChange: (e) => { setValue(e.target.value); setOpen(true); },
+        onFocus: () => setOpen(true), onBlur: () => setTimeout(() => setOpen(false), 150),
+        onKeyDown: (e) => {
+          if (e.key === "Escape") setOpen(false);
+          if (e.key !== "Enter") return;
+          e.preventDefault();
+          if (exact) pick(exact.t.name);
+          else if (onNew) makeNew();
+          else if (rows.length) pick(rows[0].t.name);
+        } }),
+      open && v ? h("div", { className: "sb-np-pop" },
+        index === null ? h("div", { className: "sb-hint p-1" }, "Loading your Stash names...") : null,
+        rows.map(({ t, alias }) => h("button", { key: t.id, type: "button",
+          className: "sb-np-row" + (owned.has(t.name.toLowerCase()) ? " sb-np-have" : ""),
+          onMouseDown: (e) => e.preventDefault(), onClick: () => pick(t.name) },
+          h("span", { className: "sb-opt-rowname" }, t.name, alias ? h("small", null, ` (alias: ${alias})`) : null),
+          h("span", { className: "sb-opt-rowcount" }, String(t.scenes)))),
+        !exact && onNew ? h("button", { type: "button", className: "sb-np-row sb-np-new",
+          onMouseDown: (e) => e.preventDefault(), onClick: makeNew }, `${newLabel || "Add new"} "${value.trim()}"`) : null,
+        !rows.length && !onNew && index ? h("div", { className: "sb-hint p-1" }, "Nothing in your Stash matches.") : null)
         : null);
   }
+
+  // Create a tag / performer in Stash -> its name
+  async function createInStash(kind, name) {
+    if (kind === "performer") {
+      return (await gql("mutation($n: String!) { performerCreate(input: { name: $n }) { name } }", { n: name })).performerCreate.name;
+    }
+    return (await gql("mutation($n: String!) { tagCreate(input: { name: $n }) { name } }", { n: name })).tagCreate.name;
+  }
+
+  // Picked names as chips: mode "+" green (with), "-" red (without), "" plain; x removes.
+  function PickChips({ items, onRemove }) {
+    if (!items.length) return null;
+    return h("div", { className: "sb-pchips" }, items.map((it) => h("span", { key: it.mode + it.name,
+      className: "sb-pchip" + (it.mode === "+" ? " sb-pchip-inc" : it.mode === "-" ? " sb-pchip-exc" : "") },
+      it.mode ? h("b", null, it.mode === "+" ? "+" : "−") : null,
+      h("span", null, it.name),
+      h("button", { type: "button", title: "Remove", onClick: () => onRemove(it) }, "×"))));
+  }
+
+  const hasName = (list, n) => list.some((x) => x.toLowerCase() === n.toLowerCase());
+  const withoutName = (list, n) => list.filter((x) => x.toLowerCase() !== n.toLowerCase());
+
+  // Search filter for tags or performers: +/- toggle picks whether the next name is "with" or
+  // "without"; chips above the box (green + / red -), each with an x.
+  function IncExcField({ label, index, mode, setMode, inc, exc, setInc, setExc }) {
+    const add = (n) => {
+      if (mode === "+") { if (!hasName(inc, n)) setInc(inc.concat([n])); setExc(withoutName(exc, n)); }
+      else { if (!hasName(exc, n)) setExc(exc.concat([n])); setInc(withoutName(inc, n)); }
+    };
+    const items = inc.map((n) => ({ name: n, mode: "+" })).concat(exc.map((n) => ({ name: n, mode: "-" })));
+    return h("div", null,
+      h("label", { className: "sb-label" }, label),
+      h(PickChips, { items, onRemove: (it) => (it.mode === "+" ? setInc(withoutName(inc, it.name)) : setExc(withoutName(exc, it.name))) }),
+      h("div", { className: "sb-ie" },
+        h("button", { type: "button", className: "btn btn-sm sb-ie-mode " + (mode === "+" ? "sb-ie-inc" : "sb-ie-exc"),
+          title: mode === "+" ? "Adding WITH (+). Click to add WITHOUT (-) instead" : "Adding WITHOUT (-). Click to add WITH (+) instead",
+          onClick: () => setMode(mode === "+" ? "-" : "+") }, mode === "+" ? "+" : "−"),
+        h(NamePicker, { index, placeholder: mode === "+" ? `with ${label.toLowerCase()}...` : `without ${label.toLowerCase()}...`,
+          onPick: add, onNew: add, newLabel: "Use", have: inc.concat(exc) })));
+  }
+
+  // Goon UI's orientation presets (tag ids per orientation) -> tag names, or null without Goon UI.
+  async function goonUiOrientation(tagIndex) {
+    const d = await gql("mutation($p: ID!, $a: Map) { runPluginOperation(plugin_id: $p, args: $a) }",
+      { p: "goon-ui", a: { mode: "options.get" } });
+    const o = d.runPluginOperation || {};
+    const ids = o.orientationTags || {};
+    const byId = new Map(((tagIndex && tagIndex.list) || []).map((t) => [String(t.id), t.name]));
+    const out = {};
+    ORIENTS.forEach(([k]) => { out[k] = (ids[k] || []).map((id) => byId.get(String(id))).filter(Boolean); });
+    return out;
+  }
+  const ORIENTS = [["straight", "Straight"], ["gay", "Gay"], ["trans", "Trans"]];
 
   // -------------------------------------------------------- merge box --
   // One option: name + scene count; hover = quick tooltip, (i) = description/aliases pop-out.
@@ -570,7 +624,7 @@
 
   // ------------------------------------------------------------- card --
 
-  function Card({ card, quickTags, queriedPerformers, onQuery, onChange, onDownload, rules, tagIndex, perfIndex, onOpenPanel }) {
+  function Card({ card, queriedPerformers, onQuery, onChange, onDownload, rules, tagIndex, perfIndex, onOpenPanel }) {
     const set = (patch) => onChange(card.url, patch);
     const P = splitNames(card, "performer", rules, perfIndex);
     const T = splitNames(card, "tag", rules, tagIndex);
@@ -631,7 +685,8 @@
             onRemove: () => remove(true, u.name) })) : h("span", { className: "sb-none" }, "none")),
         P.fresh.length ? h("button", { type: "button", className: "btn btn-sm btn-outline-secondary sb-newbtn",
           onClick: () => onOpenPanel(card.url, "performer") }, `New performers (${P.fresh.length}) ▸`) : null,
-        h(AddBox, { kind: "performer", onAdd: (v) => addHand(true, v) }),
+        h(NamePicker, { index: perfIndex, placeholder: "add a performer", onPick: (v) => addHand(true, v),
+          onNew: (v) => addHand(true, v), newLabel: "Add new performer" }),
 
         h("label", { className: "sb-label" }, "Tags"),
         h("div", { className: "sb-chips" },
@@ -639,15 +694,9 @@
             onRemove: () => remove(false, u.name) })) : h("span", { className: "sb-none" }, "none")),
         T.fresh.length ? h("button", { type: "button", className: "btn btn-sm btn-outline-secondary sb-newbtn",
           onClick: () => onOpenPanel(card.url, "tag") }, `New tags (${T.fresh.length}) ▸`) : null,
-        h(AddBox, { kind: "tag", onAdd: (v) => addHand(false, v) }),
+        h(NamePicker, { index: tagIndex, placeholder: "add a tag", onPick: (v) => addHand(false, v),
+          onNew: (v) => addHand(false, v), newLabel: "Add new tag" }),
 
-        quickTags.length
-          ? h("div", { className: "sb-quick" },
-            quickTags.map((t) => h("label", { key: t, className: "sb-quicktag" },
-              h("input", { type: "checkbox", checked: !!card.quick[t],
-                onChange: (e) => set({ quick: { ...card.quick, [t]: e.target.checked } }) }),
-              " " + t)))
-          : null,
 
         h("label", { className: "sb-label" }, "Description"),
         h("textarea", { className: "form-control form-control-sm", rows: 2, value: card.description, placeholder: "none",
@@ -857,77 +906,10 @@
         : null);
   }
 
-  // Default-tag picker: a scrolling list of ALL your Stash tags, filtered by name or alias.
-  // Click a tag to add it (click again to remove). A tag that doesn't exist can be created in Stash.
-  function TagPicker({ have, index, onToggle, onCreated }) {
-    const [value, setValue] = useState("");
-    const [busy, setBusy] = useState(false);
-    const [err, setErr] = useState(null);
-    const v = value.trim().toLowerCase();
-    const owned = (n) => have.some((x) => x.toLowerCase() === n.toLowerCase());
-    const rows = React.useMemo(() => {
-      const list = (index && index.list) || [];
-      const out = [];
-      for (const t of list) {
-        const n = t.name.toLowerCase();
-        let rank = -1, alias = null;
-        if (!v) rank = 2;
-        else if (n === v) rank = 0;
-        else if (n.startsWith(v)) rank = 1;
-        else if (n.includes(v)) rank = 2;
-        else {
-          alias = t.aliases.find((a) => a.toLowerCase().includes(v)) || null;
-          if (alias) rank = alias.toLowerCase() === v ? 0 : 3;
-        }
-        if (rank >= 0) out.push({ t, rank, alias });
-      }
-      out.sort((a, b) => a.rank - b.rank || b.t.scenes - a.t.scenes || a.t.name.localeCompare(b.t.name));
-      return out;
-    }, [index, v]);
-    const exact = rows.find((r) => r.rank === 0);
-    const SHOW = 300;
-
-    async function create() {
-      const name = value.trim();
-      setBusy(true); setErr(null);
-      try {
-        const d = await gql("mutation($n: String!) { tagCreate(input: { name: $n }) { name } }", { n: name });
-        setValue("");
-        onToggle(d.tagCreate.name);
-        onCreated();
-      } catch (e) { setErr("Could not create the tag: " + e.message); }
-      setBusy(false);
-    }
-
-    return h("div", { className: "sb-opt-picker" },
-      h("div", { className: "sb-row" },
-        h("input", { className: "form-control form-control-sm", placeholder: "Search your tags (name or alias)", value,
-          onChange: (e) => setValue(e.target.value),
-          onKeyDown: (e) => { if (e.key === "Enter" && exact && !owned(exact.t.name)) { e.preventDefault(); onToggle(exact.t.name); setValue(""); } } }),
-        v && !exact ? h("button", { type: "button", className: "btn btn-outline-success btn-sm sb-opt-fit", disabled: busy, onClick: create },
-          busy ? "Creating..." : `Add "${value.trim()}" to Stash`) : null),
-      h("div", { className: "sb-opt-list" },
-        index === null ? h("div", { className: "sb-hint m-1" }, "Loading your Stash tags...")
-          : rows.length === 0 ? h("div", { className: "sb-hint m-1" }, "No tag matches - add it to Stash with the button above.")
-          : rows.slice(0, SHOW).map(({ t, alias }) => {
-            const on = owned(t.name);
-            return h("button", { key: t.id, type: "button", className: "sb-opt-row" + (on ? " sb-opt-row-on" : ""),
-              title: [t.aliases.length ? "Aliases: " + t.aliases.join(", ") : "", t.desc].filter(Boolean).join("\n"),
-              onClick: () => onToggle(t.name) },
-              h("span", { className: "sb-opt-rowcheck" }, on ? "✓" : "+"),
-              h("span", { className: "sb-opt-rowname" }, t.name, alias ? h("small", null, ` (alias: ${alias})`) : null),
-              h("span", { className: "sb-opt-rowcount" }, String(t.scenes)));
-          })),
-      rows.length > SHOW ? h("small", { className: "sb-hint" }, `Showing ${SHOW} of ${rows.length} tags - type to narrow it down.`)
-        : rows.length ? h("small", { className: "sb-hint" }, `${rows.length} tag${rows.length === 1 ? "" : "s"}. Number = scenes. Click to add or remove.`) : null,
-      err ? h("div", { className: "sb-err small" }, err) : null);
-  }
-
-  // The Options panel (cog at the bottom of the sidebar): every setting of the plugin.
   const OPTION_TABS = [["general", "General"], ["sites", "Sites"]];
 
   function OptionsPanel({ options, tagIndex, onTagCreated, onChange, onClose, onError, onMessage }) {
-    const tags = options.quickTags || [];
+    const otags = options.orientationTags || {};
     const [tab, setTabState] = useState(() => {
       const t = load("goon-browser-options-tab", "general");
       return OPTION_TABS.some(([id]) => id === t) ? t : "general";
@@ -945,13 +927,13 @@
         if (what) onMessage(what + " saved.");
       } catch (e) { onError("Could not save: " + e.message); }
     }
-    const saveTags = (list) => saveValues({ quickTags: list });
-    function move(i, d) {
-      const j = i + d;
-      if (j < 0 || j >= tags.length) return;
-      const l = tags.slice();
-      [l[i], l[j]] = [l[j], l[i]];
-      saveTags(l);
+    const saveOrient = (k, list) => saveValues({ orientationTags: { ...otags, [k]: list } });
+    async function newOrientTag(k, name) {
+      try {
+        const n = await createInStash("tag", name);
+        onTagCreated && onTagCreated();
+        saveOrient(k, (otags[k] || []).concat([n]));
+      } catch (e) { onError("Could not create the tag: " + e.message); }
     }
     async function saveLogin(site, username, password) {
       try {
@@ -970,7 +952,7 @@
     return h("div", { className: "sb-editor sb-options" },
       h("div", { className: "sb-opt-head" },
         h("h5", { className: "m-0" }, "Options"),
-        h("button", { type: "button", className: "btn btn-secondary btn-sm", onClick: onClose }, "Close")),
+        onClose ? h("button", { type: "button", className: "btn btn-secondary btn-sm", onClick: onClose }, "Close") : null),
       h("div", { className: "sb-tabs" }, OPTION_TABS.map(([id, label]) =>
         h("button", { key: id, type: "button", className: "sb-tab" + (tab === id ? " sb-tab-on" : ""), onClick: () => setTab(id) },
           label, id === "sites" && needLogin ? h("span", { className: "sb-tab-dot", title: "A site needs a login" }) : null))),
@@ -1006,19 +988,26 @@
         h("span"), h("small", { className: "sb-hint m-0" },
           "Folder and file name come from Cleanup's \u2699 > Files patterns. Needs Goon Cleanup; a rename can be undone in Cleanup's Files.")),
 
-      h("h6", { key: "th", className: "mt-4" }, "Default tags"),
-      h("small", { key: "tx", className: "sb-hint" }, "Tick boxes shown on every result card; ticked ones are added to that video's tags. " +
-        "Pick from your Stash tags below, or add a new one to Stash. Saved as you change them."),
-      h("div", { key: "tl", className: "sb-opt-tags" },
-        tags.length ? tags.map((t, i) => h("span", { key: t, className: "sb-opt-tag" },
-          h("button", { type: "button", className: "sb-opt-mini", title: "Move left", disabled: i === 0, onClick: () => move(i, -1) }, "‹"),
-          t,
-          h("button", { type: "button", className: "sb-opt-mini", title: "Move right", disabled: i === tags.length - 1, onClick: () => move(i, 1) }, "›"),
-          h("button", { type: "button", className: "sb-opt-mini", title: "Remove", onClick: () => saveTags(tags.filter((x) => x !== t)) }, "×")))
-          : h("small", { className: "sb-hint m-0" }, "No default tags yet.")),
-      h(TagPicker, { key: "tp", have: tags, index: tagIndex, onCreated: onTagCreated,
-        onToggle: (name) => saveTags(tags.some((x) => x.toLowerCase() === name.toLowerCase())
-          ? tags.filter((x) => x.toLowerCase() !== name.toLowerCase()) : tags.concat([name])) }),
+      h("h6", { key: "oh", className: "mt-4" }, "Orientation boxes"),
+      h("small", { key: "ox", className: "sb-hint" }, "Tick boxes in the Browser's \"Every download\" section: a ticked box adds " +
+        "its tags to every video you download. A box with no tags isn't shown."),
+      h("div", { key: "of", className: "sb-opt-form" },
+        h("label", null, "Tags from"),
+        h("select", { className: "form-control form-control-sm", value: options.orientationSource || "tags",
+          onChange: (e) => saveValues({ orientationSource: e.target.value }, "Orientation boxes") },
+          h("option", { value: "tags" }, "My own choice (below)"),
+          h("option", { value: "goon-ui" }, "Goon UI's orientation presets")),
+        (options.orientationSource === "goon-ui")
+          ? [h("span", { key: "gs" }), h("small", { key: "gh", className: "sb-hint m-0" },
+            "Uses the Straight / Gay / Trans tags set in Stash Settings > Goon UI. Needs Goon UI installed.")]
+          : ORIENTS.map(([k, label]) => [
+            h("label", { key: k + "l" }, label),
+            h("div", { key: k + "f" },
+              h(PickChips, { items: (otags[k] || []).map((n) => ({ name: n, mode: "" })),
+                onRemove: (it) => saveOrient(k, withoutName(otags[k] || [], it.name)) }),
+              h(NamePicker, { index: tagIndex, placeholder: (otags[k] || []).length ? "add another tag" : "blank = no " + label + " box",
+                have: otags[k] || [], onPick: (n) => { if (!hasName(otags[k] || [], n)) saveOrient(k, (otags[k] || []).concat([n])); },
+                onNew: (n) => newOrientTag(k, n), newLabel: "Add new tag to Stash" }))])),
       ] : null,
 
       tab === "sites" ? [
@@ -1032,18 +1021,26 @@
   // ------------------------------------------------------------- page --
 
   function SiteBrowserPage() {
-    // Always start fresh: no remembered search
-    const saved = {};
+    // The sidebar starts from "Set as default" (options.searchDefaults), else empty.
     const [sites, setSites] = useState([]);
-    const [options, setOptions] = useState({ quickTags: [], detailsConcurrency: 4, sites: [] });   // all settings (the cog)
-    const [showOptions, setShowOptions] = useState(false);
-    const [site, setSite] = useState(saved.site || "");
-    const [keywords, setKeywords] = useState(saved.keywords || "");
-    const [performers, setPerformers] = useState(saved.performers || "");
-    const [tags, setTags] = useState(saved.tags || "");
-    const [sort, setSort] = useState(saved.sort || "");
-    const [minLen, setMinLen] = useState(saved.minLen || "");
-    const [maxLen, setMaxLen] = useState(saved.maxLen || "");
+    const [options, setOptions] = useState({ detailsConcurrency: 4, sites: [], orientationTags: {} });   // all settings
+    const [optionsLoaded, setOptionsLoaded] = useState(false);
+    const [site, setSite] = useState("");
+    const [keywords, setKeywords] = useState("");
+    const [incTags, setIncTags] = useState([]);       // search: with these tags (+)
+    const [excTags, setExcTags] = useState([]);       // search: without these tags (-)
+    const [incPerf, setIncPerf] = useState([]);
+    const [excPerf, setExcPerf] = useState([]);
+    const [tagMode, setTagMode] = useState("+");
+    const [perfMode, setPerfMode] = useState("+");
+    const [sort, setSort] = useState("");
+    const [minLen, setMinLen] = useState("");
+    const [maxLen, setMaxLen] = useState("");
+    // "Every download": orientation boxes, tags and performers added to every download
+    const [everyOrient, setEveryOrient] = useState({});
+    const [everyTags, setEveryTags] = useState([]);
+    const [everyPerf, setEveryPerf] = useState([]);
+    const [guOrient, setGuOrient] = useState(null);   // Goon UI's orientation presets (names)
     const [pasteUrl, setPasteUrl] = useState("");
     const [cards, setCards] = useState([]);
     const [page, setPage] = useState(1);
@@ -1086,17 +1083,34 @@
     const cardsRef = useRef(cards);
     cardsRef.current = cards;
 
-    const siteInfo = sites.find((s) => s.id === site);
+    // "All sites": every site at once; sorts = the ones every site has (by label)
+    const allInfo = React.useMemo(() => {
+      if (!sites.length) return null;
+      const labels = (sites[0].sorts || []).map((x) => x.label).filter((l) => sites.every((st) => (st.sorts || []).some((x) => x.label === l)));
+      return { id: ALL, name: "All sites", search_fields: [...new Set(sites.flatMap((st) => st.search_fields || []))],
+        sorts: labels.map((l) => ({ value: l, label: l })) };
+    }, [sites]);
+    const siteInfo = site === ALL ? allInfo : sites.find((s) => s.id === site);
 
-    // remember the form
-    // length filter (minutes; blank = no limit). Cards with unknown length are always shown.
+    // tags / performers the search should leave out, by their Stash name (aliases count)
+    const canon = (idx, n) => ((idx && idx.get(String(n).toLowerCase())) || String(n)).toLowerCase();
+    const excSets = React.useMemo(() => ({
+      tag: new Set(excTags.map((n) => canon(tagIndex, n))),
+      perf: new Set(excPerf.map((n) => canon(perfIndex, n))),
+    }), [excTags, excPerf, tagIndex, perfIndex]);
+
+    // length filter (minutes; blank = no limit; unknown length always shown) + "without" tags/performers
     const fits = useCallback((c) => {
+      if (c.details === "done" && (excSets.tag.size || excSets.perf.size)) {
+        if ((c.srcTags || []).concat(c.tagAdded || []).some((n) => excSets.tag.has(canon(tagIndex, n)))) return false;
+        if ((c.srcPerformers || []).concat(c.perfAdded || []).some((n) => excSets.perf.has(canon(perfIndex, n)))) return false;
+      }
       if (!c.duration) return true;
       const min = parseFloat(minLen), max = parseFloat(maxLen);
       if (!isNaN(min) && c.duration < min * 60) return false;
       if (!isNaN(max) && c.duration > max * 60) return false;
       return true;
-    }, [minLen, maxLen]);
+    }, [minLen, maxLen, excSets, tagIndex, perfIndex]);
     const fitsRef = useRef(fits);
     fitsRef.current = fits;
 
@@ -1107,11 +1121,47 @@
         setSites(list);
         if (list.length && !list.some((s) => s.id === site)) setSite(list[0].id);
       }).catch((e) => setError("Could not list sites: " + e.message));
-      op({ mode: "options" }).then((o) => o && setOptions(o)).catch(() => {});
+      op({ mode: "options" }).then((o) => { if (o) setOptions(o); }).catch(() => {}).finally(() => setOptionsLoaded(true));
       op({ mode: "tag_rules" }).then((r) => setRules(parseRules(r))).catch(() => {});
       loadQuery().catch(() => {});
       refreshIndex();
     }, []);
+
+    // the saved default (Set as default), once sites and options are known
+    const defaultsDone = useRef(false);
+    useEffect(() => {
+      if (defaultsDone.current || !optionsLoaded || !sites.length) return;
+      defaultsDone.current = true;
+      const d = options.searchDefaults || {};
+      const okSite = d.site === ALL || sites.some((s) => s.id === d.site);
+      setSite(okSite ? d.site : (sites.some((s) => s.id === site) ? site : sites[0].id));
+      const list = (x) => (Array.isArray(x) ? x.map(String) : []);
+      setKeywords(d.keywords || ""); setSort(d.sort || "");
+      setMinLen(d.minLen || ""); setMaxLen(d.maxLen || "");
+      setIncTags(list(d.incTags)); setExcTags(list(d.excTags)); setIncPerf(list(d.incPerf)); setExcPerf(list(d.excPerf));
+      setTagMode(d.tagMode === "-" ? "-" : "+"); setPerfMode(d.perfMode === "-" ? "-" : "+");
+      const ev = d.every || {};
+      setEveryOrient(ev.orient && typeof ev.orient === "object" ? ev.orient : {});
+      setEveryTags(list(ev.tags)); setEveryPerf(list(ev.performers));
+    }, [optionsLoaded, sites]);
+
+    async function saveDefaults() {
+      const d = { site, keywords, sort, minLen, maxLen, incTags, excTags, incPerf, excPerf, tagMode, perfMode,
+        every: { orient: everyOrient, tags: everyTags, performers: everyPerf } };
+      try {
+        setOptions(await op({ mode: "options_save", values: JSON.stringify({ searchDefaults: d }) }));
+        setMessage("Saved as the default: the Browser now opens with these search and download settings.");
+      } catch (e) { setError("Could not save the default: " + e.message); }
+    }
+
+    // Goon UI's orientation presets, when Settings say to use them
+    useEffect(() => {
+      if (options.orientationSource !== "goon-ui" || !tagIndex) { setGuOrient(null); return; }
+      goonUiOrientation(tagIndex).then(setGuOrient)
+        .catch((e) => { setGuOrient({}); setError("Could not read Goon UI's orientation presets (is Goon UI installed?): " + e.message); });
+    }, [options.orientationSource, tagIndex]);
+    const orientTags = options.orientationSource === "goon-ui" ? (guOrient || {}) : (options.orientationTags || {});
+    const orientBoxes = ORIENTS.filter(([k]) => (orientTags[k] || []).length);
 
     // a skip added from the "New" panel (Exclude always)
     async function addRule(kind, tag) {
@@ -1131,7 +1181,7 @@
     async function openQueryEditor() {
       try {
         const r = await loadQuery();
-        setEditor(null); setShowOptions(false);
+        setEditor(null);
         setQEditor(r);
       } catch (e) { setError("Could not read query_me.txt: " + e.message); }
     }
@@ -1139,13 +1189,11 @@
     // a line picked under the Search button -> its search text goes into the search box
     function pickQuery(it) {
       setPicked(it);
-      if (fields.includes("keywords")) setKeywords(it.text);
-      else if (fields.includes("performers")) setPerformers(it.text);
-      else if (fields.includes("tags")) setTags(it.text);
+      setKeywords(it.text);
     }
 
     async function openEditor() {
-      setQEditor(null); setShowOptions(false);
+      setQEditor(null);
       try {
         const r = await op({ mode: "tag_rules" });
         setRules(parseRules(r));
@@ -1216,25 +1264,54 @@
     }
 
     // --- search ---
+    const siteMore = useRef({});   // site id -> has more pages
     async function doSearch(nextPage) {
-      if (!site) return;
+      if (!site || !siteInfo) return;
       const p = nextPage || 1;
       setBusy(true); setError(null); setMessage(null);
       if (p === 1) {
         generation.current++;
         queue.current = [];
         running.current = 0;
+        siteMore.current = {};
         setCards([]);
       }
+      const targets = (site === ALL ? sites : [siteInfo]).filter((st) => p === 1 || siteMore.current[st.id]);
+      const argsFor = (st) => {
+        const f = st.search_fields || ["keywords"];
+        const extra = (f.includes("performers") ? [] : incPerf).concat(f.includes("tags") ? [] : incTags);
+        const sortValue = site === ALL ? ((st.sorts || []).find((x) => x.label === sort) || (st.sorts || [])[0] || {}).value : sort;
+        return { mode: "search", site: st.id, keywords: [keywords.trim()].concat(extra).filter(Boolean).join(" "),
+          performers: f.includes("performers") ? incPerf.join(", ") : "", tags: f.includes("tags") ? incTags.join(", ") : "",
+          sort: sortValue || "", page: p };
+      };
       try {
-        const r = await op({ mode: "search", site, keywords, performers, tags, sort, page: p });
-        const existing = new Set(cardsRef.current.map((c) => c.url));
-        const fresh = (r.results || []).filter((x) => p === 1 || !existing.has(x.url)).map((x) => newCard(x, site));
+        const settled = await Promise.allSettled(targets.map((st) => op(argsFor(st))));
+        const lists = [], allNotes = [], errs = [];
+        settled.forEach((res, i) => {
+          const st = targets[i];
+          const tag = site === ALL ? st.name + ": " : "";
+          if (res.status === "fulfilled") {
+            const r = res.value || {};
+            siteMore.current[st.id] = !!r.has_more;
+            lists.push((r.results || []).map((x) => newCard(x, st.id)));
+            (r.notes || []).forEach((n) => allNotes.push(tag + n));
+          } else {
+            siteMore.current[st.id] = false;
+            errs.push(tag + ((res.reason && res.reason.message) || res.reason));
+          }
+        });
+        const merged = [];   // one from each site in turn
+        for (let i = 0; lists.some((l) => i < l.length); i++) lists.forEach((l) => { if (i < l.length) merged.push(l[i]); });
+        const existing = new Set(p === 1 ? [] : cardsRef.current.map((c) => c.url));
+        const seen = new Set();
+        const fresh = merged.filter((x) => !existing.has(x.url) && !seen.has(x.url) && seen.add(x.url));
         setCards((cs) => (p === 1 ? fresh : cs.concat(fresh)));
-        setNotes(r.notes || []);
-        setHasMore(!!r.has_more);
+        setNotes(allNotes);
+        setHasMore(Object.values(siteMore.current).some(Boolean));
         setPage(p);
-        if (!fresh.length && p === 1) setMessage("No results.");
+        if (errs.length) setError(errs.join(" \u00b7 "));
+        else if (!fresh.length && p === 1) setMessage("No results.");
         enqueue(fresh);
       } catch (e) {
         setError(e.message);
@@ -1275,9 +1352,10 @@
       const { rules: rs, tagIndex: ti, perfIndex: pi } = indexRef.current;
       const tagList = splitNames(card, "tag", rs, ti).used.map((u) => u.name);
       const perfList = splitNames(card, "performer", rs, pi).used.map((u) => u.name);
-      for (const [t, on] of Object.entries(card.quick || {})) {
-        if (on && !tagList.some((x) => x.toLowerCase() === t.toLowerCase())) tagList.push(t);
-      }
+      // "Every download": ticked orientation boxes, tags and performers
+      const extraTags = everyTags.concat(...orientBoxes.filter(([k]) => everyOrient[k]).map(([k]) => orientTags[k] || []));
+      for (const t of extraTags) if (!hasName(tagList, t)) tagList.push(t);
+      for (const n of everyPerf) if (!hasName(perfList, n)) perfList.push(n);
       const meta = {
         title: card.title.trim() || null,
         performers: perfList,
@@ -1343,7 +1421,6 @@
     const visible = cards.filter(fits);
     const selectedCount = visible.filter((c) => c.selected).length;
     const loadingCount = cards.filter((c) => fits(c) && (c.details === "pending" || c.details === "loading")).length;
-    const fields = (siteInfo && siteInfo.search_fields) || ["keywords"];
     const onEnter = (e) => { if (e.key === "Enter") { e.preventDefault(); doSearch(1); } };
 
     // ---------------------------------------------------------- layout --
@@ -1355,31 +1432,29 @@
 
           h("label", { className: "sb-label" }, "Site"),
           h("select", { className: "form-control form-control-sm", value: site, onChange: (e) => setSite(e.target.value) },
-            sites.length ? sites.map((s) => h("option", { key: s.id, value: s.id }, s.name)) : h("option", { value: "" }, "No sites found")),
+            sites.length ? [h("option", { key: ALL, value: ALL }, "All sites")].concat(sites.map((st) => h("option", { key: st.id, value: st.id }, st.name)))
+              : h("option", { value: "" }, "No sites found")),
 
-          fields.includes("keywords") ? [
-            h("label", { key: "kl", className: "sb-label" }, "Keywords"),
-            h("input", { key: "k", className: "form-control form-control-sm", value: keywords, placeholder: "enter keywords",
+          h("label", { className: "sb-label" }, "Keywords"),
+          h("div", { className: "sb-kw" },
+            h("input", { className: "form-control form-control-sm", value: keywords, placeholder: "enter keywords",
               onChange: (e) => setKeywords(e.target.value), onKeyDown: onEnter }),
-          ] : null,
-          fields.includes("performers") ? [
-            h("label", { key: "pl", className: "sb-label" }, "Performers"),
-            h("input", { key: "p", className: "form-control form-control-sm", value: performers, placeholder: "performer1, performer2",
-              onChange: (e) => setPerformers(e.target.value), onKeyDown: onEnter }),
-          ] : null,
-          fields.includes("tags") ? [
-            h("label", { key: "tl", className: "sb-label" }, "Tags"),
-            h("input", { key: "t", className: "form-control form-control-sm", value: tags, placeholder: "tag1, tag2, tag3",
-              onChange: (e) => setTags(e.target.value), onKeyDown: onEnter }),
-          ] : null,
+            keywords ? h("button", { type: "button", className: "sb-kw-x", title: "Clear", onClick: () => setKeywords("") }, "\u00d7") : null),
 
           siteInfo && siteInfo.sorts.length ? [
             h("label", { key: "sl", className: "sb-label" }, "Sort by"),
-            h("div", { key: "s", className: "sb-sorts" }, siteInfo.sorts.map((s) =>
-              h("button", { key: s.value, type: "button",
-                className: "btn btn-sm " + (sort === s.value ? "btn-primary" : "btn-secondary"),
-                onClick: () => setSort(s.value) }, s.label))),
+            h("div", { key: "s", className: "sb-sorts" }, siteInfo.sorts.map((x) =>
+              h("button", { key: x.value, type: "button",
+                className: "btn btn-sm " + (sort === x.value ? "btn-primary" : "btn-secondary"),
+                onClick: () => setSort(x.value) }, x.label))),
           ] : null,
+
+          h(IncExcField, { label: "Tags", index: tagIndex, mode: tagMode, setMode: setTagMode,
+            inc: incTags, exc: excTags, setInc: setIncTags, setExc: setExcTags }),
+          h(IncExcField, { label: "Performers", index: perfIndex, mode: perfMode, setMode: setPerfMode,
+            inc: incPerf, exc: excPerf, setInc: setIncPerf, setExc: setExcPerf }),
+          (excTags.length || excPerf.length) ? h("small", { className: "sb-hint" },
+            "\u2212 names: results are hidden once their details show one of them.") : null,
 
           h("label", { className: "sb-label" }, "Length (minutes)"),
           h("div", { className: "sb-row" },
@@ -1390,6 +1465,9 @@
 
           h("button", { type: "button", className: "btn btn-primary w-100 mt-3", disabled: busy || !site, onClick: () => doSearch(1) },
             busy ? "Working..." : "Search"),
+          h("button", { type: "button", className: "btn btn-outline-secondary btn-sm w-100 mt-2", onClick: saveDefaults,
+            title: "Open the Browser with everything in this sidebar as it is now: site, keywords, sort, tags, performers, length and Every download" },
+            "Set as default"),
           h("div", { className: "mt-2" },
             h(QueryDropdown, { parsed: queryParsed, label: `Search from query list (${queryParsed.count})`,
               onOpen: () => loadQuery().catch((e) => setError("Could not read query_me.txt: " + e.message)),
@@ -1408,6 +1486,30 @@
                   } }, "Done - remove"),
                 h("button", { type: "button", className: "btn btn-secondary btn-sm sb-opt-fit", title: "Keep it in the list",
                   onClick: () => setPicked(null) }, "\u00d7 Keep"))) : null),
+
+          h("hr", null),
+          h("h6", { className: "sb-every-h" }, "Every download"),
+          h("small", { className: "sb-hint" }, "Added to every video you download while set here (on top of each card's own)."),
+          orientBoxes.length ? h("div", { className: "sb-quick" }, orientBoxes.map(([k, label]) => h("label", { key: k, className: "sb-quicktag",
+            title: "Adds: " + (orientTags[k] || []).join(", ") },
+            h("input", { type: "checkbox", checked: !!everyOrient[k], onChange: (e) => setEveryOrient({ ...everyOrient, [k]: e.target.checked }) }),
+            " " + label))) : h("small", { className: "sb-hint" }, "Orientation boxes: set them up in Settings > Goon Browser."),
+          h("label", { className: "sb-label" }, "Tags"),
+          h(PickChips, { items: everyTags.map((n) => ({ name: n, mode: "" })), onRemove: (it) => setEveryTags(withoutName(everyTags, it.name)) }),
+          h(NamePicker, { index: tagIndex, placeholder: "add a tag to every download", have: everyTags,
+            onPick: (n) => { if (!hasName(everyTags, n)) setEveryTags(everyTags.concat([n])); },
+            onNew: async (n) => {
+              try { const m = await createInStash("tag", n); refreshIndex(); if (!hasName(everyTags, m)) setEveryTags(everyTags.concat([m])); }
+              catch (e) { setError("Could not create the tag: " + e.message); }
+            }, newLabel: "Add new tag to Stash" }),
+          h("label", { className: "sb-label" }, "Performers"),
+          h(PickChips, { items: everyPerf.map((n) => ({ name: n, mode: "" })), onRemove: (it) => setEveryPerf(withoutName(everyPerf, it.name)) }),
+          h(NamePicker, { index: perfIndex, placeholder: "add a performer to every download", have: everyPerf,
+            onPick: (n) => { if (!hasName(everyPerf, n)) setEveryPerf(everyPerf.concat([n])); },
+            onNew: async (n) => {
+              try { const m = await createInStash("performer", n); refreshIndex(); if (!hasName(everyPerf, m)) setEveryPerf(everyPerf.concat([m])); }
+              catch (e) { setError("Could not create the performer: " + e.message); }
+            }, newLabel: "Add new performer to Stash" }),
 
           h("hr", null),
           h("label", { className: "sb-label" }, "Paste a video URL"),
@@ -1429,12 +1531,8 @@
           h("button", { type: "button", className: "btn btn-outline-warning btn-sm w-100 mt-2", onClick: cleanup }, "Clean up downloads"),
           h("small", { className: "sb-hint" }, "Removes leftover partial downloads, and finished videos in the download folder that aren't in Stash (older than 1 hour)."),
           h("div", { className: "sb-cog-row" },
-            h("button", { type: "button", className: "btn btn-sm sb-cog" + (showOptions ? " sb-cog-on" : ""), title: "Options",
-              onClick: () => {
-                if (showOptions) { setShowOptions(false); return; }
-                setEditor(null); setQEditor(null); setShowOptions(true);
-                op({ mode: "options" }).then((o) => o && setOptions(o)).catch((e) => setError("Could not read the options: " + e.message));
-              } },
+            h("button", { type: "button", className: "btn btn-sm sb-cog", title: "Settings (Stash Settings > Goon Browser)",
+              onClick: openSettings },
               h("svg", { xmlns: "http://www.w3.org/2000/svg", width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
                 strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" },
                 h("circle", { cx: 12, cy: 12, r: 3 }),
@@ -1443,8 +1541,6 @@
         ),
 
         h("div", { className: "sb-main" },
-          showOptions ? h(OptionsPanel, { options, tagIndex, onTagCreated: refreshIndex, onChange: setOptions, onClose: () => setShowOptions(false),
-            onError: setError, onMessage: setMessage }) : null,
           qEditor ? h(QueryEditor, { key: qEditor.stamp, initial: qEditor,
             onSaved: (r) => { setQuery(r); setQEditor(null); setError(null); setMessage("query_me.txt saved."); },
             onClose: () => setQEditor(null), onError: setError }) : null,
@@ -1482,16 +1578,117 @@
             });
           })(),
           cards.length ? h("div", { className: "sb-summary" },
-            (visible.length === cards.length ? `${cards.length} results` : `${visible.length} of ${cards.length} results fit the length filter`)
+            (visible.length === cards.length ? `${cards.length} results` : `${visible.length} of ${cards.length} results fit the filters`)
             + (loadingCount ? ` · loading details...` : "")) : null,
           h("div", { className: "sb-grid" },
-            visible.map((c) => h(Card, { key: c.url, card: c, quickTags: options.quickTags || [], queriedPerformers, onQuery: setQueried, onChange: updateCard, onDownload: download,
+            visible.map((c) => h(Card, { key: c.url, card: c, queriedPerformers, onQuery: setQueried, onChange: updateCard, onDownload: download,
               rules, tagIndex, perfIndex, onOpenPanel: (url, kind) => setPanel({ url, kind }) }))),
           hasMore ? h("button", { type: "button", className: "btn btn-secondary w-100 my-3", disabled: busy, onClick: () => doSearch(page + 1) },
             busy ? "Loading..." : "Load more") : null
         )
       ));
   }
+
+  // ------------------------------------------------ Stash Settings tab --
+  // The plugin's settings are a "Goon Browser" tab in Stash's Settings, after Goon UI's / Cleanup's
+  // (same way Goon UI does it: Stash has no hook for this, so the link is added to Stash's tab
+  // list and, while it's on, our panel is drawn in the settings area). /settings#goon-browser
+  const SET_TAB_ID = "configuration-tabs-tab-goon-browser";
+  const SET_HASH = "#goon-browser";
+  const SS_ON = "goon-browser.settings-on";
+  function setOn(v) { try { v ? sessionStorage.setItem(SS_ON, "1") : sessionStorage.removeItem(SS_ON); } catch (e) { /* ignore */ } }
+  function onSettingsPage() { return window.location.pathname.replace(/\/+$/, "") === "/settings"; }
+  function settingsOn() {
+    if (!onSettingsPage()) { setOn(false); return false; }
+    if (window.location.hash === SET_HASH) setOn(true);
+    try { return sessionStorage.getItem(SS_ON) === "1"; } catch (e) { return false; }
+  }
+  function openSettings() {
+    setOn(true);
+    navigate("/settings?tab=interface" + SET_HASH);
+    setTimeout(placeSettings, 0); setTimeout(placeSettings, 250);
+  }
+
+  function SettingsHost() {
+    const [options, setOptions] = useState(null);
+    const [tagIndex, setTagIndex] = useState(null);
+    const [error, setError] = useState(null);
+    const [message, setMessage] = useState(null);
+    const refresh = useCallback(() => { loadIndex("tag").then(setTagIndex).catch(() => {}); }, []);
+    useEffect(() => {
+      op({ mode: "options" }).then(setOptions).catch((e) => setError("Could not read the settings: " + e.message));
+      refresh();
+    }, []);
+    return h("div", { className: "goon-browser sb-settings" },
+      h("h4", null, "Goon Browser"),
+      error ? h("div", { className: "alert alert-danger" }, error) : null,
+      message ? h("div", { className: "alert alert-info py-1" }, message) : null,
+      options ? h(OptionsPanel, { options, tagIndex, onTagCreated: refresh, onChange: setOptions, onError: setError,
+        onMessage: (m) => { setMessage(m); setTimeout(() => setMessage(null), 2500); } })
+        : h("div", { className: "sb-hint" }, "Loading..."));
+  }
+
+  const settingsHost = document.createElement("div");
+  settingsHost.id = "sb-settings-host";
+  let settingsMounted = false;
+  function mountSettings() {
+    const RD = api.ReactDOM;
+    if (!RD) { settingsHost.textContent = "[Goon Browser] Stash's ReactDOM isn't available."; return; }
+    if (RD.createRoot) RD.createRoot(settingsHost).render(h(SettingsHost));
+    else RD.render(h(SettingsHost), settingsHost);
+  }
+  // any other settings tab turns ours off
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest && e.target.closest("a.nav-link[id^='configuration-tabs-tab-']");
+    if (a && a.id !== SET_TAB_ID) { setOn(false); setTimeout(placeSettings, 0); setTimeout(placeSettings, 250); }
+  }, true);
+
+  function placeSettings() {
+    const iface = document.getElementById("configuration-tabs-tab-interface");
+    if (!iface) {
+      if (settingsHost.parentElement) settingsHost.remove();
+      document.documentElement.classList.remove("sb-settings-on");
+      return;
+    }
+    // order: Interface, Goon UI, Goon Cleanup, Goon Browser, Security (CLAUDE.md section 10)
+    const after = (document.getElementById("configuration-tabs-tab-goon-cleanup")
+      || document.getElementById("configuration-tabs-tab-goon-ui") || iface).closest(".nav-item");
+    let ours = document.getElementById(SET_TAB_ID);
+    if (!ours) {
+      const wrap = document.createElement("div");
+      wrap.className = "nav-item";
+      ours = document.createElement("a");
+      ours.id = SET_TAB_ID;
+      ours.href = "/settings" + SET_HASH;
+      ours.className = "nav-link";
+      ours.setAttribute("role", "tab");
+      ours.textContent = "Goon Browser";
+      ours.addEventListener("click", (e) => { e.preventDefault(); openSettings(); });
+      wrap.appendChild(ours);
+    }
+    if (after && ours.parentElement.previousElementSibling !== after) after.parentElement.insertBefore(ours.parentElement, after.nextSibling);
+    const on = settingsOn();
+    ours.classList.toggle("active", on);
+    if (on) {
+      document.querySelectorAll("#configuration-tabs-tabs a.nav-link.active, .nav-pills a.nav-link.active")
+        .forEach((a) => { if (a !== ours) a.classList.remove("active"); });
+      const area = document.getElementById("settings-container");
+      if (area && settingsHost.parentElement !== area) area.appendChild(settingsHost);
+      if (!settingsMounted) { settingsMounted = true; mountSettings(); }
+    } else if (settingsHost.parentElement) {
+      settingsHost.remove();
+    }
+    document.documentElement.classList.toggle("sb-settings-on", on);
+  }
+  (function keepPlaced() {
+    let queued = false;
+    const run = () => { queued = false; try { placeSettings(); } catch (e) { console.warn("[Goon Browser] settings tab", e); } };
+    run();
+    new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(run); } })
+      .observe(document.body, { childList: true, subtree: true });
+    window.addEventListener("hashchange", run);
+    window.addEventListener("popstate", () => setTimeout(run, 0));
+  })();
 
   // ----------------------------------------------------------- register --
 

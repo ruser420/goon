@@ -83,8 +83,13 @@ QUERY_FILE = os.environ.get("GOON_QUERY_FILE", "/plugins/data/global/query_me.tx
 LOGINS_FILE = os.environ.get("GOON_LOGINS_FILE", "/plugins/data/global/.logins.json")
 # All settings, edited in the page's Options (cog). Nothing is in Stash's plugin settings.
 OPTIONS_FILE = os.path.join(DATA_DIR, "options.json")
+ORIENTATIONS = ["straight", "gay", "trans"]
 OPTION_DEFAULTS = {
-    "quickTags": [],                          # default tags: tick boxes on every card
+    # Orientation tick boxes in the sidebar's "Every download" section: tag names per box
+    # ("tags"), or Goon UI's orientation presets ("goon-ui", read by the page). Blank = no box.
+    "orientationSource": "tags",
+    "orientationTags": {"straight": [], "gay": [], "trans": []},
+    "searchDefaults": {},                     # the sidebar's "Set as default" (page state)
     "downloadQuality": "best",                # best / 1080p / 720p / 480p
     "downloadFolder": "/collection/Downloads",
     "detailsConcurrency": 4,                  # 1-10
@@ -298,8 +303,8 @@ def login_for(site_id):
         conf = _read_conf(conf_path)
         if conf.get("username") and conf.get("password"):
             return conf["username"], conf["password"]
-    raise RuntimeError(f"{_site_name(site_id)} needs a login - click the cog at the bottom of the "
-                       f"Goon Browser sidebar and enter it under Sites.")
+    raise RuntimeError(f"{_site_name(site_id)} needs a login - enter it in Stash Settings > "
+                       f"Goon Browser > Sites (or the cog at the bottom of the Browser sidebar).")
 
 
 # ---------------------------------------------------------------- options --
@@ -307,12 +312,18 @@ def login_for(site_id):
 def _clean_options(data):
     """OPTION_DEFAULTS filled in from data, every value checked."""
     out = dict(OPTION_DEFAULTS)
-    out["quickTags"] = []
-    seen = set()
-    for t in split_list(data.get("quickTags") or []):
-        if t.lower() not in seen:
-            seen.add(t.lower())
-            out["quickTags"].append(t)
+    out["orientationSource"] = "goon-ui" if data.get("orientationSource") == "goon-ui" else "tags"
+    ot = data.get("orientationTags") if isinstance(data.get("orientationTags"), dict) else {}
+    out["orientationTags"] = {}
+    for o in ORIENTATIONS:
+        seen, tags = set(), []
+        for t in split_list(ot.get(o) or []):
+            if t.lower() not in seen:
+                seen.add(t.lower())
+                tags.append(t)
+        out["orientationTags"][o] = tags
+    sd = data.get("searchDefaults")
+    out["searchDefaults"] = sd if isinstance(sd, dict) else {}
     q = str(data.get("downloadQuality") or "").strip().lower()
     if q in QUALITIES:
         out["downloadQuality"] = q
@@ -643,6 +654,25 @@ def split_list(text):
     return [p.strip() for p in (text or "").split(",") if p.strip()]
 
 
+def fix_caps(text):
+    """ALL-CAPS names -> first letter of each word capitalized ("JANE DOE" -> "Jane Doe").
+    Anything with a lowercase letter is left as it is."""
+    if not isinstance(text, str) or sum(c.isalpha() for c in text) < 2 or text != text.upper():
+        return text
+    import re
+    return re.sub(r"(^|[\s\-/(\[\"'.])([a-z])", lambda m: m.group(1) + m.group(2).upper(), text.lower())
+
+
+def _fix_list(items):
+    out, seen = [], set()
+    for x in items or []:
+        y = fix_caps(x)
+        if isinstance(y, str) and y.lower() not in seen:
+            seen.add(y.lower())
+            out.append(y)
+    return out
+
+
 def search(site_id, keywords="", performers="", tags="", sort=None, page=1):
     mod = load_site(site_id)
     info = getattr(mod, "INFO", {})
@@ -652,6 +682,8 @@ def search(site_id, keywords="", performers="", tags="", sort=None, page=1):
     out = mod.search(s, (keywords or "").strip(), split_list(performers), split_list(tags),
                      sort, int(page or 1), log)
     out.setdefault("results", [])
+    for r in out["results"]:
+        r["title"] = fix_caps(r.get("title"))
     out.setdefault("has_more", False)
     out.setdefault("notes", [])
     return out
@@ -664,9 +696,10 @@ def details(url, site_id=None):
     mod = load_site(site_id)
     s = get_session(site_id)
     d = mod.details(s, url, log) or {}
-    d["performers"] = apply_performer_rules(d.get("performers") or [])
-    d["tags"] = apply_tag_rules(site_id, d.get("tags") or [])
-    d["suggested_tags"] = [t for t in apply_tag_rules(site_id, d.get("suggested_tags") or [])
+    d["title"] = fix_caps(d.get("title"))
+    d["performers"] = apply_performer_rules(_fix_list(d.get("performers")))
+    d["tags"] = apply_tag_rules(site_id, _fix_list(d.get("tags")))
+    d["suggested_tags"] = [t for t in apply_tag_rules(site_id, _fix_list(d.get("suggested_tags")))
                            if t.lower() not in {x.lower() for x in d["tags"]}]
     d.setdefault("extra", {})
     d["site"] = site_id
