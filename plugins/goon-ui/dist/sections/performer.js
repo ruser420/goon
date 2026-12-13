@@ -78,6 +78,36 @@
     return { body: side(1) + " " + side(-1), arms: arm(1) + " " + arm(-1), bu, wa, hi, sh };
   }
 
+  // Browser button: only when Goon Browser is installed and on. Opens /browser and puts the
+  // name in its Keywords box, ready to search (not searched yet).
+  let browserOn = null;
+  function hasBrowser() {
+    if (!browserOn) browserOn = G.gql("{ plugins { id enabled } }", null, { raw: true })
+      .then((d) => (d.plugins || []).some((x) => x.id === "goon-browser" && x.enabled !== false)).catch(() => false);
+    return browserOn;
+  }
+  function fillBrowser(name) {
+    const set = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+    let tries = 0;
+    const t = setInterval(() => {
+      const root = document.querySelector(".goon-browser");
+      const box = root && root.querySelector('input[placeholder="enter keywords"]');
+      if (box) {
+        clearInterval(t);
+        set.call(box, name);
+        box.dispatchEvent(new Event("input", { bubbles: true }));
+        box.focus();
+      } else if (++tries > 50) { clearInterval(t); console.warn("[Goon UI] Goon Browser search box not found"); }
+    }, 100);
+  }
+  function BrowserButton(props) {
+    const [on, setOn] = React.useState(false);
+    React.useEffect(() => { let ok = true; hasBrowser().then((v) => ok && setOn(v)); return () => { ok = false; }; }, []);
+    if (!on) return null;
+    return h("button", { type: "button", className: "btn btn-secondary btn-sm", title: "Open Goon Browser with this name in the search box",
+      onClick: () => { G.navigate("/browser"); fillBrowser(props.name); } }, G.icon("search", 14), " Browser");
+  }
+
   function Figure(props) {
     const { m, heightCm, children, back } = props;
     const o = outline(m);
@@ -259,7 +289,8 @@
             title: locked ? "Follows the 8 ratings (open Ratings to change)" : "Click a star to rate" }),
           G.ratings ? h("button", { type: "button", className: "btn btn-secondary btn-sm", onClick: () => setRatingsOpen(true) }, "Ratings") : null,
           h("span", { className: "gu-pill gu-pf-o", title: "O's" }, G.icon("drop", 14), p.o_counter || 0),
-          h(G.ui.QueryButton, { kind: "performer", text: p.name })),
+          h(G.ui.QueryButton, { kind: "performer", text: p.name }),
+          h(BrowserButton, { name: p.name })),
         h("div", { className: "gu-pf-watch" },
           h("span", null, h("strong", null, G.fmt.hours(watched)), " watched"),
           h("span", null, rk === undefined ? "…" : rk ? h(React.Fragment, null, h("strong", null, "#" + rk.n), ` of ${rk.of} rated performers`) : "Not ranked (no rating)"),

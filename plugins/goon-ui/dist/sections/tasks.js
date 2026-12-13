@@ -77,6 +77,7 @@
     const queued = jobs.filter((j) => j.status === "READY");
     const live = jobs.filter((j) => ["FINISHED", "FAILED", "CANCELLED"].indexOf(j.status) >= 0);
     const [hist, setHist] = React.useState([]);
+    const [shown, setShown] = React.useState(10);
     React.useEffect(() => {
       let ok = true;
       const load = () => G.op("tasks.history").then((r) => ok && setHist(r.jobs || [])).catch(() => {});
@@ -88,14 +89,16 @@
     const seen = new Set(live.map(key));
     const done = live.concat(hist.filter((j) => !seen.has(key(j))))
       .sort((a, b) => new Date(b.endTime || 0) - new Date(a.endTime || 0));
-    const section = (title, list, render, empty) => h("section", { className: "gu-tasks-section" },
+    const section = (title, list, render, empty, max) => h("section", { className: "gu-tasks-section" },
       h("h2", null, title, h("span", { className: "gu-muted" }, " " + list.length)),
-      list.length ? list.map(render) : h("div", { className: "gu-tasks-empty" }, empty));
+      list.length ? (max ? list.slice(0, max) : list).map(render) : h("div", { className: "gu-tasks-empty" }, empty),
+      max && list.length > max ? h("button", { type: "button", className: "btn btn-secondary btn-sm gu-tasks-more", onClick: () => setShown(max + 10) },
+        "Show " + Math.min(10, list.length - max) + " more") : null);
     return h("div", { className: "gu-tasks-page" },
       h("h1", null, "Tasks"),
       section("Running", running, (j) => h(Running, { key: j.id, job: j }), "Nothing running."),
       section("Queued", queued, (j, i) => h(Queued, { key: j.id, job: j, n: i + 1 }), "Nothing waiting."),
-      section("Completed (last 7 days)", done, (j) => h(Done, { key: key(j), job: j }), "No tasks finished in the last 7 days."),
+      section("Completed (last 7 days)", done, (j) => h(Done, { key: key(j), job: j }), "No tasks finished in the last 7 days.", shown),
       h("div", { className: "gu-set-note" }, "Start tasks from Settings > Tasks."));
   }
 
