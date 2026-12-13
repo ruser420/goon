@@ -51,7 +51,9 @@
       ["Organized", s.organized ? "Yes" : "No"],
       ["Length", file.duration ? G.fmt.duration(file.duration) : null],
       ["Plays / O's", `${s.play_count || 0} / ${s.o_counter || 0}`],
-    ] }), h("div", { className: "gu-info-actions" }, h(G.ui.QueryButton, { kind: "scene", text: G.sceneQueryText(s) }))) });
+    ] }), h("div", { className: "gu-info-actions" },
+      h(G.ui.QueueButton, { id: s.id, title: s.title || file.basename }),
+      h(G.ui.QueryButton, { kind: "scene", text: G.sceneQueryText(s) }))) });
   }
 
   function SceneMenu(props) {

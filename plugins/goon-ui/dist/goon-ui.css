@@ -160,3 +160,6 @@ nav.top-nav .navbar-buttons > button.nav-utility[title="Help"] { display: none !
 .gu-bulkq-title { font-weight:600; }
 .gu-bulkq-item { display:inline-flex; align-items:center; gap:.3rem; margin:0; cursor:pointer; }
 .gu-bulkq-item .gu-muted { font-size:.8em; }
+
+/* Settings > Interface: the Menu items switches do nothing with Goon UI's top bar */
+.setting-group:has(#menu-items-scenes) { display: none !important; }

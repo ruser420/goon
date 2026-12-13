@@ -1,6 +1,7 @@
 /*
  * Goon UI - /tasks: running, queued and completed tasks, with cancel buttons.
- * Completed tasks are shown for as long as Stash keeps them (no history of our own).
+ * Completed tasks: Stash's own plus the plugin's task history (finished tasks are saved as
+ * they end, kept 7 days - backend tasks.history / tasks.record).
  */
 (function () {
   "use strict";
@@ -74,7 +75,18 @@
     React.useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t); }, []);
     const running = jobs.filter((j) => j.status === "RUNNING" || j.status === "STOPPING");
     const queued = jobs.filter((j) => j.status === "READY");
-    const done = jobs.filter((j) => ["FINISHED", "FAILED", "CANCELLED"].indexOf(j.status) >= 0)
+    const live = jobs.filter((j) => ["FINISHED", "FAILED", "CANCELLED"].indexOf(j.status) >= 0);
+    const [hist, setHist] = React.useState([]);
+    React.useEffect(() => {
+      let ok = true;
+      const load = () => G.op("tasks.history").then((r) => ok && setHist(r.jobs || [])).catch(() => {});
+      load();
+      window.addEventListener("gu-tasks-recorded", load);
+      return () => { ok = false; window.removeEventListener("gu-tasks-recorded", load); };
+    }, []);
+    const key = G.jobKey || ((j) => j.description + "|" + j.startTime + "|" + j.endTime);
+    const seen = new Set(live.map(key));
+    const done = live.concat(hist.filter((j) => !seen.has(key(j))))
       .sort((a, b) => new Date(b.endTime || 0) - new Date(a.endTime || 0));
     const section = (title, list, render, empty) => h("section", { className: "gu-tasks-section" },
       h("h2", null, title, h("span", { className: "gu-muted" }, " " + list.length)),
@@ -83,7 +95,7 @@
       h("h1", null, "Tasks"),
       section("Running", running, (j) => h(Running, { key: j.id, job: j }), "Nothing running."),
       section("Queued", queued, (j, i) => h(Queued, { key: j.id, job: j, n: i + 1 }), "Nothing waiting."),
-      section("Completed", done, (j) => h(Done, { key: j.id, job: j }), "Stash keeps finished tasks for a short while; none right now."),
+      section("Completed (last 7 days)", done, (j) => h(Done, { key: key(j), job: j }), "No tasks finished in the last 7 days."),
       h("div", { className: "gu-set-note" }, "Start tasks from Settings > Tasks."));
   }
 

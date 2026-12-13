@@ -182,8 +182,6 @@
     const save = (patch) => G.saveOptions({ queue: patch });
     return h(React.Fragment, null,
       h("h6", null, "Layout"),
-      h(Row, { label: "Queue scenes per page", hint: "The Queue page (eye button in the top bar)." },
-        h(Num, { value: q.perPage, min: 4, max: 500, onChange: (v) => save({ perPage: v || 40 }) })),
       h(Row, { label: "Recommended scenes", hint: "After the last queue scene, past the divider. Any number; 0 = none." },
         h(Num, { value: q.recommended, min: 0, max: 200, onChange: (v) => save({ recommended: v === "" ? 0 : Math.max(0, Math.round(v)) }) })),
       h(Row, { label: "Hide recommended", hint: "Also a switch on the Queue page." },
