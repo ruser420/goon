@@ -23,8 +23,6 @@
 
 .gu-query { position: relative; display: inline-block; }
 .gu-query-btn--set { box-shadow: 0 0 0 2px #3b82f6 inset; }
-.gu-query-count { margin-left: .35rem; font-size: .75em; background: #3b82f6; color: #fff; border-radius: 8px; padding: 0 .35rem; }
-.gu-query-pop { left: 0; top: calc(100% + 4px); }
 
 .gu-modal-back { position: fixed; inset: 0; z-index: 1070; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; padding: 1rem; }
 .gu-modal { width: min(560px, 100%); max-height: calc(100vh - 2rem); overflow: auto; border-radius: 18px;

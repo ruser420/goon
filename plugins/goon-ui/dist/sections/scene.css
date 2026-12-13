@@ -24,9 +24,7 @@ html.gu-scene-on .scene-player-container .video-js .vjs-control-bar {
   background: rgba(255,255,255,.05); border-radius: 0 0 12px 12px; }
 html.gu-scene-on .scene-player-container .video-js .vjs-progress-control { position: static; }
 html.gu-scene-on .scene-player-container .scrubber-wrapper { display: none !important; }
-.gu-vjs-random svg, .gu-vjs-o svg { vertical-align: middle; }
-.gu-vjs-o { width: auto !important; padding: 0 .5em !important; color: #5fb3ff; }
-.gu-vjs-o-n { margin-left: .25em; font-weight: 600; font-size: 1.1em; vertical-align: middle; color: #fff; }
+.gu-vjs-random svg { vertical-align: middle; }
 
 /* ─── Info under the player ─── */
 .gu-scene-info { padding: 1rem 0 .25rem; display: flex; flex-direction: column; gap: .6rem; }
@@ -90,3 +88,10 @@ html.gu-scene-on.gu-scene-hist .scene-tabs > .tab-content { display: none !impor
 .gu-scene-hist-list li { display: flex; gap: 1rem; padding: .3rem .2rem; border-bottom: 1px solid rgba(255,255,255,.05); font-size: .9rem; }
 .gu-scene-hist-k { display: inline-flex; align-items: center; gap: .35rem; min-width: 80px; opacity: .85; }
 .gu-scene-hist-o { color: #5fb3ff; }
+.gu-scene-hist-list li > span:nth-child(2) { flex: 1 1 auto; }
+.gu-scene-hist-del { background: transparent; border: 0; color: inherit; opacity: .45; padding: 0 .4rem; border-radius: 4px; line-height: 1.4; }
+.gu-scene-hist-del:hover { opacity: 1; background: rgba(220,53,69,.25); }
+.gu-scene-org { display: inline-flex; align-items: center; gap: .35rem; margin: 0 0 0 auto; font-size: .9rem; cursor: pointer; }
+.gu-pill-btn { border: 0; color: inherit; cursor: pointer; }
+.gu-pill-btn:hover { background: rgba(95,179,255,.22); }
+.gu-pill-plus { opacity: .6; font-weight: 700; margin-left: .1rem; }

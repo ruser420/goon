@@ -137,8 +137,8 @@
     const save = (patch) => G.saveOptions({ home: patch });
     return h(React.Fragment, null,
       h("h6", null, "Layout"),
-      h(Row, { label: "Recommended scenes", hint: "First in the grid, before the divider." },
-        h(Select, { value: String(hm.recommended), onChange: (v) => save({ recommended: Number(v) }), options: [["0", "None"], ["4", "4"], ["5", "5"], ["6", "6"]] })),
+      h(Row, { label: "Recommended scenes", hint: "First in the grid, before the divider. Any number; 0 = none." },
+        h(Num, { value: hm.recommended, min: 0, max: 200, onChange: (v) => save({ recommended: v === "" ? 0 : Math.max(0, Math.round(v)) }) })),
       h(Row, { label: "Scenes per page", hint: "Recommended scenes count toward this." },
         h(Num, { value: hm.perPage, min: 8, max: 200, onChange: (v) => save({ perPage: v || 40 }) })),
       h("h6", null, "The grid"),

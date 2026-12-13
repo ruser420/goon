@@ -421,6 +421,14 @@ a.gu-pill--tag:active,
     border-radius: 4px;
     background: rgba(0, 0, 0, 0.72);
 }
+/* Plays (Goon UI) sit left of Stash's counts, in the same badge. */
+.gu-thumb-counts .gu-thumb-row .card-popovers {
+    background: transparent;
+    padding: 0 !important;
+}
+.gu-thumb-counts .gu-thumb-row > :not(.card-popovers, .gu-thumb-plays) { display: none !important; }
+.gu-thumb-counts .gu-thumb-plays .btn { cursor: default; }
+.gu-thumb-counts .gu-thumb-plays .btn:hover { background: transparent !important; }
 /* Each button sits in a wrapper (Stash's popover trigger); as flex
    boxes they carry no line of text, so the badge is the button's
    height — the duration's — not the page's 21px line. */

@@ -97,12 +97,16 @@
         try {
             var G = window.GoonUI;
             var hasCounts = (scene.groups || []).length || (scene.scene_markers || []).length ||
-                scene.o_counter || (scene.galleries || []).length || scene.organized;
+                scene.o_counter || (scene.galleries || []).length || scene.organized || scene.play_count;
             var next = Object.assign({}, props, {
                 title: h(React.Fragment, null, props.title,
                     G.cards && G.cards.SceneInfo ? h(G.cards.SceneInfo, { scene: scene }) : null),
                 overlays: h(React.Fragment, null, props.overlays,
-                    hasCounts ? C.thumbCounts(props.popovers) : null,
+                    hasCounts ? C.thumbCounts(h("div", { className: "card-popovers gu-thumb-row" },
+                        scene.play_count ? h("div", { className: "gu-thumb-plays" },
+                            h("span", { className: "minimal btn btn-secondary", title: "Plays" },
+                                G.icon ? G.icon("play", 12) : "▶", h("span", null, scene.play_count))) : null,
+                        props.popovers)) : null,
                     G.cards && G.cards.SceneMenu ? h(G.cards.SceneMenu, { scene: scene }) : null),
                 popovers: null
             });

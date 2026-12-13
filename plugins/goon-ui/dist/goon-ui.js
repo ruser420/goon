@@ -361,12 +361,6 @@
     return h("a", Object.assign({}, props, { onClick: (e) => { if (e.metaKey || e.ctrlKey || e.button === 1) return; e.preventDefault(); e.stopPropagation(); if (props.onNav) props.onNav(); navigate(props.href); } }), props.children);
   }
 
-  // Query button + pop-up with the three ticks (same identifiers as Goon Cleanup).
-  const QUERY_SETS = {
-    performer: [["60", "Find scenes"], ["61", "Find new scenes"], ["62", "Update performer card"]],
-    studio: [["70", "Find scenes"], ["71", "Find new scenes"], ["72", "Update studio card"]],
-    scene: [["80", "Lookup"]],
-  };
   // Scene search text, as Goon Cleanup writes it: "Performer - Performer -- Title", else the
   // performers, else the title, else the file name broken into words.
   const JUNK = new Set(["mp4", "mkv", "avi", "wmv", "mov", "webm", "m4v", "flv", "ts", "hd", "uhd", "fhd", "sd", "4k", "8k",
@@ -381,30 +375,29 @@
     return base.replace(/([a-z])([A-Z])/g, "$1 $2").split(/[\s._\-\[\]()+,]+/).map((w) => w.toLowerCase())
       .filter((w) => w && !JUNK.has(w) && !/^\d+$/.test(w) && !/^\d{3,4}[pi]$/.test(w)).join(" ") || base;
   }
+  // Query button (same as Goon Cleanup): "Query" adds "TYPE | TEXT" to query_me.txt,
+  // "Queried ✓" takes the line off again (with any old identifiers on it).
   function QueryButton(props) {
-    const pop = usePopover();
-    const [ids, setIds] = React.useState(null);
+    const [on, setOn] = React.useState(null);
     const [busy, setBusy] = React.useState(false);
-    const load = () => op("query.get", { kind: props.kind, text: props.text }).then((r) => setIds(r.ids || [])).catch(() => setIds([]));
-    React.useEffect(() => { load(); }, [props.kind, props.text]);
-    const toggle = (ident, on) => {
+    React.useEffect(() => {
+      let ok = true;
+      op("query.get", { kind: props.kind, text: props.text }).then((r) => ok && setOn(!!r.on)).catch(() => ok && setOn(false));
+      return () => { ok = false; };
+    }, [props.kind, props.text]);
+    const flip = (e) => {
+      e.preventDefault(); e.stopPropagation();
       setBusy(true);
-      op("query.toggle", { kind: props.kind, text: props.text, ident, on })
-        .then(load).catch((e) => alertLine(e.message)).finally(() => setBusy(false));
+      op("query.toggle", { kind: props.kind, text: props.text, on: !on })
+        .then((r) => { setOn(!!r.on); alertLine((r.on ? "Query + " : "Query - ") + (r.line || props.text)); })
+        .catch((er) => alertLine(er.message)).finally(() => setBusy(false));
     };
-    const set = ids && ids.length;
-    return h("span", { className: "gu-query", ref: pop.ref },
+    return h("span", { className: "gu-query" },
       h("button", {
-        type: "button", className: "btn btn-secondary btn-sm gu-query-btn" + (set ? " gu-query-btn--set" : ""),
-        onClick: (e) => { e.preventDefault(); e.stopPropagation(); pop.setOpen(!pop.open); },
-        title: "Add to the search list (query_me.txt)",
-      }, "Query", set ? h("span", { className: "gu-query-count" }, ids.length) : null),
-      pop.open ? h("div", { className: "gu-pop gu-query-pop", onClick: (e) => e.stopPropagation() },
-        h("div", { className: "gu-pop-title" }, "Search list"),
-        QUERY_SETS[props.kind].map(([ident, label]) => h("label", { key: ident, className: "gu-check" },
-          h("input", { type: "checkbox", disabled: busy || ids == null, checked: !!(ids && ids.indexOf(ident) >= 0),
-            onChange: (e) => toggle(ident, e.target.checked) }),
-          h("span", null, label), h("span", { className: "gu-muted" }, ident)))) : null);
+        type: "button", disabled: busy || on == null, onClick: flip,
+        className: "btn btn-secondary btn-sm gu-query-btn" + (on ? " gu-query-btn--set" : ""),
+        title: on ? "In query_me.txt - click to take it off" : "Add to the search list (query_me.txt)",
+      }, on ? "Queried ✓" : "Query"));
   }
 
   let toastTimer = null;

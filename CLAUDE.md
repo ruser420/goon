@@ -55,7 +55,8 @@ plugins/goon-<name>/
 - Numbering: MAJOR.MINOR.PATCH. All plugins started at **1.0.0** (switchover, 2026-12-09;
   fixes made while the switchover is being verified stay 1.0.0 - counting starts after that).
   Exception (user's choice, 2026-12-12): Goon UI started at **0.0.1**, counted up to 0.0.6,
-  then went to **1.0.0** on 2026-12-12 (user's choice) and counts up from there by the same rules.
+  then went to **1.0.0** on 2026-12-12 and to **1.1.1** on 2026-12-13 (user's choices, to line up with the
+  other Goon plugins) and counts up from there by the same rules.
   - Every release is a PATCH bump (1.0.1, 1.0.2, ...), whatever it changes - new
     features and removed settings included.
   - MINOR (1.1.0) or MAJOR (2.0.0) only when the user says so (they decide when a set of
@@ -88,13 +89,12 @@ plugins/goon-<name>/
 ## 6. The shared search list: /plugins/data/global/query_me.txt
 
 The format is described in the repo README ("query_me.txt"). Rules for every plugin:
-- The `#` lines (header + KEY) are the user's: never rewritten, never added to by code.
-  A new identifier's KEY line is added by hand (give the user a one-line command).
-- One line per TYPE + SEARCH TEXT (case ignored); identifiers in number order.
-- Lines are only added by a user action (a button), never automatically.
-- Identifiers in use: 60-62 performer, 70-72 studio (Cleanup and Goon UI), 80 scene lookup
-  (Goon UI, user's choice 2026-12-12), 86 scene (Cleanup). A new plugin picks
-  an unused range and adds it to the repo README's table.
+- The `#` lines (header) are the user's: never rewritten, never added to by code.
+- Lines are `TYPE | SEARCH TEXT`, one per TYPE + SEARCH TEXT (case ignored).
+- No identifiers (user's choice, 2026-12-13). Code writes none; an older line's ` | 60 - 62`
+  is ignored, kept as it is, and removed with its line.
+- Lines are only added or removed by a user action (a button), never automatically.
+- TYPEs in use: performer, studio (Cleanup and Goon UI), scene (Cleanup and Goon UI).
 
 ### 6b. The "needs review" list: /plugins/data/global/review_me.txt
 

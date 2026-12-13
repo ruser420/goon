@@ -114,12 +114,71 @@
     return h("div", { className: "gu-in-tile" }, h("div", { className: "gu-in-tile-v" }, props.value), h("div", { className: "gu-in-tile-l" }, props.label),
       props.sub ? h("div", { className: "gu-in-tile-s gu-muted" }, props.sub) : null);
   }
-  function Card(props) {
-    return h("section", { className: "gu-in-card" + (props.wide ? " gu-in-card--wide" : "") },
-      h("h6", null, props.title, props.sub ? h("span", { className: "gu-muted" }, " · " + props.sub) : null), props.children);
-  }
-  // Clicking "Show all" asks the page to read the library again, so a full list is fresh.
+  // Opening a whole list asks the page to read the library again, so it is fresh.
   const Fresh = React.createContext(() => {});
+  // Every list shows its top 10; the card's title opens the whole list in a window over the
+  // page. Lists register their full version with the card they sit in (FullCtx).
+  const FullCtx = React.createContext(null);
+  let fullSeq = 0;
+  function useFull(on, label, render) {
+    const reg = React.useContext(FullCtx);
+    const ref = React.useRef(render);
+    ref.current = render;
+    const id = React.useRef(null);
+    if (id.current == null) id.current = "l" + (++fullSeq);
+    React.useEffect(() => {
+      if (!reg || !on) return undefined;
+      reg.add(id.current, label, () => ref.current());
+      return () => reg.remove(id.current);
+    }, [reg, on, label]);
+  }
+  function Card(props) {
+    const lists = React.useRef(new Map());
+    const [, bump] = React.useState(0);
+    const [open, setOpen] = React.useState(false);
+    const fresh = React.useContext(Fresh);
+    const reg = React.useMemo(() => ({
+      add: (k, label, render) => { lists.current.set(k, { label, render }); bump((n) => n + 1); },
+      remove: (k) => { lists.current.delete(k); bump((n) => n + 1); },
+    }), []);
+    const items = Array.from(lists.current.values());
+    const sub = props.sub ? h("span", { className: "gu-muted" }, " · " + props.sub) : null;
+    return h("section", { className: "gu-in-card" + (props.wide ? " gu-in-card--wide" : "") },
+      h("h6", null, items.length
+        ? h("button", { type: "button", className: "gu-in-title-btn", title: "Show the whole list", onClick: () => { fresh(); setOpen(true); } },
+          props.title, h("span", { className: "gu-in-title-more" }, " ›"))
+        : props.title, sub),
+      h(FullCtx.Provider, { value: reg }, props.children),
+      open ? h(G.ui.Modal, { title: props.title, sub: props.sub, className: "gu-in-modal", onClose: () => setOpen(false) },
+        h("div", { className: items.length > 1 ? "gu-in-modal-two" : "gu-in-modal-one" }, items.map((x, i) => h("div", { key: i },
+          items.length > 1 && x.label ? h("div", { className: "gu-in-mini-h" }, x.label) : null, x.render())))) : null);
+  }
+  const FULL_CAP = 5000;   // a whole list stops here, so a huge library stays quick
+
+  // Ticks in a whole-list window (Review only): pick rows, then add them to query_me.txt.
+  function usePick() {
+    const [sel, setSel] = React.useState(() => new Set());
+    const toggle = (k) => setSel((cur) => { const n = new Set(cur); n.has(k) ? n.delete(k) : n.add(k); return n; });
+    return { sel, setSel, toggle };
+  }
+  function QueryBar(props) {
+    const kind = props.kind;
+    const [busy, setBusy] = React.useState(false);
+    const texts = props.rows.filter((r) => props.pick.sel.has(r.key)).map((r) => r.text).filter(Boolean);
+    const allOn = props.rows.length && props.rows.every((r) => props.pick.sel.has(r.key));
+    const add = () => {
+      setBusy(true);
+      G.op("query.addMany", { kind, texts })
+        .then((r) => { G.alertLine(`Query: ${r.added} of ${r.count} added`); props.pick.setSel(new Set()); })
+        .catch((e) => G.alertLine("Query: couldn't add - " + e.message)).finally(() => setBusy(false));
+    };
+    return h("div", { className: "gu-in-qbar" },
+      h("label", { className: "gu-in-qall" }, h("input", { type: "checkbox", checked: !!allOn,
+        onChange: () => props.pick.setSel(allOn ? new Set() : new Set(props.rows.map((r) => r.key))) }), " All"),
+      h("button", { type: "button", className: "btn btn-primary btn-sm", disabled: busy || !texts.length, onClick: add },
+        texts.length ? `Add ${texts.length} to query` : "Add to query"));
+  }
+
   // A ranked list: rows [label (node), value text, href, bar value]. Shows 5 until expanded.
   // Most / least first button (most first by default).
   function DirBtn(props) {
@@ -127,26 +186,23 @@
       onClick: () => props.onChange(!props.asc) }, props.asc ? "↑ Least first" : "↓ Most first");
   }
   function Top(props) {
-    const [all, setAll] = React.useState(false);
     const [asc, setAsc] = React.useState(false);
-    const fresh = React.useContext(Fresh);
     let rows = props.rows.filter(Boolean);
+    useFull(!props.arrow && rows.length > 0, props.label || "", () => h(TopRows, { rows: rows.slice(0, FULL_CAP), all: true }));
     if (props.arrow && asc) rows = rows.slice().reverse();
     if (!rows.length) return h("div", { className: "gu-muted" }, props.empty || "Nothing yet.");
     if (props.arrow) return h(React.Fragment, null, h("div", { className: "gu-in-sort" }, h(DirBtn, { asc, onChange: setAsc })),
       h(Top, Object.assign({}, props, { arrow: false, rows, key: asc ? "a" : "d" })));
-    const n = props.n || 5;
-    const CAP = 500;   // a full list stops here, so a huge library stays quick
-    const shown = all ? rows.slice(0, CAP) : rows.slice(0, n);
+    return h(TopRows, { rows: rows.slice(0, props.n || 10) });
+  }
+  function TopRows(props) {
+    const rows = props.rows, all = props.all;
     const max = Math.max(...rows.map((r) => r[3] != null ? r[3] : 0), 1);
-    return h(React.Fragment, null,
-      h("ol", { className: "gu-in-top" + (all ? " gu-in-top--all" : "") }, shown.map((r, i) => h("li", { key: i },
-        all ? h("span", { className: "gu-in-top-i" }, i + 1) : null,
-        h("span", { className: "gu-in-top-name" }, r[2] ? h(Link, { href: r[2] }, r[0]) : r[0]),
-        h("span", { className: "gu-in-top-val" }, r[1]),
-        r[3] != null ? h("span", { className: "gu-in-top-bar", style: { width: (100 * r[3] / max) + "%" } }) : null))),
-      rows.length > n ? h("button", { type: "button", className: "gu-in-more", onClick: () => { if (!all) fresh(); setAll(!all); } },
-        all ? "Show top " + n : rows.length > CAP ? `Show top ${CAP}` : `Show all ${rows.length}`) : null);
+    return h("ol", { className: "gu-in-top" + (all ? " gu-in-top--all" : "") }, rows.map((r, i) => h("li", { key: i },
+      all ? h("span", { className: "gu-in-top-i" }, i + 1) : null,
+      h("span", { className: "gu-in-top-name" }, r[2] ? h(Link, { href: r[2] }, r[0]) : r[0]),
+      h("span", { className: "gu-in-top-val" }, r[1]),
+      r[3] != null ? h("span", { className: "gu-in-top-bar", style: { width: (100 * r[3] / max) + "%" } }) : null)));
   }
 
   // A ranked list with a "by" pick and an arrow for most / least first (most first by default).
@@ -402,8 +458,8 @@
     const rank = (m, key, base) => Array.from(m.entries()).filter(([, v]) => v[key] > 0).sort((a, b) => b[1][key] - a[1][key])
       .map(([k, v]) => { const [id, name] = k.indexOf("|") > 0 ? k.split("|") : [null, k]; return [name, v[key], base && id ? base + id : null, v[key]]; });
     const pair = (title, m, base, extra) => h(Card, { title }, extra ? h("div", { className: "gu-in-form" }, extra) : null, h("div", { className: "gu-in-two" },
-      h("div", null, h("div", { className: "gu-in-mini-h" }, "Played"), h(Top, { arrow: true, rows: rank(m, "plays", base) })),
-      h("div", null, h("div", { className: "gu-in-mini-h" }, "O's"), h(Top, { arrow: true, rows: rank(m, "o", base) }))));
+      h("div", null, h("div", { className: "gu-in-mini-h" }, "Played"), h(Top, { arrow: true, label: "Played", rows: rank(m, "plays", base) })),
+      h("div", null, h("div", { className: "gu-in-mini-h" }, "O's"), h(Top, { arrow: true, label: "O's", rows: rank(m, "o", base) }))));
 
     // O history
     const counts = {};
@@ -480,59 +536,83 @@
 
   // ----------------------------------------------------------------- Review --
   // rows: [name, href, thumbnail, sort value]. Sorted by the value, most first; the arrow flips it.
+  // rows: [name, href, thumbnail, sort value, query text]. props.kind: the query type (scene,
+  // performer, studio) - its whole-list window gets ticks and "Add to query".
   function List(props) {
-    const [all, setAll] = React.useState(false);
+    return h(Card, { title: props.title, sub: String(props.rows.length) }, h(ListBody, props));
+  }
+  function ListBody(props) {
     const [asc, setAsc] = React.useState(false);
-    const fresh = React.useContext(Fresh);
     const sorted = props.rows.slice().sort((a, b) => (asc ? 1 : -1) * ((a[3] || 0) - (b[3] || 0)));
-    const rows = all ? sorted : sorted.slice(0, 10);
-    return h(Card, { title: props.title, sub: String(props.rows.length) },
+    useFull(sorted.length > 0, "", () => h(ListRows, { rows: sorted.slice(0, FULL_CAP), pics: props.pics, round: props.round, kind: props.kind, all: true }));
+    return h(React.Fragment, null,
       props.rows.length > 1 ? h("div", { className: "gu-in-sort" }, h("span", { className: "gu-muted gu-in-sort-l" }, props.by), h(DirBtn, { asc, onChange: setAsc })) : null,
-      props.rows.length ? h("ul", { className: "gu-in-list gu-in-list--pics" }, rows.map((r) => h("li", { key: r[1] }, h(Link, { href: r[1] },
-        props.pics ? h("span", { className: "gu-in-thumb" + (props.round ? " gu-in-thumb--round" : "") }, r[2] ? h("img", { src: r[2], alt: "", loading: "lazy" }) : null) : null, h("span", null, r[0])))))
-        : h("div", { className: "gu-muted" }, "None - all done."),
-      props.rows.length > 10 ? h("button", { type: "button", className: "btn btn-link btn-sm", onClick: () => { if (!all) fresh(); setAll(!all); } }, all ? "Show fewer" : `Show all ${props.rows.length}`) : null);
+      props.rows.length ? h(ListRows, { rows: sorted.slice(0, 10), pics: props.pics, round: props.round })
+        : h("div", { className: "gu-muted" }, "None - all done."));
+  }
+  function ListRows(props) {
+    const pick = usePick();
+    const sel = !!(props.all && props.kind);
+    const item = (r) => h(React.Fragment, null,
+      props.pics ? h("span", { className: "gu-in-thumb" + (props.round ? " gu-in-thumb--round" : "") }, r[2] ? h("img", { src: r[2], alt: "", loading: "lazy" }) : null) : null,
+      h("span", null, r[0]));
+    return h(React.Fragment, null,
+      sel ? h(QueryBar, { kind: props.kind, pick, rows: props.rows.map((r) => ({ key: r[1], text: r[4] })) }) : null,
+      h("ul", { className: "gu-in-list gu-in-list--pics" + (props.all ? " gu-in-list--all" : "") }, props.rows.map((r) => h("li", { key: r[1] },
+        sel ? h("label", { className: "gu-in-sel" }, h("input", { type: "checkbox", checked: pick.sel.has(r[1]), onChange: () => pick.toggle(r[1]) })) : null,
+        h(Link, { href: r[1] }, item(r))))));
   }
   const ORG_SORTS = [["u", "Not organized", (r) => r.u], ["o", "Organized", (r) => r.o], ["pct", "% organized", (r) => r.pct], ["n", "Scenes", (r) => r.o + r.u],
     ["plays", "Plays", (r) => r.p.plays || 0], ["oc", "O's", (r) => r.p.o_counter || 0], ["name", "Name", null]];
   function Review(props) {
     const { scenes, perfs, studios, tags, byPerf } = props.d;
-    const [sort, setSort] = React.useState(() => G.readLS("goon-ui-stats-org-sort", "u"));
-    const [asc, setAsc] = React.useState(false);
-    const [all, setAll] = React.useState(false);
-    React.useEffect(() => { G.writeLS("goon-ui-stats-org-sort", sort); }, [sort]);
-    const sn = (s) => [s.title || s.f.basename, "/scenes/" + s.id, s.paths && s.paths.screenshot, new Date(s.created_at).getTime()];
+    const qScene = (s) => G.sceneQueryText({ title: s.title, files: [s.f], performers: s.performers.map((x) => byPerf.get(x.id)).filter(Boolean) });
+    const sn = (s) => [s.title || s.f.basename, "/scenes/" + s.id, s.paths && s.paths.screenshot, new Date(s.created_at).getTime(), qScene(s)];
     const noImg = (p) => !p || /default=true/.test(p);
+    const pic = (x) => noImg(x.image_path) ? null : x.image_path;
     const org = new Map();
     scenes.forEach((s) => s.performers.forEach((x) => { const v = org.get(x.id) || { o: 0, u: 0 }; s.organized ? v.o++ : v.u++; org.set(x.id, v); }));
     const rows = Array.from(org.entries()).filter(([, v]) => v.u > 0).map(([id, v]) => ({ p: byPerf.get(id), o: v.o, u: v.u, pct: Math.round(100 * v.o / (v.o + v.u)) })).filter((r) => r.p);
+    return h("div", { className: "gu-in-grid" },
+      h(List, { pics: true, kind: "scene", title: "Scenes without performers", by: "Newest added", rows: scenes.filter((s) => !s.performers.length).map(sn) }),
+      h(List, { pics: true, kind: "scene", title: "Scenes without tags", by: "Newest added", rows: scenes.filter((s) => !s.tags.length).map(sn) }),
+      h(List, { pics: true, kind: "scene", title: "Scenes without a studio", by: "Newest added", rows: scenes.filter((s) => !s.studio).map(sn) }),
+      h(List, { title: "Tags without an image", by: "Scenes", rows: tags.filter((t) => noImg(t.image_path)).map((t) => [t.name, "/tags/" + t.id, null, t.scene_count]) }),
+      h(List, { kind: "studio", title: "Studios without an image", by: "Scenes", rows: studios.filter((t) => noImg(t.image_path)).map((t) => [t.name, "/studios/" + t.id, null, t.scene_count, t.name]) }),
+      h(List, { kind: "performer", title: "Performers without a photo", by: "Scenes", round: true, rows: perfs.filter((p) => noImg(p.image_path)).map((p) => [p.name, "/performers/" + p.id, null, p.scene_count, p.name]) }),
+      h(List, { pics: true, kind: "performer", title: "Performers without details", by: "Scenes", round: true, rows: perfs.filter((p) => !p.details).map((p) => [p.name, "/performers/" + p.id, pic(p), p.scene_count, p.name]) }),
+      h(Card, { title: "Performers to organize", sub: String(rows.length), wide: true }, h(OrgBody, { rows, pic })));
+  }
+  function OrgBody(props) {
+    const [sort, setSort] = React.useState(() => G.readLS("goon-ui-stats-org-sort", "u"));
+    const [asc, setAsc] = React.useState(false);
+    React.useEffect(() => { G.writeLS("goon-ui-stats-org-sort", sort); }, [sort]);
+    const rows = props.rows.slice();
     const cur = ORG_SORTS.find((x) => x[0] === sort) || ORG_SORTS[0];
     rows.sort(cur[2] ? (a, b) => (asc ? 1 : -1) * (cur[2](a) - cur[2](b)) || b.u - a.u : (a, b) => (asc ? -1 : 1) * a.p.name.localeCompare(b.p.name));
-    const shown = all ? rows.slice(0, 500) : rows.slice(0, 50);
-    const pic = (x) => noImg(x.image_path) ? null : x.image_path;
-    return h("div", { className: "gu-in-grid" },
-      h(List, { pics: true, title: "Scenes without performers", by: "Newest added", rows: scenes.filter((s) => !s.performers.length).map(sn) }),
-      h(List, { pics: true, title: "Scenes without tags", by: "Newest added", rows: scenes.filter((s) => !s.tags.length).map(sn) }),
-      h(List, { pics: true, title: "Scenes without a studio", by: "Newest added", rows: scenes.filter((s) => !s.studio).map(sn) }),
-      h(List, { title: "Tags without an image", by: "Scenes", rows: tags.filter((t) => noImg(t.image_path)).map((t) => [t.name, "/tags/" + t.id, null, t.scene_count]) }),
-      h(List, { title: "Studios without an image", by: "Scenes", rows: studios.filter((t) => noImg(t.image_path)).map((t) => [t.name, "/studios/" + t.id, null, t.scene_count]) }),
-      h(List, { title: "Performers without a photo", by: "Scenes", round: true, rows: perfs.filter((p) => noImg(p.image_path)).map((p) => [p.name, "/performers/" + p.id, null, p.scene_count]) }),
-      h(List, { pics: true, title: "Performers without details", by: "Scenes", round: true, rows: perfs.filter((p) => !p.details).map((p) => [p.name, "/performers/" + p.id, pic(p), p.scene_count]) }),
-      h(Card, { title: "Performers to organize", sub: String(rows.length), wide: true },
-        h("div", { className: "gu-in-sort" },
-          h("select", { className: "form-control gu-input", value: cur[0], "aria-label": "Sort by", onChange: (e) => setSort(e.target.value) },
-            ORG_SORTS.map(([k, l]) => h("option", { key: k, value: k }, l))),
-          h(DirBtn, { asc, onChange: setAsc })),
-        rows.length ? h("table", { className: "gu-in-table" },
-          h("thead", null, h("tr", null, ["Performer", "Organized", "Not organized", "%", "Plays", "O's", ""].map((x, i) => h("th", { key: i }, x)))),
-          h("tbody", null, shown.map((r) => h("tr", { key: r.p.id },
-            h("td", null, h(Link, { href: "/performers/" + r.p.id, className: "gu-in-pname" },
-              h("span", { className: "gu-in-thumb gu-in-thumb--round" }, pic(r.p) ? h("img", { src: r.p.image_path, alt: "", loading: "lazy" }) : null), r.p.name)),
-            h("td", null, r.o), h("td", null, r.u),
-            h("td", null, h("span", { className: "gu-in-pct" }, h("span", { style: { width: r.pct + "%" } })), " ", r.pct + "%"),
-            h("td", null, r.p.plays || 0), h("td", null, r.p.o_counter || 0),
-            h("td", null, h(Link, { href: "/cleanup/scenes/review?performer=" + r.p.id }, "Cleanup")))))) : h("div", { className: "gu-muted" }, "Every performer's scenes are organized."),
-        rows.length > 50 ? h("button", { type: "button", className: "gu-in-more", onClick: () => setAll(!all) }, all ? "Show fewer" : `Show all ${Math.min(rows.length, 500)}`) : null));
+    useFull(rows.length > 0, "", () => h(OrgTable, { rows: rows.slice(0, FULL_CAP), pic: props.pic, all: true }));
+    return h(React.Fragment, null,
+      h("div", { className: "gu-in-sort" },
+        h("select", { className: "form-control gu-input", value: cur[0], "aria-label": "Sort by", onChange: (e) => setSort(e.target.value) },
+          ORG_SORTS.map(([k, l]) => h("option", { key: k, value: k }, l))),
+        h(DirBtn, { asc, onChange: setAsc })),
+      rows.length ? h(OrgTable, { rows: rows.slice(0, 10), pic: props.pic }) : h("div", { className: "gu-muted" }, "Every performer's scenes are organized."));
+  }
+  function OrgTable(props) {
+    const pick = usePick();
+    const sel = !!props.all, pic = props.pic;
+    return h(React.Fragment, null,
+      sel ? h(QueryBar, { kind: "performer", pick, rows: props.rows.map((r) => ({ key: r.p.id, text: r.p.name })) }) : null,
+      h("div", { className: props.all ? "gu-in-table-all" : "" }, h("table", { className: "gu-in-table" },
+        h("thead", null, h("tr", null, (sel ? [""] : []).concat(["Performer", "Organized", "Not organized", "%", "Plays", "O's", ""]).map((x, i) => h("th", { key: i }, x)))),
+        h("tbody", null, props.rows.map((r) => h("tr", { key: r.p.id },
+          sel ? h("td", null, h("input", { type: "checkbox", checked: pick.sel.has(r.p.id), onChange: () => pick.toggle(r.p.id) })) : null,
+          h("td", null, h(Link, { href: "/performers/" + r.p.id, className: "gu-in-pname" },
+            h("span", { className: "gu-in-thumb gu-in-thumb--round" }, pic(r.p) ? h("img", { src: r.p.image_path, alt: "", loading: "lazy" }) : null), r.p.name)),
+          h("td", null, r.o), h("td", null, r.u),
+          h("td", null, h("span", { className: "gu-in-pct" }, h("span", { style: { width: r.pct + "%" } })), " ", r.pct + "%"),
+          h("td", null, r.p.plays || 0), h("td", null, r.p.o_counter || 0),
+          h("td", null, h(Link, { href: "/cleanup/scenes/review?performer=" + r.p.id }, "Cleanup"))))))));
   }
 
   // ------------------------------------------------------------- Performers --
@@ -575,17 +655,14 @@
           h("input", { className: "form-control gu-input", placeholder: "to", value: f.ageMax, onChange: (e) => set("ageMax")(e.target.value) }))) : null);
     return { test, bar };
   }
-  // A performer list that shows n rows until "Show all" is clicked.
+  // A performer list: its top 10, and the whole list from the card's title.
   function PList(props) {
-    const [all, setAll] = React.useState(false);
-    const fresh = React.useContext(Fresh);
-    const n = props.n || 5, rows = props.rows;
+    const rows = props.rows;
+    useFull(rows.length > 0, props.label || "", () => h("ul", { className: "gu-in-plist gu-in-plist--all" }, rows.slice(0, FULL_CAP).map((r, i) =>
+      h(PerfRow, { key: r.p.id, p: r.p, note: r.note, i: i + 1 }))));
     if (!rows.length) return h("div", { className: "gu-muted" }, props.empty || "No performers.");
-    return h(React.Fragment, null,
-      h("ul", { className: "gu-in-plist" + (all ? " gu-in-plist--all" : "") }, (all ? rows.slice(0, 500) : rows.slice(0, n)).map((r, i) =>
-        h(PerfRow, { key: r.p.id, p: r.p, note: r.note, i: all ? i + 1 : null }))),
-      rows.length > n ? h("button", { type: "button", className: "gu-in-more", onClick: () => { if (!all) fresh(); setAll(!all); } },
-        all ? "Show fewer" : `Show all ${Math.min(rows.length, 500)}`) : null);
+    return h("ul", { className: "gu-in-plist" }, rows.slice(0, props.n || 10).map((r) =>
+      h(PerfRow, { key: r.p.id, p: r.p, note: r.note })));
   }
 
   // ------------------------------------------------------------ body finder --
@@ -658,7 +735,6 @@
     const fig = { bust: want.bust && Math.round(want.bust.v), waist: want.waist && Math.round(want.waist.v), hips: want.hips && Math.round(want.hips.v) };
     const hcm = want.height_cm ? Math.round(want.height_cm.v) : null;
     const scale = hcm ? Math.max(0.8, Math.min(1.15, hcm / 168)) : 1;
-    const shown = res ? res.slice(0, 40) : [];
     return h(Card, { title: "Body finder", wide: true },
       h("div", { className: "gu-in-form" }, fl.bar(props.perfs),
         h("label", { className: "gu-in-field gu-in-field--inline" }, h("span", null, "Units"),
@@ -678,10 +754,9 @@
               h("input", { type: "range", min: 0, max: 4, step: 1, value: tol, onChange: (e) => setTol(Number(e.target.value)) })),
             any ? h("button", { type: "button", className: "btn btn-secondary btn-sm gu-in-clearall", onClick: () => setQ(EMPTY_Q) }, "Clear all") : null),
           h("div", { className: "gu-muted gu-in-hint" }, "Type a value (closest first) or a range like 34-36 (anything inside counts). The figure follows what you type; a range uses its middle."),
-          res ? (shown.length ? h("ul", { className: "gu-in-plist" }, shown.map((r) => h(PerfRow, { key: r.p.id, p: r.p,
-            note: [r.p.height_cm && r.p.height_cm + " cm", r.p.weight && r.p.weight + " kg", r.p.measurements, r.p.bmi && "BMI " + r.p.bmi.toFixed(1)].filter(Boolean).join(" · ") })))
-            : h("div", { className: "gu-muted" }, "No performers match - loosen the proximity or widen a range.")) : null,
-          res && res.length > 40 ? h("div", { className: "gu-muted gu-in-hint" }, `Closest 40 of ${res.length}.`) : null)));
+          res ? h(PList, { empty: "No performers match - loosen the proximity or widen a range.", rows: res.map((r) => ({ p: r.p,
+            note: [r.p.height_cm && r.p.height_cm + " cm", r.p.weight && r.p.weight + " kg", r.p.measurements, r.p.bmi && "BMI " + r.p.bmi.toFixed(1)].filter(Boolean).join(" · ") })) }) : null,
+          res && res.length > 10 ? h("div", { className: "gu-muted gu-in-hint" }, `Closest 10 of ${res.length} - the title shows them all.`) : null)));
   }
   const num = (v) => v === "" || v == null || isNaN(Number(v)) ? null : Number(v);
 
@@ -698,8 +773,8 @@
           h("option", { value: "" }, "Anywhere"), PLACES.map((x) => h("option", { key: x, value: x }, x[0].toUpperCase() + x.slice(1))))),
         h("label", { className: "gu-in-field" }, h("span", null, "Kind"), h("select", { className: "form-control gu-input", value: kind, onChange: (e) => setKind(e.target.value) },
           h("option", { value: "both" }, "Both"), h("option", { value: "tattoo" }, "Tattoos"), h("option", { value: "piercing" }, "Piercings")))),
-      t || place ? (res.length ? h("ul", { className: "gu-in-plist" }, res.slice(0, 40).map((p) => h(PerfRow, { key: p.id, p,
-        note: [p.tattoos && "Tattoos: " + p.tattoos, p.piercings && "Piercings: " + p.piercings].filter(Boolean).join(" · ") }))) : h("div", { className: "gu-muted" }, "No performers found.")) : null);
+      t || place ? h(PList, { empty: "No performers found.", rows: res.map((p) => ({ p,
+        note: [p.tattoos && "Tattoos: " + p.tattoos, p.piercings && "Piercings: " + p.piercings].filter(Boolean).join(" · ") })) }) : null);
   }
 
   function Compare(props) {
@@ -796,7 +871,7 @@
       h("div", { className: "gu-in-form" }, fl.bar(props.perfs)),
       h("div", { className: "gu-tabs gu-in-subtabs" }, EXTREMES.map(([k, l]) => h("button", { key: k, type: "button", className: "gu-tab" + (pick === k ? " gu-tab-on" : ""), onClick: () => setPick(k) }, l))),
       h("div", { className: "gu-in-sort" }, h(DirBtn, { asc, onChange: setAsc })),
-      h(PList, { key: pick + asc, n: 10, rows: rows.map((p) => ({ p, note: cur[3](p) })) }));
+      h(PList, { key: pick + asc, rows: rows.map((p) => ({ p, note: cur[3](p) })) }));
   }
 
   function Performers(props) {

@@ -1,11 +1,10 @@
-// Goon UI - "Query" ticks in Stash's bulk Edit Performers dialog (next to Favorite).
-// The performers ticked in the list are captured when the dialog opens; on Apply each ticked
-// identifier is added for all of them to query_me.txt (one backend call, one write).
+// Goon UI - a "Query" tick in Stash's bulk Edit Performers dialog (next to Favorite).
+// The performers ticked in the list are captured when the dialog opens; on Apply, with the tick
+// on, all of them are added to query_me.txt as "performer | Name" (one backend call, one write).
 (function () {
   "use strict";
   const G = window.GoonUI;
   if (!G) return;
-  const SETS = [["60", "Find scenes"], ["61", "Find new scenes"], ["62", "Update card"]];
 
   // Performer ids ticked in the list (grid cards or table rows).
   function selectedIds() {
@@ -38,25 +37,14 @@
 
     const row = document.createElement("div");
     row.className = "gu-bulkq";
-    const title = document.createElement("span");
-    title.className = "gu-bulkq-title";
-    title.textContent = "Query";
-    title.title = "Add every selected performer to the search list (query_me.txt) on Apply";
-    row.appendChild(title);
-    SETS.forEach(([ident, label]) => {
-      const l = document.createElement("label");
-      l.className = "gu-bulkq-item";
-      const box = document.createElement("input");
-      box.type = "checkbox";
-      box.value = ident;
-      l.appendChild(box);
-      l.appendChild(document.createTextNode(" " + label + " "));
-      const n = document.createElement("span");
-      n.className = "gu-muted";
-      n.textContent = ident;
-      l.appendChild(n);
-      row.appendChild(l);
-    });
+    const l = document.createElement("label");
+    l.className = "gu-bulkq-item";
+    l.title = "Add every selected performer to the search list (query_me.txt) on Apply";
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    l.appendChild(box);
+    l.appendChild(document.createTextNode(" Add to query"));
+    row.appendChild(l);
     if (!ids.length) {
       const hint = document.createElement("span");
       hint.className = "gu-muted";
@@ -69,11 +57,10 @@
     check.insertAdjacentElement("afterend", row);
 
     apply.addEventListener("click", () => {
-      const idents = [...row.querySelectorAll("input:checked")].map((b) => b.value);
-      if (!idents.length || !ids.length) return;
+      if (!box.checked || !ids.length) return;
       names(ids)
-        .then((texts) => G.op("query.addMany", { kind: "performer", texts, idents }))
-        .then((r) => G.alertLine(`Query: ${r.count} performer${r.count === 1 ? "" : "s"} added (${idents.join(", ")})`))
+        .then((texts) => G.op("query.addMany", { kind: "performer", texts }))
+        .then((r) => G.alertLine(`Query: ${r.added} of ${r.count} performer${r.count === 1 ? "" : "s"} added`))
         .catch((e) => { console.warn("[Goon UI] bulk query", e); G.alertLine("Query: couldn't add - " + e.message); });
     }, true);
   }

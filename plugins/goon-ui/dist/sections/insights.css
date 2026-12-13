@@ -110,3 +110,19 @@
 .gu-in-clear { position: absolute; right: .35rem; top: 50%; transform: translateY(-50%); background: transparent; border: 0; color: inherit; opacity: .55; padding: 0 .2rem; line-height: 1; }
 .gu-in-clear:hover { opacity: 1; }
 .gu-in-clearall { align-self: end; }
+
+/* Card titles open the whole list in a window over the page */
+.gu-in-title-btn { background: transparent; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+.gu-in-title-btn:hover { color: #5fb3ff; }
+.gu-in-title-more { opacity: .55; }
+.gu-modal.gu-in-modal { width: min(760px, 94vw); }
+.gu-in-modal .gu-modal-body { max-height: 74vh; overflow-y: auto; }
+.gu-in-modal-two { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+@media (max-width: 640px) { .gu-in-modal-two { grid-template-columns: 1fr; } }
+.gu-in-modal .gu-in-top--all, .gu-in-modal .gu-in-plist--all { max-height: none; overflow: visible; }
+.gu-in-qbar { position: sticky; top: -1px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem;
+  padding: .45rem .2rem; margin-bottom: .4rem; background: var(--panel-solid, #1e1f22); border-bottom: 1px solid rgba(255,255,255,.08); }
+.gu-in-qbar label { display: inline-flex; align-items: center; gap: .3rem; margin: 0; font-size: .85rem; cursor: pointer; }
+.gu-in-qbar .btn { margin-left: auto; }
+.gu-in-list--all li { display: flex; align-items: center; gap: .4rem; }
+.gu-in-sel { display: inline-flex; margin: 0; cursor: pointer; }
