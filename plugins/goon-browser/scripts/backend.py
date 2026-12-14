@@ -20,8 +20,8 @@ Modes (quick, run as operations):
   tag_rules_save  replace the whole file from the sidebar editor (keeps a .bak)
   query_me        read the shared query_me.txt (text + stamp)
   query_me_save   replace it from the editor (text, stamp; refused if the file changed)
-  query_me_remove delete one TYPE | SEARCH TEXT line (type, text) - "Done" after searching it
-  query_me_set    Query toggle on a card: add (on) or remove (off) "type | text"
+  query_me_remove "Done" after searching a line: take off its identifier (type, text, id; no id = whole line)
+  query_me_set    Query toggle on a card: add (on) / take off (off) an identifier (type, text, id = lowest)
   preview    fetch a hover-preview clip and return it as base64 (Stash's security
              rules only let its pages play video from Stash itself)
 
@@ -176,10 +176,10 @@ def handle(args, conn):
 
     if mode == "query_me_set":
         return sitekit.set_query_line(args.get("type") or "", args.get("text") or "",
-                                      str(args.get("on")).lower() == "true")
+                                      str(args.get("on")).lower() == "true", args.get("id"))
 
     if mode == "query_me_remove":
-        return sitekit.remove_query_line(args.get("type") or "", args.get("text") or "")
+        return sitekit.remove_query_line(args.get("type") or "", args.get("text") or "", args.get("id"))
 
     if mode == "preview":
         return fetch_preview(args.get("url", ""), args.get("page", ""))

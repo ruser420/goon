@@ -717,27 +717,42 @@
   }
 
   // ------------------------------------------------------- query list --
-  // query_me.txt (shared with Goon Cleanup; the backend knows where it is):
-  //   # notes                                <- the user's, ignored here
-  //   performer | Jane Doe                   <- TYPE | SEARCH TEXT
-  //   performer | Jane Doe | 60 - 62         <- older lines: identifiers at the end, ignored
+  // query_me.txt (shared with Goon Cleanup and Goon UI; the backend knows where it is):
+  //   # 60 - performer find scenes           <- the user's KEY lines name the identifiers
+  //   performer | Jane Doe | 60 - 62         <- TYPE | SEARCH TEXT | IDENTIFIERS
+  //   performer | Mary Major                 <- no identifier = the lowest of its type
+  const LOWEST_ID = { performer: 60, studio: 70, scene: 80 };
+  const ID_NAMES = { 60: "find scenes", 61: "find new scenes", 62: "update performer card",
+    70: "find scenes", 71: "find new scenes", 72: "update studio card", 80: "scene lookup", 86: "scene from cleanup review" };
   function parseQuery(text) {
     const cats = new Map();
+    const keys = {};
     String(text || "").split("\n").forEach((raw, line) => {
       const l = raw.trim();
-      if (!l || l.startsWith("#")) return;
-      const a = l.indexOf("|");
-      if (a < 0) return;
-      const b = l.lastIndexOf("|");
-      const type = l.slice(0, a).trim().toLowerCase() || "(no type)";
-      const q = (b > a ? l.slice(a + 1, b) : l.slice(a + 1)).trim();
+      if (!l) return;
+      if (l.startsWith("#")) {
+        const m = /^#+\s*(\d+)\s*[-:=]\s*(.+)$/.exec(l);
+        if (m && !keys[m[1]]) keys[m[1]] = m[2].trim();
+        return;
+      }
+      const parts = l.split("|").map((x) => x.trim());
+      if (parts.length < 2) return;
+      const type = parts[0].toLowerCase() || "(no type)";
+      let ids = parts.length > 2 ? [...new Set((parts[2].match(/\d+/g) || []).map(Number))].sort((x, y) => x - y) : [];
+      if (!ids.length) ids = LOWEST_ID[type] != null ? [LOWEST_ID[type]] : [0];
       if (!cats.has(type)) cats.set(type, []);
-      cats.get(type).push({ line, type, text: q });
+      cats.get(type).push({ line, type, text: parts[1], ids });
     });
     const byName = (x, y) => x.localeCompare(y, undefined, { sensitivity: "base" });
-    const list = [...cats.entries()].sort((x, y) => byName(x[0], y[0]))
-      .map(([type, items]) => ({ type, items: items.sort((x, y) => byName(x.text, y.text)) }));
-    return { cats: list, count: list.reduce((n, c) => n + c.items.length, 0) };
+    const idName = (type, id) => !id ? "no identifier"
+      : `${id} - ${keys[id] || ((type === "performer" || type === "studio" || type === "scene") && ID_NAMES[id]) || "?"}`;
+    const list = [...cats.entries()].sort((x, y) => byName(x[0], y[0])).map(([type, items]) => {
+      items.sort((x, y) => byName(x.text, y.text));
+      const ids = [...new Set(items.flatMap((it) => it.ids))].sort((x, y) => x - y);
+      return { type, count: items.length,
+        subs: ids.map((id) => ({ id, name: idName(type, id), items: items.filter((it) => it.ids.includes(id)).map((it) => ({ ...it, id })) })) };
+    });
+    return { cats: list, count: list.reduce((n, c) => n + c.count, 0) };
   }
 
   // A dropdown: categories first (click to open), then the lines inside them.
@@ -768,29 +783,43 @@
           placeholder: "filter...", onChange: (e) => setFilter(e.target.value) }),
         h("div", { className: "sb-qdd-list" },
           parsed.cats.length ? parsed.cats.map((c) => {
-            const items = c.items.filter(match);
-            if (!items.length) return null;
+            const subs = c.subs.map((sb) => ({ ...sb, items: sb.items.filter(match) })).filter((sb) => sb.items.length);
+            if (!subs.length) return null;
             const isOpen = !!f || !!openCats[c.type];
-            const allTicked = edit && items.every((it) => checked[it.line]);
+            const all = subs.flatMap((sb) => sb.items);
+            const nLines = new Set(all.map((it) => it.line)).size;
+            const tickAll = (items, on) => {
+              const next = { ...checked };
+              items.forEach((it) => { next[it.line] = on; });
+              setChecked(next);
+            };
             return h("div", { key: c.type, className: "sb-qdd-cat" },
               h("div", { className: "sb-qdd-cat-line" },
-                edit ? h("input", { type: "checkbox", checked: allTicked, title: "Tick all in " + c.type,
-                  onChange: (e) => {
-                    const next = { ...checked };
-                    items.forEach((it) => { next[it.line] = e.target.checked; });
-                    setChecked(next);
-                  } }) : null,
+                edit ? h("input", { type: "checkbox", checked: all.every((it) => checked[it.line]), title: "Tick all in " + c.type,
+                  onChange: (e) => tickAll(all, e.target.checked) }) : null,
                 h("button", { type: "button", className: "sb-qdd-cat-btn",
                   onClick: () => setOpenCats({ ...openCats, [c.type]: !openCats[c.type] }) },
-                  h("span", null, (isOpen ? "▾ " : "▸ ") + c.type),
-                  h("span", { className: "sb-opt-count" }, items.length))),
-              isOpen ? items.map((it) => h("div", { key: it.line, className: "sb-qdd-item" },
-                edit ? h("input", { type: "checkbox", checked: !!checked[it.line],
-                  onChange: (e) => setChecked({ ...checked, [it.line]: e.target.checked }) }) : null,
-                h("button", { type: "button", className: "sb-qdd-pick", title: edit ? `line ${it.line + 1}` : "Put in the search box",
-                  onClick: () => { onPick(it); if (!edit) setOpen(false); } },
-                  h("div", null, it.text || "(empty)")))) : null);
-          }).concat(parsed.cats.some((c) => c.items.some(match)) ? [] : [h("div", { key: "none", className: "sb-hint p-2" }, "No matches.")])
+                  h("span", null, (isOpen ? "\u25be " : "\u25b8 ") + c.type),
+                  h("span", { className: "sb-opt-count" }, nLines))),
+              isOpen ? subs.map((sb) => {
+                const sk = c.type + "#" + sb.id;
+                const subOpen = !!f || !!openCats[sk];
+                return h("div", { key: sk, className: "sb-qdd-sub" },
+                  h("div", { className: "sb-qdd-cat-line" },
+                    edit ? h("input", { type: "checkbox", checked: sb.items.every((it) => checked[it.line]), title: "Tick all in " + sb.name,
+                      onChange: (e) => tickAll(sb.items, e.target.checked) }) : null,
+                    h("button", { type: "button", className: "sb-qdd-cat-btn sb-qdd-sub-btn",
+                      onClick: () => setOpenCats({ ...openCats, [sk]: !openCats[sk] }) },
+                      h("span", null, (subOpen ? "\u25be " : "\u25b8 ") + sb.name),
+                      h("span", { className: "sb-opt-count" }, sb.items.length))),
+                  subOpen ? sb.items.map((it) => h("div", { key: it.line, className: "sb-qdd-item" },
+                    edit ? h("input", { type: "checkbox", checked: !!checked[it.line],
+                      onChange: (e) => setChecked({ ...checked, [it.line]: e.target.checked }) }) : null,
+                    h("button", { type: "button", className: "sb-qdd-pick", title: edit ? `line ${it.line + 1}` : "Put in the search box",
+                      onClick: () => { onPick(it); if (!edit) setOpen(false); } },
+                      h("div", null, it.text || "(empty)")))) : null);
+              }) : null);
+          }).concat(parsed.cats.some((c) => c.subs.some((sb) => sb.items.some(match))) ? [] : [h("div", { key: "none", className: "sb-hint p-2" }, "No matches.")])
             : h("div", { className: "sb-hint p-2" }, "query_me.txt has no search lines yet.")),
         edit ? h("div", { className: "sb-qdd-foot" },
           h("button", { type: "button", className: "btn btn-danger btn-sm", disabled: !nChecked,
@@ -1057,9 +1086,10 @@
     const queryParsed = React.useMemo(() => parseQuery(query.text), [query.text]);
     const queriedPerformers = React.useMemo(() => {
       const c = queryParsed.cats.find((x) => x.type === "performer");
-      return new Set(c ? c.items.map((it) => it.text.toLowerCase()) : []);
+      const sb = c && c.subs.find((x) => x.id === LOWEST_ID.performer);
+      return new Set(sb ? sb.items.map((it) => it.text.toLowerCase()) : []);
     }, [queryParsed]);
-    // Query toggle on a performer chip: add / remove "performer | Name" in query_me.txt
+    // Query toggle on a performer chip: add / take off the lowest identifier (60) of "performer | Name"
     async function setQueried(type, text, on) {
       try {
         setQuery(await op({ mode: "query_me_set", type, text, on: on ? "true" : "false" }));
@@ -1474,14 +1504,14 @@
               onPick: pickQuery }),
             picked ? h("div", { className: "sb-picked" },
               h("div", { className: "sb-picked-text", title: `${picked.type} | ${picked.text}` },
-                h("small", null, picked.type), " ", picked.text),
+                h("small", null, picked.type + " " + picked.id), " ", picked.text),
               h("div", { className: "sb-row" },
                 h("button", { type: "button", className: "btn btn-outline-danger btn-sm",
-                  title: "Done with this search: delete its line from query_me.txt (a .bak is kept)",
+                  title: "Done with this search: take its identifier off the line in query_me.txt (the line goes when none is left; a .bak is kept)",
                   onClick: async () => {
                     try {
-                      const r = await op({ mode: "query_me_remove", type: picked.type, text: picked.text });
-                      setQuery(r); setMessage(`Removed "${picked.text}" from the query list.`); setPicked(null);
+                      const r = await op({ mode: "query_me_remove", type: picked.type, text: picked.text, id: String(picked.id) });
+                      setQuery(r); setMessage(`Took ${picked.id} off "${picked.text}" in the query list.`); setPicked(null);
                     } catch (e) { setError("Could not remove it: " + e.message); }
                   } }, "Done - remove"),
                 h("button", { type: "button", className: "btn btn-secondary btn-sm sb-opt-fit", title: "Keep it in the list",

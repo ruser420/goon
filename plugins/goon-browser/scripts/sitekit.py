@@ -69,6 +69,7 @@ import importlib.util
 import json
 import logging
 import os
+import re
 import sys
 import time
 from urllib.parse import urlparse
@@ -539,7 +540,8 @@ def tag_rules_summary():
 
 
 # ------------------------------------------------------------ query list --
-# QUERY_FILE - shared with Goon Cleanup (it adds lines from its Query buttons). Format: "TYPE | SEARCH TEXT" (older lines may end in "| 60 - 62": ignored), # lines = the user's notes.
+# QUERY_FILE - shared with Goon Cleanup and Goon UI. Format: "TYPE | SEARCH TEXT | IDENTIFIERS"
+# (e.g. "performer | Jane Doe | 60 - 62"), # lines = the user's notes (KEY lines name the numbers).
 # The page parses it; here we only read and write the whole file.
 
 
@@ -578,71 +580,114 @@ def save_query_text(text, stamp):
     return query_text()
 
 
-def set_query_line(qtype, text, on):
-    """The Query toggle on a card: on -> add "type | text" (if no line for it yet, case
-    ignored), off -> remove its line(s). Lines only change by this user click (CLAUDE.md 6)."""
-    qtype = " ".join(str(qtype or "").split()).lower()
-    text = " ".join(str(text or "").split())
-    if not qtype or not text or "|" in text:
-        raise RuntimeError("Nothing to add to the query list")
-    if not on:
-        try:
-            return remove_query_line(qtype, text)
-        except RuntimeError:
-            return query_text()            # already gone
-    cur = query_text()                    # read fresh right before writing
-    for raw in cur["text"].split("\n"):
-        l = raw.strip()
-        if l and not l.startswith("#") and "|" in l:
-            a, b = l.index("|"), l.rindex("|")
-            if (l[:a].strip().lower(), (l[a + 1:b] if b > a else l[a + 1:]).strip().lower()) == (qtype, text.lower()):
-                return cur                 # already listed
-    new = cur["text"]
-    if new and not new.endswith("\n"):
-        new += "\n"
-    new += f"{qtype} | {text}\n"
+# Identifiers (repo README "query_me.txt"): numbers after the second "|", joined with " - ".
+# A line without one counts as the lowest find number of its type (performer 60, studio 70,
+# scene 80); when code rewrites a line it writes its identifiers explicitly.
+LOWEST_ID = {"performer": 60, "studio": 70, "scene": 80}
+
+
+def _parse_query_line(raw):
+    """(type, text, ids or None) for a TYPE | TEXT [| IDS] line, else None."""
+    l = raw.strip()
+    if not l or l.startswith("#") or "|" not in l:
+        return None
+    parts = [p.strip() for p in l.split("|")]
+    qtype, text = parts[0].lower(), parts[1]
+    ids = None
+    if len(parts) > 2:
+        ids = sorted({int(x) for x in re.findall(r"\d+", parts[2])}) or None
+    return qtype, text, ids
+
+
+def _write_query(cur, lines):
     os.makedirs(os.path.dirname(QUERY_FILE), exist_ok=True)
     if cur["exists"]:
         with open(QUERY_FILE + ".bak", "w", encoding="utf-8") as f:
             f.write(cur["text"])
+    text = "\n".join(lines)
+    if text and not text.endswith("\n"):
+        text += "\n"
     tmp = QUERY_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
-        f.write(new)
-    os.replace(tmp, QUERY_FILE)
-    log.info(f"Added to query_me.txt: {qtype} | {text}")
+        f.write(text)
+    os.replace(tmp, QUERY_FILE)   # all at once, so a reader never sees half a file
+
+
+def _change_query(qtype, text, ident, on):
+    """Add (on) or take off (off) one identifier of the line TYPE | TEXT (case ignored).
+    ident None = the type's lowest. Off with no identifier left removes the line; ident
+    "all" (off only) removes the whole line. Read fresh, .bak, .tmp + os.replace."""
+    qtype = " ".join(str(qtype or "").split()).lower()
+    text = " ".join(str(text or "").split())
+    if not qtype or not text or "|" in text:
+        raise RuntimeError("Nothing to change in the query list")
+    low = LOWEST_ID.get(qtype)
+    if ident in (None, ""):
+        ident = low
+    elif ident != "all":
+        ident = int(ident)
+    if ident is None:
+        raise RuntimeError(f"No identifier given for type {qtype}")
+    cur = query_text()                    # read fresh right before writing
+    lines = cur["text"].split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    found, first = False, None
+    out = []
+    for raw in lines:
+        p = _parse_query_line(raw)
+        if not p or (p[0], p[1].lower()) != (qtype, text.lower()):
+            out.append(raw)
+            continue
+        if found:                          # duplicate line: merge into the first one
+            ids0 = set(_parse_query_line(out[first])[2] or ([low] if low else []))
+            ids0 |= set(p[2] or ([low] if low else []))
+            out[first] = f"{qtype} | {_parse_query_line(out[first])[1]} | " + " - ".join(str(i) for i in sorted(ids0))
+            continue
+        found, first = True, len(out)
+        had = p[2] if p[2] else ([low] if low is not None else [])
+        if on:
+            if ident in had:
+                return cur                 # already listed with it - nothing to write
+            ids = sorted(set(had) | {ident})
+        else:
+            if ident == "all":
+                continue                   # whole line goes
+            if ident not in had:
+                raise RuntimeError(f'"{text}" is in the query list as ' + " - ".join(str(i) for i in had)
+                                   + f", not {ident} - change it in Edit query list")
+            ids = [i for i in had if i != ident]
+            if not ids:
+                continue                   # last identifier gone -> line removed
+        out.append(f"{qtype} | {p[1]} | " + " - ".join(str(i) for i in ids))
+    if not found:
+        if not on:
+            raise RuntimeError("That line isn't in query_me.txt any more")
+        if ident == "all":
+            raise RuntimeError("Nothing to add")
+        out.append(f"{qtype} | {text} | {ident}")
+    _write_query(cur, out)
+    log.info(f"query_me.txt: {'added' if on else 'took off'} {ident} for {qtype} | {text}")
     return query_text()
 
 
-def remove_query_line(qtype, text):
-    """Delete the line(s) TYPE | SEARCH TEXT (case ignored) - the user's "Done" button after
-    searching it. The whole line goes, old identifiers ("| 60 - 62") included. # lines are never touched. Read fresh, .bak, .tmp + os.replace."""
-    want = ((qtype or "").strip().lower(), (text or "").strip().lower())
-    if not want[1]:
-        raise RuntimeError("Nothing to remove")
-    cur = query_text()
-    if not cur["exists"]:
-        raise RuntimeError("query_me.txt doesn't exist")
-    keep, removed = [], 0
-    for raw in cur["text"].split("\n"):
-        l = raw.strip()
-        if l and not l.startswith("#") and "|" in l:
-            a, b = l.index("|"), l.rindex("|")
-            t = l[:a].strip().lower()
-            q = (l[a + 1:b] if b > a else l[a + 1:]).strip().lower()
-            if (t, q) == want:
-                removed += 1
-                continue
-        keep.append(raw)
-    if not removed:
-        raise RuntimeError("That line isn't in query_me.txt any more")
-    with open(QUERY_FILE + ".bak", "w", encoding="utf-8") as f:
-        f.write(cur["text"])
-    tmp = QUERY_FILE + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write("\n".join(keep))
-    os.replace(tmp, QUERY_FILE)
-    log.info(f"Removed from query_me.txt: {qtype} | {text}")
-    return query_text()
+def set_query_line(qtype, text, on, ident=None):
+    """The Query toggle on a card: on -> add the identifier (default the type's lowest),
+    off -> take it off (line removed when none is left). Only by a user click (CLAUDE.md 6)."""
+    if not on:
+        try:
+            return _change_query(qtype, text, ident, False)
+        except RuntimeError as e:
+            if "any more" in str(e):
+                return query_text()        # already gone
+            raise
+    return _change_query(qtype, text, ident, True)
+
+
+def remove_query_line(qtype, text, ident=None):
+    """The "Done" button after searching a line from the pull-down: takes off the
+    identifier it was listed under (ident None = the whole line)."""
+    return _change_query(qtype, text, "all" if ident in (None, "") else ident, False)
 
 
 # ------------------------------------------------------------- operations --
