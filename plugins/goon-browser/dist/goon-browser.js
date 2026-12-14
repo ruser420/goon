@@ -723,7 +723,7 @@
   //   performer | Mary Major                 <- no identifier = the lowest of its type
   const LOWEST_ID = { performer: 60, studio: 70, scene: 80 };
   const ID_NAMES = { 60: "find scenes", 61: "find new scenes", 62: "update performer card",
-    70: "find scenes", 71: "find new scenes", 72: "update studio card", 80: "scene lookup", 86: "scene from cleanup review" };
+    70: "find scenes", 71: "find new scenes", 72: "update studio card", 80: "scene lookup" };
   function parseQuery(text) {
     const cats = new Map();
     const keys = {};
@@ -745,7 +745,7 @@
     });
     const byName = (x, y) => x.localeCompare(y, undefined, { sensitivity: "base" });
     const idName = (type, id) => !id ? "no identifier"
-      : `${id} - ${keys[id] || ((type === "performer" || type === "studio" || type === "scene") && ID_NAMES[id]) || "?"}`;
+      : (keys[id] || ID_NAMES[id]) ? `${id} - ${keys[id] || ID_NAMES[id]}` : String(id);   // a number nobody names: just the number
     const list = [...cats.entries()].sort((x, y) => byName(x[0], y[0])).map(([type, items]) => {
       items.sort((x, y) => byName(x.text, y.text));
       const ids = [...new Set(items.flatMap((it) => it.ids))].sort((x, y) => x - y);
