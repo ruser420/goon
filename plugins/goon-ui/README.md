@@ -36,12 +36,15 @@ remembered.
 | Home | Only... | Favourite performers only, Queue only, play count from/to |
 | Home | Tags to include / exclude | Scenes with any / none of these |
 | Home | Weights, genders, match to watched | How Recommended picks scenes (as below) |
+| Home | Recently played | 0 to 5 (default 2): how often Recommended starts from one of your 20 last played scenes instead of a top tag |
+| Home | Recently played shown | 0, 10 (default), 20, 30, 40, 50, 75 or 100% of Recommended are recently played scenes, mixed in |
 | Queue | Recommended scenes | After the queue, past the divider: any number, 0 = none (default 12) |
 | Queue | Hide recommended | Only the queue (off by default; also a switch on the page) |
+| Queue | Skim | Skip intro 30 s (0 = none), play for 2 s (at least 1), then jump 30 s (at least 1), skip the end 10 s (0 = none) |
 | Queue | Weights, genders, match to watched | How the Queue's recommended scenes are picked (like Home's) |
 | Similar scenes | Weights | 0 to 5 per factor; defaults: performers 5, tags 4, studio 2, file name 2, O's 2, plays 1, rating 3, date 1, length 1. File name = keywords both file names share |
 | Similar scenes | Genders | Only these performers' genders count (empty = all) |
-| Similar scenes | Match to watched | 0, 25, 50 (default), 75 or 100%: at most that share of the list may be scenes already played |
+| Similar scenes | Match to watched | 0, 10, 20, 30, 40, 50 (default), 75 or 100%: at most that share of the list may be scenes already played |
 
 ## Pages
 
@@ -150,9 +153,10 @@ Sticky's headers; the studio page adds **Query**.
 
 The scenes you queued (Queue on the player page or Add to Queue in a card's ⋮ menu; the same
 list Watch later used) as Home-style cards with plays and O's; ✕ on a card takes it off. Sort
-pick (Custom, order added - the default, title, release date, length, plays, O's, rating) with
-an ascending / descending button. Drag a card (mouse) to move it; **Save as custom** keeps the
-order shown as the Custom sort (scenes queued later go at its end). After the last queue scene a divider, then recommended scenes like the
+pick (Custom, order added, title, release date, length, plays, O's, rating) with an ascending /
+descending button; the page always opens on Order added. Drag a card (mouse) to move it; **Save
+as custom** keeps the order shown as the Custom sort (scenes queued later go at its end). On
+Custom, while the order shown is the saved one, the button is **Clear custom** (forgets it). After the last queue scene a divider, then recommended scenes like the
 queued ones (never ones already queued; **Hide recommended** switches them off). All queue
 scenes show on one page, no paging.
 
@@ -160,6 +164,11 @@ scenes show on one page, no paging.
 plays from that scene on. Both carry on into the recommended scenes. The player fills the
 screen: **← / →** 10 seconds, click or **Space** pauses, **↑** next scene, **↓** previous,
 **Esc** back to the Queue page. A scene counts as played after 30 seconds of watching.
+
+**Skim** (after Shuffle) plays every scene in the order shown, then the recommended ones, in short
+bits: it starts each one 30 s in, plays 2 s, jumps 30 s, and so on until 10 s before the end
+(Settings > Goon UI > Queue > Skim). A click or any key stops skimming; the scene carries on
+playing normally from where it is.
 
 ### Tasks (`/tasks`)
 

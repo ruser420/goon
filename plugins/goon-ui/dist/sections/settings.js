@@ -102,7 +102,7 @@
       }, n))))));
   }
   function Watched(props) {
-    return h("div", { className: "gu-seg" }, [0, 25, 50, 75, 100].map((n) => h("button", {
+    return h("div", { className: "gu-seg" }, [0, 10, 20, 30, 40, 50, 75, 100].map((n) => h("button", {
       key: n, type: "button", className: "gu-seg-btn" + (props.value === n ? " gu-seg-btn--on" : ""), onClick: () => props.onChange(n),
     }, n + "%")));
   }
@@ -161,7 +161,13 @@
       h("div", { className: "gu-set-note" }, "Picks one of your 10 most played tags at random, then a random scene with it, and finds scenes like that one."),
       h(Weights, { value: hm.weights, onChange: (v) => save({ weights: v }) }),
       h(Row, { label: "Genders that count", hint: "For shared performers." }, h(GenderField, { value: hm.genders, onChange: (v) => save({ genders: v }) })),
-      h(Row, { label: "Match to watched", hint: "At most this share may be scenes you've played." }, h(Watched, { value: hm.watched, onChange: (v) => save({ watched: v }) })));
+      h(Row, { label: "Match to watched", hint: "At most this share may be scenes you've played." }, h(Watched, { value: hm.watched, onChange: (v) => save({ watched: v }) })),
+      h(Row, { label: "Recently played", hint: "0 to 5: how often the start scene is one of your 20 last played instead of a top tag." },
+        h("div", { className: "gu-seg" }, [0, 1, 2, 3, 4, 5].map((n) => h("button", {
+          key: n, type: "button", className: "gu-seg-btn" + ((hm.recent || 0) === n ? " gu-seg-btn--on" : ""), onClick: () => save({ recent: n }),
+        }, n)))),
+      h(Row, { label: "Recently played shown", hint: "This share of the recommended are recently played scenes, mixed in." },
+        h(Watched, { value: hm.recentShare, onChange: (v) => save({ recentShare: v }) })));
   }
 
   function Similar(props) {
@@ -180,12 +186,19 @@
   function Queue(props) {
     const q = Object.assign({}, G.DEFAULTS.queue, props.o.queue || {});
     const save = (patch) => G.saveOptions({ queue: patch });
+    const sk = Object.assign({}, G.DEFAULTS.queue.skim, q.skim || {});
+    const saveSkim = (k, v) => save({ skim: Object.assign({}, sk, { [k]: v }) });
     return h(React.Fragment, null,
       h("h6", null, "Layout"),
       h(Row, { label: "Recommended scenes", hint: "After the last queue scene, past the divider. Any number; 0 = none." },
         h(Num, { value: q.recommended, min: 0, max: 200, onChange: (v) => save({ recommended: v === "" ? 0 : Math.max(0, Math.round(v)) }) })),
       h(Row, { label: "Hide recommended", hint: "Also a switch on the Queue page." },
         h(Toggle, { label: "Only the queue", value: q.hideRecommended, onChange: (v) => save({ hideRecommended: v }) })),
+      h("h6", null, "Skim"),
+      h("div", { className: "gu-set-note" }, "The Skim button on the Queue page: starts each scene this far in, plays a bit, jumps ahead, until this far from the end, then the next scene. A click or any key goes back to normal playback."),
+      ...[["intro", "Skip intro (seconds)", 0], ["play", "Play for (seconds)", 1], ["gap", "Then jump (seconds)", 1], ["end", "Skip the end (seconds)", 0]].map(([k, label, min]) =>
+        h(Row, { key: k, label, hint: min ? "At least 1." : "0 = none." },
+          h(Num, { value: sk[k], min, max: 3600, onChange: (v) => saveSkim(k, v === "" ? (min ? sk[k] : 0) : Math.max(min, Math.round(v))) }))),
       h("h6", null, "Recommended"),
       h("div", { className: "gu-set-note" }, "Starts from a random scene in your Queue and finds scenes like it (never ones already queued). Play now and Shuffle carry on into them."),
       h(Weights, { value: q.weights, onChange: (v) => save({ weights: v }) }),
