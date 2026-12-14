@@ -121,11 +121,11 @@
       segStart.current = next;
       v.currentTime = next;
     };
-    // 30 seconds watched (not skipped) counts as a play, once per scene per session
+    // 30 seconds watched (not skipped, not skimmed) counts as a play, once per scene per session
     const onTime = () => {
       const v = vid.current;
       if (!v) return;
-      if (skim) skimTick(v);
+      if (skim) { skimTick(v); last.current = null; return; }   // skimming never counts as a play
       const t = v.currentTime;
       if (last.current != null && t > last.current && t - last.current < 2) watched.current += t - last.current;
       last.current = t;

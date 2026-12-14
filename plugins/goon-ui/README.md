@@ -167,8 +167,8 @@ screen: **← / →** 10 seconds, click or **Space** pauses, **↑** next scene,
 
 **Skim** (after Shuffle) plays every scene in the order shown, then the recommended ones, in short
 bits: it starts each one 30 s in, plays 2 s, jumps 30 s, and so on until 10 s before the end
-(Settings > Goon UI > Queue > Skim). A click or any key stops skimming; the scene carries on
-playing normally from where it is.
+(Settings > Goon UI > Queue > Skim). Skimming never adds a play. A click or any key stops skimming; the scene carries on
+playing normally from where it is (and counts as played after 30 s of normal watching).
 
 ### Tasks (`/tasks`)
 
