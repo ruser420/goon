@@ -3,7 +3,7 @@
  *
  * Same layout as the other Review pages: sidebar (search, quick views with ▲/▼, Make default,
  * rating / scenes / parent / image filters, sort) + table (logo, name ⓘ, parent, scenes, plays,
- * O's, rating) with Modify (side panel, studios-modify.js) and Query (adds / removes "studio | Name" in query_me.txt).
+ * O's, rating) with Modify (side panel, studios-modify.js) and quick Query ("studio | Name | 70"; ⓘ details: Query… with 70 / 71 / 72).
  * All studios load at once; plays are added up from scenes in the background.
  * Classes start with cu-studio-.
  */
@@ -98,7 +98,7 @@
   }
 
   const COLS = 8;
-  function Row({ s, plays, onModify, qOn, onQuery, onOpen }) {
+  function Row({ s, plays, onModify, qIds, onQuery, onOpen }) {
     const { useState } = window.Cleanup.React;
     const [info, setInfo] = useState(false);
     const muted = (t) => h("span", { className: "cu-studio-muted" }, t);
@@ -117,7 +117,7 @@
       h("td", { className: "cu-studio-stars" }, S.fmtStars(s.rating)),
       h("td", { className: "cu-studio-actions" },
         h("button", { type: "button", className: "btn btn-sm btn-outline-info", onClick: () => onModify(s) }, "Modify"),
-        h(window.Cleanup.QueryButton, { on: qOn, onToggle: (on) => onQuery(s, on) })));
+        h(window.Cleanup.QueryButton, { ids: qIds, lowest: S.QUERY_LOWEST, onToggle: (ident, on) => onQuery(s, ident, on) })));
     if (!info) return row;
     return h(window.Cleanup.React.Fragment, null, row, h("tr", { className: "cu-studio-inforow" },
       h("td", { colSpan: COLS },
@@ -130,7 +130,8 @@
           h("div", null, h("strong", null, "Tags: "), s.tags.length ? join(s.tags.map((t) => link("tags", t))) : muted("none")),
           h("div", null, h("strong", null, "Stash IDs: "), s.stashIds.length
             ? s.stashIds.map((x) => `${x.stash_id} (${x.endpoint.replace(/^https?:\/\//, "").replace(/\/graphql$/, "")})`).join(", ") : muted("none")),
-          h("div", null, h("button", { type: "button", className: "btn btn-sm btn-outline-info mt-1", onClick: () => onModify(s) }, "Edit"))))));
+          h("div", { className: "cu-studio-row mt-1" }, h("button", { type: "button", className: "btn btn-sm btn-outline-info", onClick: () => onModify(s) }, "Edit"),
+            h(window.Cleanup.QueryOptions, { title: s.name, items: S.QUERY_IDS, ids: qIds, onToggle: (ident, on) => onQuery(s, ident, on) }))))));
   }
 
   function Header({ label, k, sort, setSort, className }) {
@@ -160,7 +161,7 @@
     const rv = C.useReview("studio");
     const [note, setNote] = useState(null);
     const [modify, setModify] = useState(null);
-    const [queries, setQueries] = useState(new Set());   // lowercase names listed in query_me.txt
+    const [queries, setQueries] = useState(new Map());   // lowercase name -> identifiers in query_me.txt
     const touched = useRef(false);
 
     useEffect(() => {
@@ -240,9 +241,9 @@
       reload();
       setNote(`"${st.name}" deleted.` + (warn ? " " + warn : ""));
     }
-    async function toggleQuery(st, on) {
-      await S.querySet(st.name, on);
-      setQueries((m) => { const n = new Set(m); if (on) n.add(S.queryKey(st.name)); else n.delete(S.queryKey(st.name)); return n; });
+    async function toggleQuery(st, ident, on) {
+      const ids = await S.querySet(st.name, ident, on);
+      setQueries((m) => { const n = new Map(m); if (ids.length) n.set(S.queryKey(st.name), ids); else n.delete(S.queryKey(st.name)); return n; });
     }
 
     // ------------------------------------------------------- sidebar --
@@ -317,7 +318,7 @@
               h(Header, { label: "Rating", k: "rating", sort, setSort }),
               h("th", null))),
             h("tbody", null, rows.slice(0, shown).map((s) => h(Row, { key: s.id, s, plays, onModify: setModify,
-              qOn: queries.has(S.queryKey(s.name)), onQuery: toggleQuery })))))
+              qIds: queries.get(S.queryKey(s.name)), onQuery: toggleQuery })))))
           : h("div", { key: "none", className: "cu-studio-muted mt-3" }, "No studios match."),
         rows.length > shown ? h("button", { key: "more", type: "button", className: "btn btn-secondary w-100 my-3",
           onClick: () => setShown(shown + PAGE) }, `Show ${Math.min(PAGE, rows.length - shown)} more`) : null,

@@ -203,8 +203,8 @@
   };
 
   // ----------------------------------------------------- query_me.txt --
-  // The Query button adds "scene | <text>" to /plugins/data/global/query_me.txt (no duplicates);
-  // "Queried ✓" takes the line off again.
+  // "scene | <text> | 80" lines in /plugins/data/global/query_me.txt: the row's quick Query adds 80,
+  // Query… in the ⓘ details picks 80 / 86.
   // Text: "Performer - Performer -- Title", else "Performer - Performer", else "Title",
   // else the filename broken apart into words.
 
@@ -227,10 +227,14 @@
   };
   S.queryKey = (scene) => S.queryText(scene).split(/\s+/).filter(Boolean).join(" ").toLowerCase();
   // -> Set of the lowercase texts listed
+  S.QUERY_IDS = [{ id: "80", title: "Scene lookup" }, { id: "86", title: "Scene from cleanup review" }];
+  S.QUERY_LOWEST = "80";
+  // -> Map lowercase text -> [identifiers]
   S.queryList = async function queryList() {
-    return new Set((await window.Cleanup.op("scenes.query_list", {})) || []);
+    return new Map(Object.entries((await window.Cleanup.op("scenes.query_list", {})) || {}));
   };
-  S.querySet = (scene, on) => window.Cleanup.op("scenes.query_set", { text: S.queryText(scene), on: on ? "true" : "false" });
+  // -> identifiers now on that line
+  S.querySet = async (scene, ident, on) => ((await window.Cleanup.op("scenes.query_set", { text: S.queryText(scene), ident, on: on ? "true" : "false" })).ids || []);
 
   // the confirm text for deleting a scene
   S.deleteText = (scene) => `Delete "${scene.name}"${scene.size ? ` (${S.fmtSize(scene.size)})` : ""}? `

@@ -106,8 +106,9 @@ Same layout as Tags › Review. Stash does the sorting, filtering and paging.
   generated files from disk. Asks first. Can't be undone.
 - **Tick** scenes (or the header box = all shown) -> **Delete selected** (asks first, shows the
   total size; deletes one by one, a failure skips that scene and is listed).
-- **Query** - adds the scene to the shared search list (see below); it then reads "Queried ✓",
-  and clicking that takes the scene off the list again.
+- **Query** - adds the scene to the shared search list with identifier 80 (see below); it then
+  reads "Queried ✓", and clicking that takes 80 off again. **Query…** in the ⓘ details picks
+  80 (scene lookup) and/or 86 (scene from cleanup review).
 
 ### Scenes › Files
 
@@ -180,8 +181,9 @@ Same layout as Tags › Review. All performers load at once; plays are added up 
   image, favorites only.
 - Table: image, name (★ favorite) + ⓘ (aliases, birthday, country, disambiguation,
   description, URLs, tags, Edit), scenes, plays, O's, age, gender, ethnicity, rating;
-  buttons Modify and **Query** (adds the performer to query_me.txt; "Queried ✓" with a blue
-  outline when listed - click it again to take the performer off).
+  buttons Modify and a quick **Query** (adds `performer | Name | 60`; "Queried ✓" with a blue
+  outline - click it again to take 60 off). **Query…** in the ⓘ details and on Coverart cards:
+  tickboxes for 60 find scenes, 61 find new scenes, 62 update performer card.
 - **Fill from…** (top of Modify): pick a source (your stash-boxes: StashDB, PornDB, …), search,
   pick a result. One screen lists every field
   with a tickbox: new values ticked, empty ones unticked (tick = clear), same ones greyed; check all;
@@ -264,26 +266,28 @@ Same layout as Performers. All studios load at once; plays are added up from sce
   images, groups and sub-studios to the target, deletes the old studio, then adds its name and
   aliases as aliases; if a step fails it stops and nothing is deleted); name, aliases, details,
   parent studio, tags, Stash IDs -> Save changes; Delete studio (the scenes stay).
-- **Query**: adds `studio | Name` to query_me.txt; "Queried ✓" takes it off again.
+- **Query**: quick, adds `studio | Name | 70`; "Queried ✓" takes 70 off again. **Query…** in the ⓘ
+  details and on Coverart cards: 70 find scenes, 71 find new scenes, 72 update studio card.
 
 ### Query buttons
 
 They add lines to the shared search list `/plugins/data/global/query_me.txt` (format in the
 [repo README](../../README.md#query_metxt---the-shared-search-list); Goon Browser searches from it).
-What Cleanup adds - one button per row, **Query** adds the line, **Queried ✓** takes it off:
+What Cleanup adds: on every list row a quick **Query** (the type's lowest identifier; **Queried ✓**
+takes it off again), and **Query…** (a tickbox per identifier) in the ⓘ details and on Coverart cards.
 
-- Scenes: `scene | <search text>`. Search text: performers joined with " - ", then " -- " and
-  the title; or just performers; or just the title; or the filename broken into words (no
-  extension, resolutions, codecs, numbers).
-- Performers: `performer | Name`.
-- Studios: `studio | Name`.
-- One line per TYPE + SEARCH TEXT (case ignored). Nothing is ever added automatically - only by
-  the Query buttons. Every write keeps the previous version as `query_me.txt.bak`.
-- No identifiers any more. Older lines that still have them (`performer | Jane Doe | 60 - 62`)
-  count as listed and are left exactly as they are; taking one off removes the whole line,
-  numbers and all.
-- The "#" lines at the top are yours: Cleanup keeps them exactly as they are and never adds
-  to them.
+- Scenes: `scene | <search text> | 80` (Query… also 86). Search text: performers joined with
+  " - ", then " -- " and the title; or just performers; or just the title; or the filename
+  broken into words (no extension, resolutions, codecs, numbers).
+- Performers: `performer | Name | 60 - 62` (60 find scenes, 61 find new scenes, 62 update
+  performer card).
+- Studios: `studio | Name | 70 - 72` (70 find scenes, 71 find new scenes, 72 update studio card).
+- One line per TYPE + SEARCH TEXT (case ignored); identifiers in number order. Taking the last
+  identifier off removes the line. A line without identifiers (from Cleanup 1.1.1 / 1.1.2)
+  counts as the type's lowest (60 / 70 / 80). Nothing is ever added automatically - only by the
+  Query buttons. Every write keeps the previous version as `query_me.txt.bak`.
+- The "#" lines at the top (header + KEY) are yours: Cleanup keeps them exactly as they are and
+  never adds to them.
 
 ## Data
 

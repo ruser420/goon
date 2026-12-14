@@ -29,7 +29,8 @@ def version():
         return m.group(1).strip("\"'") if m else "?"
     except OSError:
         return "?"
-QUERY_HEADER = "# query_me.txt - one search per line:  TYPE | SEARCH TEXT"
+QUERY_HEADER = "# query_me.txt - one search per line:  TYPE | SEARCH TEXT | IDENTIFIERS"
+QUERY_KEY_TITLE = "# KEY (Sort chronologically when adding new identifier)"
 
 
 def log(level, message):
@@ -81,18 +82,29 @@ class Context:
 
 
 # ------------------------------------------------------------ query_me.txt --
-#   # query_me.txt - one search per line:  TYPE | SEARCH TEXT
+#   # query_me.txt - one search per line:  TYPE | SEARCH TEXT | IDENTIFIERS
+#   # KEY (Sort chronologically when adding new identifier)
+#   # 60 - performer find scenes
 #
-#   performer | Jane Doe
-#   scene | Jane Doe -- Example Title
+#   performer | Jane Doe | 60 - 62
+#   scene | Jane Doe -- Example Title | 80
 # The "#" lines at the top are the user's: kept exactly as they are, never added to.
-# One line per TYPE + SEARCH TEXT (case ignored). No identifiers any more: new lines are
-# "TYPE | TEXT"; an older line's " | 60 - 62" is ignored, kept as it is, and goes with the line
-# when the line is removed. Lines only change when the user clicks Query.
+# One line per TYPE + SEARCH TEXT (case ignored); identifiers on a line in number order.
+# A line with no identifier (written in 1.1.1 / 1.1.2) counts as its type's lowest identifier
+# (QUERY_LOWEST); it is kept as it is until that line is changed, then written out in full.
+# Lines only change when the user clicks a Query button. Shared format with Goon UI and Goon
+# Browser (the repo README, "query_me.txt").
+
+QUERY_IDS = {"performer": ["60", "61", "62"], "studio": ["70", "71", "72"], "scene": ["80", "86"]}
+QUERY_LOWEST = {k: v[0] for k, v in QUERY_IDS.items()}
+
+
+def _num(i):
+    return int(i) if str(i).isdigit() else 0
 
 
 def _read_query_file(path):
-    """-> (head lines, entries [kind or None, text, raw line])"""
+    """-> (head lines, entries [kind or None, text, identifiers (as written), raw line])"""
     head, entries = [], []
     if not os.path.exists(path):
         return head, entries
@@ -107,10 +119,23 @@ def _read_query_file(path):
                 continue
             parts = [p.strip() for p in line.split("|")]
             if len(parts) >= 2 and parts[0] and parts[1]:
-                entries.append([parts[0].lower(), parts[1], line])
+                ids = [i.strip() for i in (parts[2] if len(parts) > 2 else "").split("-") if i.strip()]
+                entries.append([parts[0].lower(), parts[1], ids, line])
             else:
-                entries.append([None, line, line])  # a line in another format: kept as it is
+                entries.append([None, line, [], line])  # a line in another format: kept as it is
     return head, entries
+
+
+def _ids_of(e):
+    """The identifiers a line counts as having (none written = its type's lowest)."""
+    if e[2]:
+        return list(e[2])
+    low = QUERY_LOWEST.get(e[0])
+    return [low] if low else []
+
+
+def _line(e):
+    return f"{e[0]} | {e[1]} | {' - '.join(e[2])}" if e[2] else f"{e[0]} | {e[1]}"
 
 
 def _clean(kind, text):
@@ -120,9 +145,9 @@ def _clean(kind, text):
 
 
 def _write_query_file(path, head, entries):
-    out = list(head) if head else [QUERY_HEADER]   # a brand-new file gets the header only
+    out = list(head) if head else [QUERY_HEADER, QUERY_KEY_TITLE]   # a brand-new file gets the header only
     out.append("")
-    out.extend(e[2] for e in entries)
+    out.extend(e[3] for e in entries)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     if os.path.exists(path):                     # previous version kept as .bak (same as Goon Browser)
         with open(path, encoding="utf-8") as f, open(path + ".bak", "w", encoding="utf-8") as b:
@@ -140,53 +165,79 @@ def _find(entries, kind, text):
     return None
 
 
-def add_query(kind, text, path=None):
-    """Add "kind | text" to query_me.txt. -> {"status": "added" | "exists", "line": ...}"""
+def _ident(kind, ident):
+    ident = str(ident or "").strip() or QUERY_LOWEST.get(kind, "")
+    if not ident.isdigit():
+        raise RuntimeError(f"No identifier for {kind or 'this'} in query_me.txt")
+    return ident
+
+
+def add_query(kind, text, ident=None, path=None):
+    """Add one identifier for a search (none given = the type's lowest).
+    -> {"status": "added" | "updated" | "exists", "line": ..., "ids": [...]}"""
     path = path or QUERY_FILE
     kind, text = _clean(kind, text)
     if not kind or not text:
         raise RuntimeError("Nothing to add to query_me.txt")
-    head, entries = _read_query_file(path)
-    hit = _find(entries, kind, text)
-    if hit is not None:
-        return {"status": "exists", "line": hit[2]}
-    line = f"{kind} | {text}"
-    entries.append([kind, text, line])
-    _write_query_file(path, head, entries)
-    return {"status": "added", "line": line}
-
-
-def remove_query(kind, text, path=None):
-    """Remove the "kind | text" line (whatever follows on it). -> {"status": "removed" | "missing", "line": ...}"""
-    path = path or QUERY_FILE
-    kind, text = _clean(kind, text)
+    ident = _ident(kind, ident)
     head, entries = _read_query_file(path)
     hit = _find(entries, kind, text)
     if hit is None:
-        return {"status": "missing", "line": ""}
-    entries.remove(hit)
+        hit = [kind, text, [ident], ""]
+        hit[3] = _line(hit)
+        entries.append(hit)
+        status = "added"
+    else:
+        ids = _ids_of(hit)
+        if ident in ids:
+            return {"status": "exists", "line": hit[3], "ids": ids}
+        hit[2] = sorted(ids + [ident], key=_num)
+        hit[3] = _line(hit)
+        status = "updated"
     _write_query_file(path, head, entries)
-    return {"status": "removed", "line": hit[2]}
+    return {"status": status, "line": hit[3], "ids": list(hit[2])}
+
+
+def remove_query(kind, text, ident=None, path=None):
+    """Take one identifier off a search (none given = the type's lowest); a line with none left
+    is removed. -> {"status": "removed" | "line removed" | "missing", "line": ..., "ids": [...]}"""
+    path = path or QUERY_FILE
+    kind, text = _clean(kind, text)
+    ident = _ident(kind, ident)
+    head, entries = _read_query_file(path)
+    hit = _find(entries, kind, text)
+    if hit is None or ident not in _ids_of(hit):
+        return {"status": "missing", "line": hit[3] if hit else "", "ids": _ids_of(hit) if hit else []}
+    old = hit[3]
+    hit[2] = [i for i in _ids_of(hit) if i != ident]
+    if not hit[2]:
+        entries.remove(hit)
+        _write_query_file(path, head, entries)
+        return {"status": "line removed", "line": old, "ids": []}
+    hit[3] = _line(hit)
+    _write_query_file(path, head, entries)
+    return {"status": "removed", "line": hit[3], "ids": list(hit[2])}
 
 
 def list_queries(kind, path=None):
-    """The search texts (lowercase) listed for one type."""
+    """{ search text (lowercase): [identifiers it counts as having] } for one type."""
     kind = str(kind).strip().lower()
     _, entries = _read_query_file(path or QUERY_FILE)
-    return sorted({t.lower() for k, t, _ in entries if k == kind})
+    return {e[1].lower(): _ids_of(e) for e in entries if e[0] == kind}
 
 
-def query_set(kind, text, on, section):
-    """Query button: on -> add the line, off -> remove it. Logged. -> {status, line, on}"""
+def query_set(kind, text, ident, on, section):
+    """A Query button: on -> add the identifier, off -> take it off. Logged. -> {status, line, ids}"""
     if on:
-        r = add_query(kind, text)
-        if r["status"] == "added":
+        r = add_query(kind, text, ident)
+        if r["status"] != "exists":
             write_log(f"{section}  QUERY+  {r['line']}")
     else:
-        r = remove_query(kind, text)
-        if r["status"] == "removed":
-            write_log(f"{section}  QUERY-  {r['line']}")
-    return dict(r, on=bool(on))
+        r = remove_query(kind, text, ident)
+        if r["status"] != "missing":
+            write_log(f"{section}  QUERY-  {_ident(_clean(kind, text)[0], ident)} from: {r['line']}"
+                      + (" (line removed)" if r["status"] == "line removed" else ""))
+    return r
 
 
 # ------------------------------------------------------- Coverart history --

@@ -201,12 +201,19 @@
   };
 
   // ---------------------------------------------------- query_me.txt --
-  // "studio | Name" lines, added / removed with the row's Query button.
-  // -> Set of lowercase names listed
+  // "studio | Name | 70 - ..." lines. Lists: quick Query (70); cards / details: Query… (all of them).
+  S.QUERY_IDS = [
+    { id: "70", title: "Find scenes" },
+    { id: "71", title: "Find new scenes" },
+    { id: "72", title: "Update studio card" },
+  ];
+  S.QUERY_LOWEST = "70";
+  // -> Map lowercase name -> [identifiers]
   S.queryList = async function queryList() {
-    return new Set((await window.Cleanup.op("studios.query_list", {})) || []);
+    return new Map(Object.entries((await window.Cleanup.op("studios.query_list", {})) || {}));
   };
-  S.querySet = (name, on) => window.Cleanup.op("studios.query_set", { name, on: on ? "true" : "false" });
+  // -> identifiers now on that line
+  S.querySet = async (name, ident, on) => ((await window.Cleanup.op("studios.query_set", { name, ident, on: on ? "true" : "false" })).ids || []);
   S.queryKey = (name) => String(name).split(/\s+/).filter(Boolean).join(" ").toLowerCase();
 
   // --------------------------------------------------------- formats --

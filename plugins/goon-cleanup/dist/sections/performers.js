@@ -147,12 +147,19 @@
   };
 
   // ---------------------------------------------------- query_me.txt --
-  // "performer | Name" lines, added / removed with the row's Query button.
-  // -> Set of lowercase names listed
+  // "performer | Name | 60 - ..." lines. Lists: quick Query (60); cards / details: Query… (all of them).
+  P.QUERY_IDS = [
+    { id: "60", title: "Find scenes" },
+    { id: "61", title: "Find new scenes" },
+    { id: "62", title: "Update performer card" },
+  ];
+  P.QUERY_LOWEST = "60";
+  // -> Map lowercase name -> [identifiers]
   P.queryList = async function queryList() {
-    return new Set((await window.Cleanup.op("performers.query_list", {})) || []);
+    return new Map(Object.entries((await window.Cleanup.op("performers.query_list", {})) || {}));
   };
-  P.querySet = (name, on) => window.Cleanup.op("performers.query_set", { name, on: on ? "true" : "false" });
+  // -> identifiers now on that line
+  P.querySet = async (name, ident, on) => ((await window.Cleanup.op("performers.query_set", { name, ident, on: on ? "true" : "false" })).ids || []);
   P.queryKey = (name) => String(name).split(/\s+/).filter(Boolean).join(" ").toLowerCase();
 
   // ------------------------------------------------- merge suggestions --

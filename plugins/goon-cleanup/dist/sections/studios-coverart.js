@@ -113,7 +113,7 @@
 
   // ------------------------------------------------------------ card --
 
-  function Card({ p, hasHistory, onModify, onUndo }) {
+  function Card({ p, hasHistory, onModify, onUndo, qIds, onQuery }) {
     const { useState } = window.Cleanup.React;
     const [info, setInfo] = useState(false);
     const muted = (t) => h("span", { className: "cu-studio-muted" }, t);
@@ -127,7 +127,9 @@
           h("button", { type: "button", className: "cu-studio-info" + (info ? " active" : ""), title: "Details", onClick: () => setInfo(!info) }, "ⓘ")),
         h("div", { className: "cu-cov-cardfoot" },
           h("span", { className: "cu-studio-muted cu-studio-small" }, plural(p.scenes, "scene")),
-          h("button", { type: "button", className: "btn btn-sm btn-outline-info", onClick: () => onModify(p) }, "Modify")),
+          h("span", { className: "cu-cov-footbtns" },
+            h(window.Cleanup.QueryOptions, { title: p.name, items: S.QUERY_IDS, ids: qIds, onToggle: (ident, on) => onQuery(p, ident, on) }),
+            h("button", { type: "button", className: "btn btn-sm btn-outline-info", onClick: () => onModify(p) }, "Modify"))),
         info ? h("div", { className: "cu-cov-info" },
           line("Aliases", p.aliases.join(", ")),
           line("Parent", p.parent ? p.parent.name : ""),
@@ -159,6 +161,12 @@
     const [modify, setModify] = useState(null);
     const [undoPick, setUndoPick] = useState(null);   // { p, pick } -> confirmation from ⓘ / note
     const [histIds, setHistIds] = useState(new Set());
+    const [queries, setQueries] = useState(new Map());   // lowercase name -> identifiers in query_me.txt
+    useEffect(() => { S.queryList().then(setQueries).catch(() => {}); }, []);
+    async function toggleQuery(x, ident, on) {
+      const ids = await S.querySet(x.name, ident, on);
+      setQueries((m) => { const n = new Map(m); if (ids.length) n.set(S.queryKey(x.name), ids); else n.delete(S.queryKey(x.name)); return n; });
+    }
     const touched = useRef(false);
 
     useEffect(() => {
@@ -266,7 +274,7 @@
         note ? h("div", { key: "note", className: "alert alert-info py-1 cu-cov-note" }, note.text,
           note.undo ? h("button", { type: "button", className: "btn btn-sm btn-outline-light ml-2", onClick: () => undo(note.undo) }, "↶ Undo") : null) : null,
         rows.length ? h("div", { key: "grid", className: "cu-cov-cards cu-cov-logocards" }, rows.slice(0, shown).map((p) => h(Card, { key: p.id, p,
-          hasHistory: histIds.has(p.id), onModify: setModify, onUndo: undo })))
+          hasHistory: histIds.has(p.id), onModify: setModify, onUndo: undo, qIds: queries.get(S.queryKey(p.name)), onQuery: toggleQuery })))
           : h("div", { key: "none", className: "cu-studio-muted mt-3" }, "No studios match."),
         rows.length > shown ? h("button", { key: "more", type: "button", className: "btn btn-secondary w-100 my-3",
           onClick: () => setShown(shown + PAGE) }, `Show ${Math.min(PAGE, rows.length - shown)} more`) : null,

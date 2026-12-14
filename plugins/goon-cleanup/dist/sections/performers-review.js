@@ -4,8 +4,8 @@
  * Same layout as Tags › Review: sidebar (search, quick views, Make default,
  * gender / age / rating / scenes / favorites / country / image filters, sort) + table
  * (image, name ⓘ, rating, scenes, O's, plays, age, gender M/F/T/N).
- * Row: Modify (side panel, performers-modify.js: fill / edit / merge / delete) and Query
- * (adds "performer | Name" to query_me.txt; "Queried ✓" takes it off again).
+ * Row: Modify (side panel, performers-modify.js: fill / edit / merge / delete) and a quick Query
+ * ("performer | Name | 60"; "Queried ✓" takes 60 off again); ⓘ details: Query… (60 / 61 / 62).
  * All performers load at once; plays are added up from scenes in the background.
  * Classes start with cu-perf-.
  */
@@ -117,7 +117,7 @@
 
   const COLS = 10;
 
-  function Row({ p, plays, onModify, qOn, onQuery }) {
+  function Row({ p, plays, onModify, qIds, onQuery }) {
     const { useState } = window.Cleanup.React;
     const [info, setInfo] = useState(false);
     const muted = (t) => h("span", { className: "cu-perf-muted" }, t);
@@ -138,7 +138,7 @@
       h("td", { className: "cu-perf-stars" }, P.fmtStars(p.rating)),
       h("td", { className: "cu-perf-actions" },
         h("button", { type: "button", className: "btn btn-sm btn-outline-info", onClick: () => onModify(p) }, "Modify"),
-        h(window.Cleanup.QueryButton, { on: qOn, onToggle: (on) => onQuery(p, on) })));
+        h(window.Cleanup.QueryButton, { ids: qIds, lowest: P.QUERY_LOWEST, onToggle: (ident, on) => onQuery(p, ident, on) })));
     if (!info) return row;
     const link = (base, x) => h("a", { key: x.id, href: `/${base}/${x.id}`, target: "_blank", rel: "noreferrer" }, x.name);
     const join = (items) => items.reduce((acc, el, i) => (i ? acc.concat([", ", el]) : [el]), []);
@@ -154,7 +154,8 @@
           h("div", null, h("strong", null, "URLs: "), p.urls.length
             ? join(p.urls.map((u) => h("a", { key: u, href: u, target: "_blank", rel: "noreferrer" }, u))) : muted("none")),
           h("div", null, h("strong", null, "Tags: "), p.tags.length ? join(p.tags.map((t) => link("tags", t))) : muted("none")),
-          h("div", null, h("button", { type: "button", className: "btn btn-sm btn-outline-info mt-1", onClick: () => onModify(p) }, "Edit"))))));
+          h("div", { className: "cu-perf-row mt-1" }, h("button", { type: "button", className: "btn btn-sm btn-outline-info", onClick: () => onModify(p) }, "Edit"),
+            h(window.Cleanup.QueryOptions, { title: p.name, items: P.QUERY_IDS, ids: qIds, onToggle: (ident, on) => onQuery(p, ident, on) }))))));
   }
 
   function Header({ label, k, sort, setSort, className }) {
@@ -185,7 +186,7 @@
     const rv = C.useReview("performer");
     const [note, setNote] = useState(null);
     const [modify, setModify] = useState(null);   // performer whose Modify panel is open
-    const [queries, setQueries] = useState(new Set());   // lowercase names listed in query_me.txt
+    const [queries, setQueries] = useState(new Map());   // lowercase name -> identifiers in query_me.txt
     const touched = useRef(false);
 
     useEffect(() => {
@@ -250,9 +251,9 @@
       });
       setNote([`"${src.name}" merged into "${dest.name}".`].concat(result.warnings).join(" "));
     }
-    async function toggleQuery(qp, on) {
-      await P.querySet(qp.name, on);
-      setQueries((m) => { const n = new Set(m); if (on) n.add(P.queryKey(qp.name)); else n.delete(P.queryKey(qp.name)); return n; });
+    async function toggleQuery(qp, ident, on) {
+      const ids = await P.querySet(qp.name, ident, on);
+      setQueries((m) => { const n = new Map(m); if (ids.length) n.set(P.queryKey(qp.name), ids); else n.delete(P.queryKey(qp.name)); return n; });
     }
 
     function afterDelete(dp, warn) {
@@ -368,7 +369,7 @@
               h(Header, { label: "Ethnicity", k: "ethnicity", sort, setSort }),
               h(Header, { label: "Rating", k: "rating", sort, setSort }),
               h("th", null))),
-            h("tbody", null, rows.slice(0, shown).map((p) => h(Row, { key: p.id, p, plays, onModify: setModify, qOn: queries.has(P.queryKey(p.name)), onQuery: toggleQuery })))))
+            h("tbody", null, rows.slice(0, shown).map((p) => h(Row, { key: p.id, p, plays, onModify: setModify, qIds: queries.get(P.queryKey(p.name)), onQuery: toggleQuery })))))
           : h("div", { key: "none", className: "cu-perf-muted mt-3" }, "No performers match."),
         rows.length > shown ? h("button", { key: "more", type: "button", className: "btn btn-secondary w-100 my-3",
           onClick: () => setShown(shown + PAGE) }, `Show ${Math.min(PAGE, rows.length - shown)} more`) : null,

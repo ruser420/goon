@@ -4,8 +4,8 @@ Called by backend.py for mode "performers.<action>".
 
   ping   health check
   log          add a line to the Cleanup log (common.LOG_FILE)   args: line
-  query_list   [names (lowercase)] of the performer lines in query_me.txt
-  query_set    Query button: add / remove a performer's line   args: name, on
+  query_list   { text (lowercase): [identifiers] } of the performer lines in query_me.txt
+  query_set    add / take off one identifier   args: name, ident (empty = performer's lowest), on
   cover_*      Coverart's saved earlier images (see common.py "Coverart history")
 """
 import common
@@ -23,7 +23,7 @@ def handle(action, args, ctx):
     if action == "query_list":
         return common.list_queries("performer")
     if action == "query_set":
-        return common.query_set("performer", args.get("name") or "", str(args.get("on")).lower() in ("true", "1", "yes"), "PERFORMERS")
+        return common.query_set("performer", args.get("name") or "", args.get("ident"), str(args.get("on")).lower() in ("true", "1", "yes"), "PERFORMERS")
     if action.startswith("cover_"):
         return common.cover_action("performers", action[6:], args)
     raise RuntimeError(f"Unknown performers action: {action}")

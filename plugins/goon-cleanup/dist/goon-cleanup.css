@@ -29,8 +29,16 @@
 .cu-pick-none { opacity: 0.6; font-size: 0.75rem; }
 .cu-pick-err { color: #ea868f; font-size: 0.8rem; }
 
-/* shared Query button: same width set or not; set ("Queried ✓") = blue outline */
+/* shared Query buttons: quick (same width set or not; set = blue outline) and Query… pop-up */
 .cu-qbtn { min-width: 6rem; }
+.cu-qcount { display: inline-block; width: 0.7rem; margin-left: 0.2rem; font-size: 0.68rem; opacity: 0.7; vertical-align: super; line-height: 1; text-align: left; }
+.cu-qback { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 1060; display: flex; align-items: center; justify-content: center; }
+.cu-qbox { width: min(360px, 92vw); background: #1f2a32; color: #f5f8fa; border-radius: 8px; padding: 1rem; box-shadow: 0 8px 30px rgba(0,0,0,0.5); }
+.cu-qhead { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 0.6rem; }
+.cu-qrow { display: block; font-size: 1rem; margin: 0.35rem 0; cursor: pointer; }
+.cu-qmuted { opacity: 0.6; }
+.cu-qsmall { font-size: 0.75rem; margin-top: 0.6rem; }
+.cu-qerr { color: #ea868f; font-size: 0.85rem; margin-top: 0.3rem; }
 
 /* "Needs review" tickbox (Modify panels) */
 .cu-review-tick { margin: 0.2rem 0 0.4rem; font-size: 0.9rem; }

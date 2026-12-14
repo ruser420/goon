@@ -182,21 +182,62 @@
         err ? h("div", { className: "cu-pick-err" }, err) : null) : null);
   }
 
-  // ------------------------------------------------------ Query button --
-  // One button per row: "Query" adds "TYPE | NAME" to query_me.txt, "Queried ✓" takes it off again.
-  //   h(Cleanup.QueryButton, { on, onToggle: (on) -> Promise })
-  function QueryButton({ on, onToggle, disabled }) {
+  // ------------------------------------------------------ Query buttons --
+  // query_me.txt lines are "TYPE | TEXT | IDENTIFIERS" (shared with Goon UI and Goon Browser).
+  // Quick (every list row): one click adds the type's lowest identifier; "Queried ✓" when the
+  // line has it (a line without identifiers counts) - clicking again takes just that one off.
+  //   h(Cleanup.QueryButton, { ids: [on ids], lowest: "60", onToggle: (ident, on) -> Promise })
+  function QueryButton({ ids, lowest, onToggle, disabled }) {
     const [busy, setBusy] = useState(false);
     const [err, setErr] = useState(null);
+    const list = ids || [];
+    const on = list.includes(lowest);
     async function click() {
       setBusy(true); setErr(null);
-      try { await onToggle(!on); } catch (e) { setErr(e.message); }
+      try { await onToggle(lowest, !on); } catch (e) { setErr(e.message); }
       setBusy(false);
     }
-    return h("button", { type: "button", disabled: busy || disabled,
+    const tip = err || (on ? `In query_me.txt (${list.join(" - ")}) - click to take ${lowest} off`
+      : list.length ? `In query_me.txt (${list.join(" - ")}) - click to add ${lowest}` : `Add to query_me.txt (${lowest})`);
+    return h("button", { type: "button", disabled: busy || disabled, title: tip,
       className: "btn btn-sm cu-qbtn " + (err ? "btn-outline-danger" : on ? "btn-outline-info" : "btn-outline-secondary"),
-      title: err || (on ? "In query_me.txt (for Goon Browser) - click to take it off" : "Add to query_me.txt (for Goon Browser)"),
       onClick: click }, busy ? "Saving…" : err ? "Failed" : on ? "Queried ✓" : "Query");
+  }
+
+  // With options (cards and detail views only): "Query…" opens tickboxes for every identifier of
+  // the type; each tick saves straight away.
+  //   h(Cleanup.QueryOptions, { title, items: [{ id, title }], ids, onToggle: (ident, on) -> Promise })
+  function QueryOptions({ title, items, ids, onToggle, className }) {
+    const [open, setOpen] = useState(false);
+    const list = ids || [];
+    return h(React.Fragment, null,
+      h("button", { type: "button", title: list.length ? "In query_me.txt: " + items.filter((q) => list.includes(q.id)).map((q) => `${q.id} ${q.title}`).join(", ") : "Add to query_me.txt with a choice of identifiers",
+        className: "btn btn-sm cu-qbtn " + (list.length ? "btn-outline-info " : "btn-outline-secondary ") + (className || ""), onClick: () => setOpen(true) },
+        "Query…", h("span", { className: "cu-qcount" }, list.length || "")),
+      open ? h(QueryPopup, { title, items, ids: list, onToggle, onClose: () => setOpen(false) }) : null);
+  }
+  function QueryPopup({ title, items, ids, onToggle, onClose }) {
+    const [busy, setBusy] = useState(null);
+    const [err, setErr] = useState(null);
+    useEffect(() => {
+      const esc = (e) => { if (e.key === "Escape") onClose(); };
+      window.addEventListener("keydown", esc);
+      return () => window.removeEventListener("keydown", esc);
+    }, [onClose]);
+    async function toggle(item, on) {
+      setBusy(item.id); setErr(null);
+      try { await onToggle(item.id, on); } catch (e) { setErr(e.message); }
+      setBusy(null);
+    }
+    return h("div", { className: "cu-qback", onClick: onClose },
+      h("div", { className: "cu-qbox", onClick: (e) => e.stopPropagation() },
+        h("div", { className: "cu-qhead" }, h("strong", null, title),
+          h("button", { type: "button", className: "btn btn-sm btn-secondary", onClick: onClose }, "Close")),
+        items.map((q) => h("label", { key: q.id, className: "cu-qrow" },
+          h("input", { type: "checkbox", checked: ids.includes(q.id), disabled: !!busy, onChange: (e) => toggle(q, e.target.checked) }),
+          ` ${q.title} `, h("span", { className: "cu-qmuted" }, q.id), busy === q.id ? h("span", { className: "cu-qmuted" }, " saving…") : null)),
+        err ? h("div", { className: "cu-qerr" }, err) : null,
+        h("div", { className: "cu-qmuted cu-qsmall" }, "Saved to query_me.txt for Goon Browser.")));
   }
 
   // --------------------------------------------- saved page defaults --
@@ -404,7 +445,7 @@
     HoverImg,
     PLUGIN_ID, BASE, React, h,
     gql, op, getConfig, setConfig, navigate, usePath, Link, UnderConstruction, ErrorBoundary,
-    NamePicker, searchNames, createTag, QueryButton,
+    NamePicker, searchNames, createTag, QueryButton, QueryOptions,
     getSettings, SETTINGS_DEFAULTS, readDefault, saveDefault, sameState, useReview, ReviewTick, reviewKey, reviewLoad, reviewSet,
   };
 

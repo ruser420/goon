@@ -4,8 +4,8 @@ Called by backend.py for mode "scenes.<action>".
 
   ping   health check
   log    add a line to the Cleanup log (common.LOG_FILE)   args: line
-  query_list   [search texts (lowercase)] of the scene lines in /plugins/data/global/query_me.txt
-  query_set    Query button: add / remove "scene | text"   args: text, on
+  query_list   { text (lowercase): [identifiers] } of the scene lines in query_me.txt
+  query_set    add / take off one identifier   args: text, ident (empty = scene's lowest), on
 """
 import common
 
@@ -22,5 +22,5 @@ def handle(action, args, ctx):
     if action == "query_list":
         return common.list_queries("scene")
     if action == "query_set":
-        return common.query_set("scene", args.get("text") or "", str(args.get("on")).lower() in ("true", "1", "yes"), "SCENES")
+        return common.query_set("scene", args.get("text") or "", args.get("ident"), str(args.get("on")).lower() in ("true", "1", "yes"), "SCENES")
     raise RuntimeError(f"Unknown scenes action: {action}")

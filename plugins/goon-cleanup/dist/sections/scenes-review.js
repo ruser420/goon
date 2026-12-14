@@ -6,7 +6,7 @@
  * sort, per page) + scene table
  * with hover previews and ⓘ details (Edit). Stash does the sorting, filtering and paging.
  * Row: select tickbox, Modify (side panel, scenes-modify.js), Delete (asks first; also deletes the
- * file) and Query (adds / removes the scene in /plugins/data/global/query_me.txt). Delete selected deletes
+ * file) and a quick Query ("scene | text | 80" in /plugins/data/global/query_me.txt; ⓘ: Query… 80 / 86). Delete selected deletes
  * the ticked scenes one by one (a failure skips that scene, the rest go on).
  * Classes start with cu-scenes-.
  */
@@ -82,7 +82,7 @@
     items.map((x) => h("span", { key: x.id, className: "cu-scenes-chip" }, x.name,
       h("button", { type: "button", title: "Remove", onClick: () => onX(x) }, "×")))) : null);
 
-  function Row({ s, busy, picked, onPick, onModify, onDelete, qOn, onQuery }) {
+  function Row({ s, busy, picked, onPick, onModify, onDelete, qIds, onQuery }) {
     const { useState } = window.Cleanup.React;
     const [info, setInfo] = useState(false);
     const [confirmDel, setConfirmDel] = useState(false);
@@ -96,7 +96,7 @@
       : [
         h("button", { key: "m", type: "button", className: "btn btn-sm btn-outline-info", disabled: busy, onClick: () => onModify(s) }, "Modify"),
         h("button", { key: "d", type: "button", className: "btn btn-sm btn-outline-danger", disabled: busy, onClick: () => setConfirmDel(true) }, "Delete"),
-        h(window.Cleanup.QueryButton, { key: "q", on: qOn, disabled: busy, onToggle: (on) => onQuery(s, on) }),
+        h(window.Cleanup.QueryButton, { key: "q", ids: qIds, lowest: S.QUERY_LOWEST, disabled: busy, onToggle: (ident, on) => onQuery(s, ident, on) }),
       ];
     const row = h("tr", { className: picked ? "cu-scenes-picked" : null },
       h("td", { className: "cu-scenes-center" },
@@ -132,7 +132,8 @@
           h("div", null, h("strong", null, "Date: "), s.date || h("span", { className: "cu-scenes-muted" }, "none")),
           h("div", null, h("strong", null, "Rating: "), S.fmtStars(s.rating)),
           h("div", { className: "cu-scenes-muted cu-scenes-small" }, s.path),
-          h("div", null, h("button", { type: "button", className: "btn btn-sm btn-outline-info mt-1", onClick: () => onModify(s) }, "Edit"))))));
+          h("div", { className: "cu-scenes-row mt-1" }, h("button", { type: "button", className: "btn btn-sm btn-outline-info", onClick: () => onModify(s) }, "Edit"),
+            h(window.Cleanup.QueryOptions, { title: s.name, items: S.QUERY_IDS, ids: qIds, onToggle: (ident, on) => onQuery(s, ident, on) }))))));
   }
 
   function Header({ label, k, sort, setSort, className }) {
@@ -211,12 +212,12 @@
     const [picked, setPicked] = useState({});      // ticked scene ids
     const [bulk, setBulk] = useState(null);        // null | "ask" | { done, total, failed: [] }
     const [ready, setReady] = useState(!!props.initialData);   // saved defaults read
-    const [queries, setQueries] = useState(new Set());   // lowercase texts listed in query_me.txt
+    const [queries, setQueries] = useState(new Map());   // lowercase text -> identifiers in query_me.txt
     useEffect(() => { S.queryList().then(setQueries).catch(() => {}); }, []);
-    async function toggleQuery(sc, on) {
-      await S.querySet(sc, on);
+    async function toggleQuery(sc, ident, on) {
+      const ids = await S.querySet(sc, ident, on);
       const k = S.queryKey(sc);
-      setQueries((m) => { const n = new Set(m); if (on) n.add(k); else n.delete(k); return n; });
+      setQueries((m) => { const n = new Map(m); if (ids.length) n.set(k, ids); else n.delete(k); return n; });
     }
     const req = useRef(0);
     const touched = useRef(false);
@@ -442,7 +443,7 @@
               h(Header, { label: "Added", k: "created_at", sort, setSort, className: "cu-scenes-num" }),
               h("th", null))),
             h("tbody", null, data.scenes.map((s) => h(Row, { key: s.id, s, busy: !!busyIds[s.id] || !!running, picked: !!picked[s.id], onPick: togglePick, onModify: setModify, onDelete: rowDelete,
-              qOn: queries.has(S.queryKey(s)), onQuery: toggleQuery }))))) : h("div", { key: "none", className: "cu-scenes-muted mt-3" }, "No scenes match."),
+              qIds: queries.get(S.queryKey(s)), onQuery: toggleQuery }))))) : h("div", { key: "none", className: "cu-scenes-muted mt-3" }, "No scenes match."),
         data.scenes.length < data.count ? h("button", { key: "more", type: "button", className: "btn btn-secondary w-100 my-3",
           disabled: loading, onClick: more }, loading ? "Loading…" : `Show ${Math.min(per, data.count - data.scenes.length).toLocaleString()} more`) : null,
       ];
