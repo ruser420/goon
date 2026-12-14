@@ -6,7 +6,7 @@
  * sort, per page) + scene table
  * with hover previews and ⓘ details (Edit). Stash does the sorting, filtering and paging.
  * Row: select tickbox, Modify (side panel, scenes-modify.js), Delete (asks first; also deletes the
- * file) and a quick Query ("scene | text | 80" in /plugins/data/global/query_me.txt; ⓘ: Query… 80 / 86). Delete selected deletes
+ * file) and a quick Query ("scene | text | 80" in /plugins/data/global/query_me.txt). Scenes have one identifier, so no Query… pop-up. Delete selected deletes
  * the ticked scenes one by one (a failure skips that scene, the rest go on).
  * Classes start with cu-scenes-.
  */
@@ -132,8 +132,7 @@
           h("div", null, h("strong", null, "Date: "), s.date || h("span", { className: "cu-scenes-muted" }, "none")),
           h("div", null, h("strong", null, "Rating: "), S.fmtStars(s.rating)),
           h("div", { className: "cu-scenes-muted cu-scenes-small" }, s.path),
-          h("div", { className: "cu-scenes-row mt-1" }, h("button", { type: "button", className: "btn btn-sm btn-outline-info", onClick: () => onModify(s) }, "Edit"),
-            h(window.Cleanup.QueryOptions, { title: s.name, items: S.QUERY_IDS, ids: qIds, onToggle: (ident, on) => onQuery(s, ident, on) }))))));
+          h("div", null, h("button", { type: "button", className: "btn btn-sm btn-outline-info mt-1", onClick: () => onModify(s) }, "Edit"))))));
   }
 
   function Header({ label, k, sort, setSort, className }) {

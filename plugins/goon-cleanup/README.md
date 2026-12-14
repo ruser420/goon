@@ -107,8 +107,7 @@ Same layout as Tags › Review. Stash does the sorting, filtering and paging.
 - **Tick** scenes (or the header box = all shown) -> **Delete selected** (asks first, shows the
   total size; deletes one by one, a failure skips that scene and is listed).
 - **Query** - adds the scene to the shared search list with identifier 80 (see below); it then
-  reads "Queried ✓", and clicking that takes 80 off again. **Query…** in the ⓘ details picks
-  80 (scene lookup) and/or 86 (scene from cleanup review).
+  reads "Queried ✓", and clicking that takes 80 off again.
 
 ### Scenes › Files
 
@@ -276,7 +275,7 @@ They add lines to the shared search list `/plugins/data/global/query_me.txt` (fo
 What Cleanup adds: on every list row a quick **Query** (the type's lowest identifier; **Queried ✓**
 takes it off again), and **Query…** (a tickbox per identifier) in the ⓘ details and on Coverart cards.
 
-- Scenes: `scene | <search text> | 80` (Query… also 86). Search text: performers joined with
+- Scenes: `scene | <search text> | 80` (the only scene identifier). Search text: performers joined with
   " - ", then " -- " and the title; or just performers; or just the title; or the filename
   broken into words (no extension, resolutions, codecs, numbers).
 - Performers: `performer | Name | 60 - 62` (60 find scenes, 61 find new scenes, 62 update

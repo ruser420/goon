@@ -57,7 +57,6 @@ scene | Jane Doe - Mary Roe -- Example Title | 80
   | 60, 61, 62 | performer | find scenes, find new scenes, update performer card |
   | 70, 71, 72 | studio | find scenes, find new scenes, update studio card |
   | 80 | scene | scene lookup |
-  | 86 | scene | scene from cleanup review |
 
 - One line per TYPE + SEARCH TEXT (case ignored); adding another identifier adds it to the same
   line, and the line goes when its last identifier is taken off.

@@ -95,7 +95,7 @@ class Context:
 # Lines only change when the user clicks a Query button. Shared format with Goon UI and Goon
 # Browser (the repo README, "query_me.txt").
 
-QUERY_IDS = {"performer": ["60", "61", "62"], "studio": ["70", "71", "72"], "scene": ["80", "86"]}
+QUERY_IDS = {"performer": ["60", "61", "62"], "studio": ["70", "71", "72"], "scene": ["80"]}
 QUERY_LOWEST = {k: v[0] for k, v in QUERY_IDS.items()}
 
 

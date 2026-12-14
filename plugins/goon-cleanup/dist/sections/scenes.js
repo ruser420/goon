@@ -204,7 +204,7 @@
 
   // ----------------------------------------------------- query_me.txt --
   // "scene | <text> | 80" lines in /plugins/data/global/query_me.txt: the row's quick Query adds 80,
-  // Query… in the ⓘ details picks 80 / 86.
+  // (86 "scene from cleanup review" was dropped 2026-12-14; old lines with it are left as they are.)
   // Text: "Performer - Performer -- Title", else "Performer - Performer", else "Title",
   // else the filename broken apart into words.
 
@@ -227,7 +227,7 @@
   };
   S.queryKey = (scene) => S.queryText(scene).split(/\s+/).filter(Boolean).join(" ").toLowerCase();
   // -> Set of the lowercase texts listed
-  S.QUERY_IDS = [{ id: "80", title: "Scene lookup" }, { id: "86", title: "Scene from cleanup review" }];
+  S.QUERY_IDS = [{ id: "80", title: "Scene lookup" }];
   S.QUERY_LOWEST = "80";
   // -> Map lowercase text -> [identifiers]
   S.queryList = async function queryList() {
