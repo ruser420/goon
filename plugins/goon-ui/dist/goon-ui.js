@@ -385,7 +385,7 @@
   const QUERY_SETS = {
     performer: [["60", "Find scenes"], ["61", "Find new scenes"], ["62", "Update performer card"]],
     studio: [["70", "Find scenes"], ["71", "Find new scenes"], ["72", "Update studio card"]],
-    scene: [["80", "Scene lookup"], ["86", "From cleanup review"]],
+    scene: [["80", "Scene lookup"]],
   };
   function QueryButton(props) {
     const pop = usePopover();
@@ -407,17 +407,18 @@
     const quickOn = !!(ids && ids.indexOf(low) >= 0);
     const quick = (e) => { e.preventDefault(); e.stopPropagation(); toggle(low, !quickOn); };
     const others = ids ? ids.filter((i) => i !== low).length : 0;
-    return h("span", { className: "gu-query" + (props.options ? " btn-group" : ""), ref: pop.ref },
+    const options = props.options && sets.length > 1;   // scenes have one identifier: no ▾
+    return h("span", { className: "gu-query" + (options ? " btn-group" : ""), ref: pop.ref },
       h("button", {
         type: "button", disabled: busy || ids == null, onClick: quick,
         className: "btn btn-secondary btn-sm gu-query-btn" + (quickOn ? " gu-query-btn--set" : ""),
         title: quickOn ? `In query_me.txt with ${low} - click to take ${low} off` : `Add to the search list (query_me.txt) with ${low}`,
       }, quickOn ? "Queried ✓" : "Query"),
-      props.options ? h("button", {
+      options ? h("button", {
         type: "button", disabled: ids == null, className: "btn btn-secondary btn-sm gu-query-more" + (others ? " gu-query-btn--set" : ""),
         title: "Query with options (all identifiers)", onClick: (e) => { e.preventDefault(); e.stopPropagation(); pop.setOpen(!pop.open); },
       }, others ? h("span", { className: "gu-query-count" }, ids.length) : null, "▾") : null,
-      props.options && pop.open ? h("div", { className: "gu-pop gu-query-pop", onClick: (e) => e.stopPropagation() },
+      options && pop.open ? h("div", { className: "gu-pop gu-query-pop", onClick: (e) => e.stopPropagation() },
         h("div", { className: "gu-pop-title" }, "Search list"),
         sets.map(([ident, label]) => h("label", { key: ident, className: "gu-check" },
           h("input", { type: "checkbox", disabled: busy || ids == null, checked: !!(ids && ids.indexOf(ident) >= 0),

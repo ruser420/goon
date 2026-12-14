@@ -210,8 +210,8 @@ Kept outside the plugin folder, so updates and reinstalls never touch it:
 ```
 
 **Query** adds the type's lowest identifier (performer 60, studio 70, scene 80) and shows
-**Queried ✓** while the line has it; on cards (ⓘ) and the scene, performer and studio pages a **▾**
-beside it ticks any identifier. Lists (Stats, bulk Edit) add the lowest.
+**Queried ✓** while the line has it; on performer and studio cards (ⓘ) and their pages a **▾**
+beside it ticks any identifier (scenes have only 80, so no ▾). Lists (Stats, bulk Edit) add the lowest.
 The query list format is in the [repo README](../../README.md#query_metxt---the-shared-search-list).
 Shared files are written with a `.bak` copy and a `.tmp` + replace.
 

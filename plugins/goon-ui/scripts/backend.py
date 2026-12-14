@@ -42,7 +42,7 @@ QUERY_HEADER = "# query_me.txt - one search per line:  TYPE | SEARCH TEXT | IDEN
 QUERY_KEY_TITLE = "# KEY (Sort chronologically when adding new identifier)"
 # The identifiers per TYPE (CLAUDE.md section 6); the first is the type's lowest "find" one,
 # which the quick Query button writes and which a line with no identifier counts as.
-QUERY_IDENTS = {"performer": ("60", "61", "62"), "studio": ("70", "71", "72"), "scene": ("80", "86")}
+QUERY_IDENTS = {"performer": ("60", "61", "62"), "studio": ("70", "71", "72"), "scene": ("80",)}
 QUERY_KINDS = tuple(QUERY_IDENTS)
 WATCH_HEADER = "# watch_later.txt - one scene per line:  SCENE ID | TITLE (the title is only for reading)"
 
