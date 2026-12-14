@@ -286,7 +286,7 @@
       value: f[k], onChange: (e) => setFilter({ [k]: e.target.value }) });
     const side = h("div", { className: "cu-perf-side" },
       h("h4", null, "Performer Review"),
-      h("input", { className: "form-control form-control-sm", value: search, placeholder: "Search names & aliases…",
+      h(window.Cleanup.Search, { className: "form-control form-control-sm", value: search, placeholder: "Search names & aliases…",
         onChange: (e) => setSearch(e.target.value) }),
 
       h("label", { className: "cu-perf-label" }, "Quick views"),

@@ -213,7 +213,7 @@ Find and set performer images.
     minimum height is hidden (by the size SearXNG reports, and again once loaded). Images that
     won't load in the browser are hidden too. A new search re-runs it. The Web section has its own
     search box showing exactly what was sent to SearXNG: change it and press Search to search
-    again with other words.
+    again with other words. **Load more** under the pictures asks SearXNG for the next ones.
   - Top: **Search** (the performer's name; change it and search again, e.g. for an alias),
     **Paste image URL** and **Upload file**.
   - It searches every stash-box set up in Stash straight away. A source
@@ -223,6 +223,8 @@ Find and set performer images.
   - **Previously used**: images this performer had before (✕ removes one, Clear all removes
     every one; the performer's current image is never touched).
 - Click an image: the current image and the new one show side by side -> **Save** (or Cancel).
+  A web picture is downloaded by Cleanup (as a browser would, up to 20 MB) and handed to Stash,
+  because some sites (GIF hosts especially) refuse Stash's own downloader with "http error 403".
   Save keeps the current image in the data folder first, sets the new one, logs it and closes
   Modify. **Undo** (in the note after saving, and in ⓘ) puts the last earlier image back.
 - The history starts with Coverart: images replaced elsewhere aren't kept.
@@ -251,8 +253,8 @@ Find and set tag images (GIFs by default) from the web. Same layout as Studios �
   GIFs; unticked shows GIFs and still images. Paste URL, Upload file and Previously used work as
   on the other Coverart pages.
 - Animated GIFs (cards, Modify, and the Tags › Review thumbnails) show their first frame and
-  play while the mouse is over them. A web image from a site that doesn't allow this stays
-  animated. Stash's own Tags pages are not changed.
+  play while the mouse is over them (each picture is downloaded once; the first frame is drawn
+  at most 640px). Stash's own Tags pages are not changed.
 - Replaced images are kept in `coverart/tags/<id>/` for Undo and Previously used.
 
 ### Studios › Review
@@ -313,6 +315,7 @@ every move (MOVE / FAIL / UNDO / RMDIR).
 - Stash's log (Settings > Logs) shows the plugin's lines prefixed `[Goon Cleanup]`.
 - After an update: Settings > Plugins > Reload Plugins, then a hard refresh of the browser.
 - A page shows "This page hit an error": the browser console has the details (`[Goon Cleanup]`).
+- Every search box has an **×** at its right end that clears it.
 - Merges and deletes can't be undone - `cleanup_log.txt` records what was changed.
 - Files: a file that "can't be moved" usually has another file at the new path already
   (duplicates?) - nothing is overwritten. Auto-rename runs Cleanup's Python on every scene save

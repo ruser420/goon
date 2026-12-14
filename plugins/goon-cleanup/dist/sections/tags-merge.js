@@ -169,7 +169,7 @@
           h("div", { className: "cu-tags-label mt-2" }, `Fewer scenes than "${tag.name}"`),
           recs.smaller.map((r) => h(Option, { key: "m" + r.tag.id, x: r.tag, why: r.why, index, onPick: setPicked }))) : null,
         h("div", { className: "cu-tags-label mt-2" }, "Search your tags"),
-        h("input", { className: "form-control form-control-sm", value: query,
+        h(window.Cleanup.Search, { className: "form-control form-control-sm", value: query,
           placeholder: "type a tag name…", onChange: (e) => setQuery(e.target.value) }),
         results.map((x) => h(Option, { key: "s" + x.id, x, index, onPick: setPicked })),
         q.length >= 2 && !results.length ? h("div", { className: "cu-tags-muted mt-1" }, "No matching tags.") : null,

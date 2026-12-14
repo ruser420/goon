@@ -187,7 +187,7 @@
       recs.smaller.length ? [h("div", { key: "l", className: "cu-perf-label" }, `Fewer scenes than "${p.name}"`),
         recs.smaller.map((r) => h(Option, { key: "s" + r.p.id, x: r.p, why: r.why, onPick: setPicked }))] : null,
       h("div", { className: "cu-perf-label" }, "Search your performers"),
-      h("input", { className: "form-control form-control-sm", value: query, placeholder: "type a name…",
+      h(window.Cleanup.Search, { className: "form-control form-control-sm", value: query, placeholder: "type a name…",
         onChange: (e) => setQuery(e.target.value) }),
       results.map((x) => h(Option, { key: "q" + x.id, x, onPick: setPicked })),
       q.length >= 2 && !results.length ? h("div", { className: "cu-perf-muted mt-1" }, "No matching performers.") : null);

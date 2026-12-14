@@ -383,7 +383,7 @@
     // ------------------------------------------------------- sidebar --
     const side = h("div", { className: "cu-scenes-side" },
       h("h4", null, "Scene Review"),
-      h("input", { className: "form-control form-control-sm", value: search, placeholder: "Search titles & filenames…",
+      h(window.Cleanup.Search, { className: "form-control form-control-sm", value: search, placeholder: "Search titles & filenames…",
         onChange: (e) => setSearch(e.target.value) }),
 
       h("label", { className: "cu-scenes-label" }, "Quick views"),

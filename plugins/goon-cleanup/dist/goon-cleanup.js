@@ -170,7 +170,7 @@
     }
     const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
     return h("div", { className: "cu-picker" },
-      h("input", { className: "form-control form-control-sm", value: q, placeholder: placeholder || `add a ${kind}…`,
+      h(Search, { className: "form-control form-control-sm", value: q, placeholder: placeholder || `add a ${kind}…`,
         onChange: (e) => setQ(e.target.value) }),
       s.length >= 2 ? h("div", { className: "cu-picklist" },
         list.filter((x) => !(exclude || []).includes(x.id)).map((x) => h("button", {
@@ -301,45 +301,60 @@
 
   // ------------------------------------------------- still until hover --
   // An <img> that shows its first frame and plays only while the mouse is over it (animated GIFs).
-  // The still is drawn on a canvas; an image from another site that doesn't allow that just
-  // stays animated. Same props as <img>.
-  const stills = new Map();   // src -> Promise<data address | null>
-  function stillOf(src, referrerPolicy) {
-    if (!stills.has(src)) {
-      stills.set(src, new Promise((resolve) => {
-        const im = new Image();
-        im.crossOrigin = "anonymous";
-        if (referrerPolicy) im.referrerPolicy = referrerPolicy;
-        im.onload = () => {
-          try {
-            const c = document.createElement("canvas");
-            c.width = im.naturalWidth; c.height = im.naturalHeight;
-            if (!c.width || !c.height) { resolve(null); return; }
-            c.getContext("2d").drawImage(im, 0, 0);
-            resolve(c.toDataURL("image/png"));
-          } catch (e) { resolve(null); }
-        };
-        im.onerror = () => resolve(null);
-        im.src = src;
-      }));
-    }
-    return stills.get(src);
-  }
+  // The first frame is drawn once on a canvas from the loaded <img> itself: one download per
+  // picture (loading="lazy" is kept), nothing is re-encoded, and pictures from other sites work
+  // too (the canvas is only shown, never read). Big pictures are drawn at most 640px. Same props as <img>.
+  const STILL_MAX = 640;
   function HoverImg(props) {
-    const [still, setStill] = React.useState(null);
-    const [over, setOver] = React.useState(false);
-    React.useEffect(() => {
-      let alive = true;
-      setStill(null);
-      if (props.src) stillOf(props.src, props.referrerPolicy).then((d) => { if (alive) setStill(d); });
-      return () => { alive = false; };
-    }, [props.src]);
-    const p = Object.assign({}, props, {
-      src: still && !over ? still : props.src,
-      onMouseEnter: (e) => { setOver(true); if (props.onMouseEnter) props.onMouseEnter(e); },
-      onMouseLeave: (e) => { setOver(false); if (props.onMouseLeave) props.onMouseLeave(e); },
-    });
-    return h("img", p);
+    const [over, setOver] = useState(false);
+    const [size, setSize] = useState(null);      // { w, h } of the still once the picture is in
+    const img = React.useRef(null);
+    const can = React.useRef(null);
+    useEffect(() => { img.current = null; setSize(null); }, [props.src]);
+    useEffect(() => {
+      const c = can.current, im = img.current;
+      if (!c || !im || !size) return;
+      try { c.getContext("2d").drawImage(im, 0, 0, size.w, size.h); } catch (e) { setSize(null); }
+    }, [size, over]);
+    const enter = (e) => { setOver(true); if (props.onMouseEnter) props.onMouseEnter(e); };
+    const leave = (e) => { setOver(false); if (props.onMouseLeave) props.onMouseLeave(e); };
+    if (size && !over) {
+      return h("canvas", { ref: can, width: size.w, height: size.h, className: props.className, style: props.style,
+        title: props.title, "aria-hidden": "true", onMouseEnter: enter });
+    }
+    return h("img", Object.assign({}, props, {
+      onMouseEnter: enter, onMouseLeave: leave,
+      onLoad: (e) => {
+        const t = e.target;
+        if (!img.current && t.naturalWidth && t.naturalHeight) {
+          const k = Math.min(1, STILL_MAX / Math.max(t.naturalWidth, t.naturalHeight));
+          img.current = t;
+          setSize({ w: Math.max(1, Math.round(t.naturalWidth * k)), h: Math.max(1, Math.round(t.naturalHeight * k)) });
+        }
+        if (props.onLoad) props.onLoad(e);
+      },
+    }));
+  }
+
+  // ------------------------------------------------------- search box --
+  // A text box with an × that clears it (shown while there's text). Same props as <input>, plus
+  // onClear (default: onChange with an empty value). Margin classes (mt-1 ...) go on the wrapper.
+  function Search(props) {
+    const p = Object.assign({}, props);
+    delete p.onClear;
+    const cls = String(props.className || "");
+    const margins = cls.split(/\s+/).filter((c) => /^m[tblrxy]?-\d$/.test(c));
+    p.className = cls.split(/\s+/).filter((c) => c && !margins.includes(c)).concat("cu-search-in").join(" ");
+    const clear = (e) => {
+      const box = e.currentTarget.parentNode.querySelector("input");
+      if (props.onClear) props.onClear();
+      else if (props.onChange) props.onChange({ target: { value: "" }, currentTarget: { value: "" }, preventDefault() {} });
+      if (box) box.focus();
+    };
+    return h("span", { className: ["cu-search"].concat(margins).join(" ") },
+      h("input", p),
+      props.value ? h("button", { type: "button", className: "cu-search-x", title: "Clear", tabIndex: -1,
+        onMouseDown: (e) => e.preventDefault(), onClick: clear }, "×") : null);
   }
 
   function UnderConstruction({ title }) {
@@ -442,7 +457,7 @@
   // -------------------------------------------------------------- expose --
 
   window.Cleanup = {
-    HoverImg,
+    HoverImg, Search,
     PLUGIN_ID, BASE, React, h,
     gql, op, getConfig, setConfig, navigate, usePath, Link, UnderConstruction, ErrorBoundary,
     NamePicker, searchNames, createTag, QueryButton, QueryOptions,

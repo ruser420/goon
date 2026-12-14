@@ -297,7 +297,7 @@
             h("div", null, t.description || h("em", null, "No description.")),
             h("div", null, h("strong", null, "Aliases: "), (t.aliases || []).join(", ") || "none")) : null)),
         tags && !list.length ? h("div", { className: "cu-perf-muted" }, "No suggestions - search below.") : null,
-        h("input", { className: "form-control form-control-sm mt-1", value: q, placeholder: "search your tags…", onChange: (e) => setQ(e.target.value) }),
+        h(window.Cleanup.Search, { className: "form-control form-control-sm mt-1", value: q, placeholder: "search your tags…", onChange: (e) => setQ(e.target.value) }),
         h("div", { className: "cu-perf-muted cu-perf-small mt-1" }, `Picking a tag adds "${name}" as its alias.`)) : null,
       err ? h("div", { className: "cu-perf-err" }, err) : null);
   }
@@ -443,7 +443,7 @@
       h("div", { className: "cu-perf-row" }, h("strong", null, `Fill from ${src.name}`),
         h("button", { type: "button", className: "btn btn-sm btn-secondary ml-auto", onClick: reset }, "Cancel")),
       h("div", { className: "cu-perf-pair mt-1" },
-        h("input", { className: "form-control form-control-sm", value: query, onChange: (e) => setQuery(e.target.value),
+        h(window.Cleanup.Search, { className: "form-control form-control-sm", value: query, onChange: (e) => setQuery(e.target.value),
           onKeyDown: (e) => { if (e.key === "Enter") search(src, query.trim()); } }),
         h("button", { type: "button", className: "btn btn-sm btn-primary", disabled: busy || !query.trim(), onClick: () => search(src, query.trim()) }, "Search")),
       busy ? h("div", { className: "cu-perf-muted mt-1" }, "Searching…") : null,

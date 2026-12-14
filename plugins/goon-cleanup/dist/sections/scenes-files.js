@@ -461,7 +461,7 @@
         h("input", { type: "checkbox", checked: deep, onChange: (e) => { touched.current = true; setDeep(e.target.checked); } }), " Include sub-folders") : null,
 
       h("label", { className: "cu-scenes-label" }, "Search"),
-      h("input", { className: "form-control form-control-sm", value: search, placeholder: "Search titles & filenames…", onChange: (e) => setSearch(e.target.value) }),
+      h(window.Cleanup.Search, { className: "form-control form-control-sm", value: search, placeholder: "Search titles & filenames…", onChange: (e) => setSearch(e.target.value) }),
       h("label", { className: "cu-scenes-label" }, "Quick views"),
       h("div", { className: "cu-scenes-views" },
         K.VIEWS.map((v) => h("div", { key: v.id, className: "cu-scenes-view" + (view === v.id ? " active" : "") },

@@ -79,7 +79,7 @@
       recs.smaller.length ? [h("div", { key: "l", className: "cu-studio-label" }, `Fewer scenes than "${st.name}"`),
         recs.smaller.map((r) => h(Option, { key: "s" + r.s.id, x: r.s, why: r.why, onPick: setPicked }))] : null,
       label("Search your studios"),
-      h("input", { className: "form-control form-control-sm", value: query, placeholder: "type a studio name…",
+      h(window.Cleanup.Search, { className: "form-control form-control-sm", value: query, placeholder: "type a studio name…",
         onChange: (e) => setQuery(e.target.value) }),
       results.map((x) => h(Option, { key: "q" + x.id, x, onPick: setPicked })),
       q.length >= 2 && !results.length ? h("div", { className: "cu-studio-muted mt-1" }, "No matching studios.") : null);

@@ -31,7 +31,7 @@
       .filter((x) => x.name.toLowerCase().includes(s) || x.aliases.some((a) => a.toLowerCase().includes(s)))
       .sort((a, b) => b.scenes - a.scenes || byName(a, b)).slice(0, 12);
     return h("div", { className: "cu-tags-picker" },
-      h("input", { className: "form-control form-control-sm", autoFocus: true, value: q, placeholder,
+      h(window.Cleanup.Search, { className: "form-control form-control-sm", autoFocus: true, value: q, placeholder,
         onChange: (e) => setQ(e.target.value),
         onKeyDown: (e) => { if (e.key === "Escape") onCancel(); } }),
       list.map((x) => {
@@ -245,7 +245,7 @@
 
     const side = h("div", { className: "cu-tags-side" },
       h("h4", null, "Hierarchy"),
-      h("input", { className: "form-control form-control-sm", value: search, placeholder: "Search names & aliases…",
+      h(window.Cleanup.Search, { className: "form-control form-control-sm", value: search, placeholder: "Search names & aliases…",
         onChange: (e) => setSearch(e.target.value) }),
       h("label", { className: "cu-tags-label" }, "Show"),
       h("div", { className: "cu-tags-views" },

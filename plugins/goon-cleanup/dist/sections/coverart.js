@@ -90,8 +90,18 @@
       if (!r.ok) throw new Error(`Couldn't read the current image (HTTP ${r.status}), nothing was changed.`);
       await op(A, "keep", { id: p.id, data: await blobToData(await r.blob()), source: cur.source || "" });
     }
-    // 2. set the new one (Stash downloads a web address itself)
-    await A.setImage(p.id, pick.url);
+    // 2. set the new one. A web picture is downloaded by Cleanup's backend (with a browser's
+    //    headers - some sites refuse Stash's own downloader, "http error 403") and handed to
+    //    Stash as data; if that fails, Stash is given the address as before.
+    if (/^https?:\/\//i.test(pick.url)) {
+      let data = null, why = "";
+      try { data = (await window.Cleanup.op("web.fetch", { url: pick.url, referer: pick.page || "" })).data; }
+      catch (e) { why = e.message; }
+      try { await A.setImage(p.id, data || pick.url); }
+      catch (e) { throw new Error(why ? `${why}. Stash couldn't get it either: ${e.message}` : e.message); }
+    } else {
+      await A.setImage(p.id, pick.url);
+    }
     const warns = [];
     try { await op(A, "current", { id: p.id, source: pick.source.replace(/^(Undo|Previously used): /, "") }); }
     catch (e) { warns.push("Couldn't note where the image came from."); }
@@ -265,13 +275,30 @@
       const useGif = o.gif == null ? gif : o.gif;
       const q = o.query || (webText != null ? webText : defaultWebQuery(runQuery, cfg));
       const me = ++webRun.current;
+      const args = { url: cfg.searxngUrl, query: q, count: cfg.webResults,
+        min_height: w.minHeight || 0, min_width: w.minWidth || 0,
+        gifs: useGif == null ? "false" : useGif ? "true" : "any", png: usePng ? "true" : "false" };
       setWeb({ status: "loading", images: [], query: q }); setWebHidden({}); setWebEdit(q);
       try {
-        const r = await C.op("web.search", { url: cfg.searxngUrl, query: q, count: cfg.webResults,
-          min_height: w.minHeight || 0, min_width: w.minWidth || 0,
-          gifs: useGif == null ? "false" : useGif ? "true" : "any", png: usePng ? "true" : "false" });
-        if (me === webRun.current) setWeb({ status: "done", images: r.images || [], skipped: r.skipped || 0, query: q });
+        const r = await C.op("web.search", args);
+        if (me === webRun.current) setWeb({ status: "done", images: r.images || [], skipped: r.skipped || 0, query: q, args, next: r.next || null });
       } catch (e) { if (me === webRun.current) setWeb({ status: "error", images: [], error: e.message, query: q }); }
+    }
+    // Load more: the same search, from where the last answer stopped; new pictures go below
+    async function loadMore() {
+      if (!web || !web.next || !web.args || web.more) return;
+      const me = webRun.current;
+      setWeb((x) => Object.assign({}, x, { more: true, moreErr: null }));
+      try {
+        const r = await C.op("web.search", Object.assign({}, web.args, web.next));
+        if (me !== webRun.current) return;
+        setWeb((x) => {
+          const seen = new Set(x.images.map((i) => i.url));
+          const add = (r.images || []).filter((i) => !seen.has(i.url));
+          return Object.assign({}, x, { more: false, images: x.images.concat(add), skipped: (x.skipped || 0) + (r.skipped || 0),
+            next: add.length || (r.images || []).length ? r.next || null : null });
+        });
+      } catch (e) { if (me === webRun.current) setWeb((x) => Object.assign({}, x, { more: false, moreErr: e.message })); }
     }
     // a new name search starts the Web search over from name + search words
     useEffect(() => { setWebText(null); if (web) loadWeb({ query: defaultWebQuery(runQuery, cfg) }); }, [runQuery]);   // eslint-disable-line
@@ -350,10 +377,10 @@
 
       h("div", { className: "cu-cov-tools" },
         A.webOnly ? h("div", { className: "cu-cov-tool" }) : h("form", { className: "cu-cov-tool", onSubmit: (e) => { e.preventDefault(); if (query.trim()) setRunQuery(query.trim()); } },
-          h("input", { className: "form-control form-control-sm", value: query, placeholder: "Search name…", onChange: (e) => setQuery(e.target.value) }),
+          h(window.Cleanup.Search, { className: "form-control form-control-sm", value: query, placeholder: "Search name…", onChange: (e) => setQuery(e.target.value) }),
           h("button", { type: "submit", className: "btn btn-sm btn-primary" }, "Search")),
         h("form", { className: "cu-cov-tool", onSubmit: (e) => { e.preventDefault(); usePaste(); } },
-          h("input", { className: "form-control form-control-sm", value: paste, placeholder: "Paste image URL…", onChange: (e) => setPaste(e.target.value) }),
+          h(window.Cleanup.Search, { className: "form-control form-control-sm", value: paste, placeholder: "Paste image URL…", onChange: (e) => setPaste(e.target.value) }),
           h("button", { type: "submit", className: "btn btn-sm btn-secondary", disabled: !/^https?:\/\//i.test(paste.trim()) }, "Use URL")),
         h("div", { className: "cu-cov-tool cu-cov-toolfile" },
           h("input", { type: "file", accept: "image/*", ref: fileRef, style: { display: "none" }, onChange: upload }),
@@ -372,7 +399,7 @@
         h("div", { className: "cu-cov-webhead" },
           h("h5", null, "Web"),
           h("form", { className: "cu-cov-webq", onSubmit: searchWeb },
-            h("input", { className: "form-control form-control-sm", value: webEdit, title: "Exactly what is sent to SearXNG; change it and search again",
+            h(window.Cleanup.Search, { className: "form-control form-control-sm", value: webEdit, title: "Exactly what is sent to SearXNG; change it and search again",
               onChange: (e) => setWebEdit(e.target.value) }),
             h("button", { type: "submit", className: "btn btn-sm btn-primary", disabled: web.status === "loading" || !webEdit.trim() }, "Search")),
           h("span", { className: "cu-cov-muted cu-cov-small" },
@@ -383,7 +410,11 @@
         h("div", { className: "cu-cov-grid" + (A.logo ? " cu-cov-logos" : "") }, web.images.map((x) => h(Tile, { key: x.url, url: x.url, min: webMin, logo: A.logo, still: A.still,
           label: shortUrl(x.page || x.url), title: `${x.title || ""}\n${x.page || x.url}`,
           onHidden: (u) => setWebHidden((m) => (m[u] ? m : Object.assign({}, m, { [u]: true }))),
-          onPick: () => setPick({ url: x.url, source: `Web (${shortUrl(x.page || x.url)}): ${x.url}` }) }))),
+          onPick: () => setPick({ url: x.url, page: x.page, source: `Web (${shortUrl(x.page || x.url)}): ${x.url}` }) }))),
+        web.status === "done" && web.next && webShown.length ? h("div", { className: "cu-cov-more" },
+          web.moreErr ? h("div", { className: "cu-cov-err mb-1" }, web.moreErr) : null,
+          h("button", { type: "button", className: "btn btn-sm btn-secondary", disabled: !!web.more, onClick: loadMore },
+            web.more ? "Loading more…" : "Load more")) : null,
         web.status === "done" && !webShown.length ? h("div", { className: "cu-cov-muted" },
           `No web images${minText ? ` big enough (at least ${minText}${png ? ", PNG" : ""}${gif ? ", GIF" : ""})` : png ? " (PNG)" : gif ? " (GIF)" : ""}. Try another search${png ? ", untick PNG only" : ""}${gif ? ", untick GIF only" : ""}${minText ? ", or lower the minimum in ⚙ Settings" : ""}.`) : null) : null,
 

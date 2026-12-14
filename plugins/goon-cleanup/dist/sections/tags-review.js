@@ -366,7 +366,7 @@
     // ------------------------------------------------------- sidebar --
     const side = h("div", { className: "cu-tags-side" },
       h("h4", null, "Tag Review"),
-      h("input", { className: "form-control form-control-sm", value: search, placeholder: "Search names & aliases…",
+      h(window.Cleanup.Search, { className: "form-control form-control-sm", value: search, placeholder: "Search names & aliases…",
         onChange: (e) => setSearch(e.target.value) }),
 
       h("label", { className: "cu-tags-label" }, "Quick views"),

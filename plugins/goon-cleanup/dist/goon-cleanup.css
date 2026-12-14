@@ -87,3 +87,10 @@ html.cu-settings-on #settings-container > .tab-content { display: none; }
   min-width: 9rem; overflow-wrap: anywhere; word-break: break-word; }
 .cleanup-page td.cu-scenes-actions, .cleanup-page td.cu-perf-actions, .cleanup-page td.cu-studio-actions, .cleanup-page td.cu-tags-actions {
   position: sticky; right: 0; background: #202b33; z-index: 1; }
+
+/* search box with an x that clears it (Cleanup.Search) */
+.cu-search { position: relative; display: block; flex: 1 1 auto; min-width: 0; }
+.cu-search > input.cu-search-in { width: 100%; box-sizing: border-box; padding-right: 1.7rem; }
+.cu-search-x { position: absolute; right: .3rem; top: 50%; transform: translateY(-50%); background: transparent; border: 0;
+  color: inherit; opacity: .55; font-size: 1.15rem; line-height: 1; padding: 0 .25rem; cursor: pointer; }
+.cu-search-x:hover { opacity: 1; }
