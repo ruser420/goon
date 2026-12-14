@@ -53,7 +53,7 @@
       ["Plays / O's", `${s.play_count || 0} / ${s.o_counter || 0}`],
     ] }), h("div", { className: "gu-info-actions" },
       h(G.ui.QueueButton, { id: s.id, title: s.title || file.basename }),
-      h(G.ui.QueryButton, { kind: "scene", text: G.sceneQueryText(s) }))) });
+      h(G.ui.QueryButton, { kind: "scene", text: G.sceneQueryText(s), options: true }))) });
   }
 
   function SceneMenu(props) {
@@ -99,7 +99,7 @@
         ["Rating", p.rating100 ? h(Stars, { value: p.rating100, size: 13 }) : "Not rated"],
       ] }),
       G.ratings ? h(G.ratings.Summary, { custom: p.custom_fields }) : null,
-      h("div", { className: "gu-info-actions" }, h(G.ui.QueryButton, { kind: "performer", text: p.name })));
+      h("div", { className: "gu-info-actions" }, h(G.ui.QueryButton, { kind: "performer", text: p.name, options: true })));
   }
 
   api.patch.instead("PerformerCard.Title", safe(function (props, original) {
@@ -157,7 +157,7 @@
         ["Parent", s.parent_studio ? h(Link, { href: "/studios/" + s.parent_studio.id }, s.parent_studio.name) : null],
         ["Sub-studios", links(s.child_studios, "/studios/")],
       ] }),
-      h("div", { className: "gu-info-actions" }, h(G.ui.QueryButton, { kind: "studio", text: s.name })));
+      h("div", { className: "gu-info-actions" }, h(G.ui.QueryButton, { kind: "studio", text: s.name, options: true })));
   }
   function StudioTitle(props) {
     const s = props.studio || {};
@@ -210,6 +210,6 @@
     if (!bar || !name) { if (qHost && qHost.parentNode) qHost.remove(); return; }
     if (!qHost) { qHost = document.createElement("span"); qHost.id = "gu-studio-query"; }
     if (qHost.parentNode !== bar) bar.insertBefore(qHost, bar.firstChild);
-    if (qName !== name.trim()) { qName = name.trim(); G.mount(qHost, G.ui.QueryButton, { kind: "studio", text: qName, key: qName }); }
+    if (qName !== name.trim()) { qName = name.trim(); G.mount(qHost, G.ui.QueryButton, { kind: "studio", text: qName, key: qName, options: true }); }
   });
 })();

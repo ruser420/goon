@@ -113,7 +113,7 @@
     },
     similar: { weights: Object.assign({}, WEIGHTS), genders: [], watched: 50 },
     // The Queue page (/queue): queue scenes per page, then recommended scenes like them.
-    queue: { recommended: 12, hideRecommended: false, sort: "added", direction: "asc",
+    queue: { custom: [], recommended: 12, hideRecommended: false, sort: "added", direction: "asc",
       weights: Object.assign({}, WEIGHTS), genders: [], watched: 50 },
     phoneDefaults: {},   // saved-filter defaults for phones, by list (sections/phonedefaults.js)
   };
@@ -378,29 +378,51 @@
     return base.replace(/([a-z])([A-Z])/g, "$1 $2").split(/[\s._\-\[\]()+,]+/).map((w) => w.toLowerCase())
       .filter((w) => w && !JUNK.has(w) && !/^\d+$/.test(w) && !/^\d{3,4}[pi]$/.test(w)).join(" ") || base;
   }
-  // Query button (same as Goon Cleanup): "Query" adds "TYPE | TEXT" to query_me.txt,
-  // "Queried ✓" takes the line off again (with any old identifiers on it).
+  // Query buttons (same as Goon Cleanup, query_me.txt "TYPE | TEXT | IDENTIFIERS").
+  // Quick: "Query" adds the type's lowest identifier (60 / 70 / 80); "Queried ✓" when the line has
+  // it (a line with no number counts as having it); clicking again takes just that number off.
+  // props.options: a ▾ beside it opens every identifier of the type as tickboxes (cards, detail pages).
+  const QUERY_SETS = {
+    performer: [["60", "Find scenes"], ["61", "Find new scenes"], ["62", "Update performer card"]],
+    studio: [["70", "Find scenes"], ["71", "Find new scenes"], ["72", "Update studio card"]],
+    scene: [["80", "Scene lookup"], ["86", "From cleanup review"]],
+  };
   function QueryButton(props) {
-    const [on, setOn] = React.useState(null);
+    const pop = usePopover();
+    const [ids, setIds] = React.useState(null);
     const [busy, setBusy] = React.useState(false);
+    const sets = QUERY_SETS[props.kind] || [];
+    const low = (sets[0] || [])[0];
     React.useEffect(() => {
       let ok = true;
-      op("query.get", { kind: props.kind, text: props.text }).then((r) => ok && setOn(!!r.on)).catch(() => ok && setOn(false));
+      op("query.get", { kind: props.kind, text: props.text }).then((r) => ok && setIds(r.ids || [])).catch(() => ok && setIds([]));
       return () => { ok = false; };
     }, [props.kind, props.text]);
-    const flip = (e) => {
-      e.preventDefault(); e.stopPropagation();
+    const toggle = (ident, on) => {
       setBusy(true);
-      op("query.toggle", { kind: props.kind, text: props.text, on: !on })
-        .then((r) => { setOn(!!r.on); alertLine((r.on ? "Query + " : "Query - ") + (r.line || props.text)); })
+      return op("query.toggle", { kind: props.kind, text: props.text, ident, on })
+        .then((r) => { setIds(r.ids || []); alertLine((on ? "Query + " : "Query - ") + (r.line || props.text)); })
         .catch((er) => alertLine(er.message)).finally(() => setBusy(false));
     };
-    return h("span", { className: "gu-query" },
+    const quickOn = !!(ids && ids.indexOf(low) >= 0);
+    const quick = (e) => { e.preventDefault(); e.stopPropagation(); toggle(low, !quickOn); };
+    const others = ids ? ids.filter((i) => i !== low).length : 0;
+    return h("span", { className: "gu-query" + (props.options ? " btn-group" : ""), ref: pop.ref },
       h("button", {
-        type: "button", disabled: busy || on == null, onClick: flip,
-        className: "btn btn-secondary btn-sm gu-query-btn" + (on ? " gu-query-btn--set" : ""),
-        title: on ? "In query_me.txt - click to take it off" : "Add to the search list (query_me.txt)",
-      }, on ? "Queried ✓" : "Query"));
+        type: "button", disabled: busy || ids == null, onClick: quick,
+        className: "btn btn-secondary btn-sm gu-query-btn" + (quickOn ? " gu-query-btn--set" : ""),
+        title: quickOn ? `In query_me.txt with ${low} - click to take ${low} off` : `Add to the search list (query_me.txt) with ${low}`,
+      }, quickOn ? "Queried ✓" : "Query"),
+      props.options ? h("button", {
+        type: "button", disabled: ids == null, className: "btn btn-secondary btn-sm gu-query-more" + (others ? " gu-query-btn--set" : ""),
+        title: "Query with options (all identifiers)", onClick: (e) => { e.preventDefault(); e.stopPropagation(); pop.setOpen(!pop.open); },
+      }, others ? h("span", { className: "gu-query-count" }, ids.length) : null, "▾") : null,
+      props.options && pop.open ? h("div", { className: "gu-pop gu-query-pop", onClick: (e) => e.stopPropagation() },
+        h("div", { className: "gu-pop-title" }, "Search list"),
+        sets.map(([ident, label]) => h("label", { key: ident, className: "gu-check" },
+          h("input", { type: "checkbox", disabled: busy || ids == null, checked: !!(ids && ids.indexOf(ident) >= 0),
+            onChange: (e) => toggle(ident, e.target.checked) }),
+          h("span", null, label), h("span", { className: "gu-muted" }, " " + ident)))) : null);
   }
 
   let toastTimer = null;

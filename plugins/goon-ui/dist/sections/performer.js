@@ -289,7 +289,7 @@
             title: locked ? "Follows the 8 ratings (open Ratings to change)" : "Click a star to rate" }),
           G.ratings ? h("button", { type: "button", className: "btn btn-secondary btn-sm", onClick: () => setRatingsOpen(true) }, "Ratings") : null,
           h("span", { className: "gu-pill gu-pf-o", title: "O's" }, G.icon("drop", 14), p.o_counter || 0),
-          h(G.ui.QueryButton, { kind: "performer", text: p.name }),
+          h(G.ui.QueryButton, { kind: "performer", text: p.name, options: true }),
           h(BrowserButton, { name: p.name })),
         h("div", { className: "gu-pf-watch" },
           h("span", null, h("strong", null, G.fmt.hours(watched)), " watched"),

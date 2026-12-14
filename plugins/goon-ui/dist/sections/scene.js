@@ -125,7 +125,7 @@
         h("button", { type: "button", className: "btn btn-secondary btn-sm" + (on ? " active" : ""),
           onClick: () => G.watch.toggle(d.id, d.title || f.basename).catch((e) => G.alertLine(e.message)) },
           G.icon(on ? "check" : "eye", 14), on ? " Queued" : " Queue"),
-        h(G.ui.QueryButton, { kind: "scene", text: G.sceneQueryText(d) })),
+        h(G.ui.QueryButton, { kind: "scene", text: G.sceneQueryText(d), options: true })),
       d.details ? h("p", { className: "gu-scene-details" }, d.details) : null,
       d.performers.length ? h("div", { className: "gu-scene-perfs" }, d.performers.map((p) =>
         h(Link, { key: p.id, href: "/performers/" + p.id, className: "gu-scene-perf" },
