@@ -22,6 +22,9 @@
 .goon-browser .sb-badge { position: absolute; top: 6px; right: 6px; background: #198754; color: #fff; border-radius: 4px; padding: 1px 6px; font-size: 0.75rem; }
 .goon-browser .sb-body { padding: 0.6rem; }
 .goon-browser .sb-title { font-weight: 600; }
+.goon-browser .sb-title-row { display: flex; gap: .35rem; align-items: center; }
+.goon-browser .sb-title-row .sb-title { flex: 1; min-width: 0; }
+.goon-browser .sb-similar { flex: none; padding: .15rem .5rem; font-size: .8rem; }
 .goon-browser .sb-stats { font-size: 0.78rem; opacity: 0.75; margin: 0.3rem 0; }
 .goon-browser .sb-loading { font-size: 0.78rem; opacity: 0.6; font-style: italic; }
 .goon-browser .sb-suggest { margin-top: 0.35rem; line-height: 1.9; }

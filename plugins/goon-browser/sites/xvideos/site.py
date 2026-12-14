@@ -31,6 +31,8 @@ INFO = {
     "domains": ["xvideos.com"],
     "needs_login": False,   # switched on once the login is added
     "search_fields": ["keywords", "performers", "tags"],
+    # the page's Gay / Trans boxes pick xvideos' section: /?k=..&typef=gay|shemale (checked 2026-12-14)
+    "orientations": ["straight", "gay", "trans"],
     "sorts": [
         {"value": "rating", "label": "Top Rated"},
         {"value": "views", "label": "Most Viewed"},
@@ -122,13 +124,18 @@ def _parse_listing(page):
 
 # ----------------------------------------------------------------- search --
 
-def search(session, keywords, performers, tags, sort, page, log):
+TYPEF = {"gay": "gay", "trans": "shemale"}   # straight = no typef
+
+
+def search(session, keywords, performers, tags, sort, page, log, orientation=""):
     sort = sort if sort in {s["value"] for s in INFO["sorts"]} else INFO["sorts"][0]["value"]
     words = " ".join([keywords] + performers + tags).strip()
     if not words:
         return {"results": [], "has_more": False, "notes": ["Type keywords, performers or tags to search."]}
 
     params = {"k": words, "sort": sort}
+    if TYPEF.get(orientation):
+        params["typef"] = TYPEF[orientation]
     if page > 1:
         params["p"] = page - 1          # xvideos pages start at 0
     r = session.get(BASE + "/", params=params, timeout=30)
@@ -140,6 +147,47 @@ def search(session, keywords, performers, tags, sort, page, log):
     if performers:
         notes.append("xvideos: performers are searched as keywords (its performer pages don't list videos reliably).")
     return {"results": results, "has_more": has_more, "notes": notes}
+
+
+# ---------------------------------------------------------------- similar --
+
+def similar(session, url, log):
+    """The related videos xvideos shows under a video: a JS array `video_related=[...]`
+    on the video page (falls back to any thumb blocks on the page)."""
+    page = session.get(url, timeout=30).text
+    own = re.search(r"/video\.([a-z0-9]+)", url)
+    results = []
+    m = re.search(r"video_related\s*=\s*(\[.*?\]);", page, re.S)
+    if m:
+        try:
+            items = json.loads(m.group(1))
+        except ValueError:
+            items = []
+        for it in items if isinstance(items, list) else []:
+            eid = str(it.get("eid") or "")
+            if not eid or (own and eid == own.group(1)):
+                continue
+            href = str(it.get("u") or "")
+            thumb = it.get("i") or it.get("il")
+            dtext = _text(str(it.get("d") or "")) or None
+            results.append({
+                "url": BASE + href if href.startswith("/video.") else _video_url(eid),
+                "key": f"/video.{eid}",
+                "title": html.unescape(str(it.get("tf") or it.get("t") or "")).strip(),
+                "thumbnail": thumb,
+                "preview_video": re.sub(r"/[^/]*\.jpg$", "/preview.mp4", thumb) if thumb and "/thumbs" in thumb else None,
+                "duration_text": dtext,
+                "duration": _minutes_text_to_seconds(dtext),
+                "rating": None,
+                "views": _views(str(it.get("n") or "")),
+                "quality": None,
+                "uploader": html.unescape(str(it.get("pn") or "")).strip() or None,
+                "extra": {},
+            })
+    if not results:
+        results = [r for r in _parse_listing(page) if not own or r["key"] != f"/video.{own.group(1)}"]
+    notes = [] if results else ["xvideos showed no related videos for this one."]
+    return {"results": results, "has_more": False, "notes": notes}
 
 
 # ---------------------------------------------------------------- details --

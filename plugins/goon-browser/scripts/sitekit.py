@@ -43,6 +43,10 @@ site.py contract
                   "extra": {label: value}}   # anything else, shown on the card
         "key" = a short, stable piece of the URL that identifies the video
                 (e.g. "/video-AbC123"); used to spot videos already in Stash.
+        Optional keyword `orientation` ("straight" | "gay" | "trans") - passed only when
+        INFO["orientations"] lists it (the page's Gay / Trans boxes; xvideos' sections).
+    def similar(session, url, log) -> dict      (optional: the card's Similar button)
+        returns {"results": [RESULT, ...], ...} - the videos the site lists as related.
     def details(session, url, log) -> dict
         returns {"title", "performers": [..], "tags": [..], "suggested_tags": [..],
                  "description", "date" (YYYY-MM-DD), "extra": {label: value}}
@@ -61,6 +65,7 @@ Command line (inside the container) for testing:
     python3 sitekit.py login   <site> [--force]
     python3 sitekit.py search  <site> [--keywords ".."] [--performers "a, b"] [--tags "x, y"] [--sort S] [--page N]
     python3 sitekit.py details <url>
+    python3 sitekit.py similar <url>
 """
 import argparse
 import fcntl
@@ -718,14 +723,41 @@ def _fix_list(items):
     return out
 
 
-def search(site_id, keywords="", performers="", tags="", sort=None, page=1):
+def search(site_id, keywords="", performers="", tags="", sort=None, page=1, orientation=""):
     mod = load_site(site_id)
     info = getattr(mod, "INFO", {})
     if not sort and info.get("sorts"):
         sort = info["sorts"][0]["value"]
     s = get_session(site_id)
+    orientation = (orientation or "").strip().lower()
+    kw = {}
+    if orientation and orientation in (info.get("orientations") or []):
+        kw["orientation"] = orientation      # only sites that say they have sections get it
     out = mod.search(s, (keywords or "").strip(), split_list(performers), split_list(tags),
-                     sort, int(page or 1), log)
+                     sort, int(page or 1), log, **kw)
+    out.setdefault("results", [])
+    for r in out["results"]:
+        r["title"] = fix_caps(r.get("title"))
+    out.setdefault("has_more", False)
+    out.setdefault("notes", [])
+    return out
+
+
+def similar(url, site_id=None):
+    """Videos the site lists as related to this one (site.py similar(), optional)."""
+    site_id = site_id or site_for_url(url)
+    if not site_id:
+        raise RuntimeError(f"No site folder for {urlparse(url).hostname}")
+    mod = load_site(site_id)
+    if hasattr(mod, "similar"):
+        out = mod.similar(get_session(site_id), url, log) or {}
+    else:
+        # no related-videos reader for this site: search the site for the video's own title
+        d = details(url, site_id)
+        out = search(site_id, d.get("title") or "") if d.get("title") else {"results": []}
+        own = d.get("key")
+        out = {"results": [r for r in out.get("results", []) if not own or r.get("key") != own],
+               "notes": [f"{_site_name(site_id)}: similar = a search for this video's title."]}
     out.setdefault("results", [])
     for r in out["results"]:
         r["title"] = fix_caps(r.get("title"))
@@ -769,9 +801,13 @@ def _cli():
     ps.add_argument("--tags", default="")
     ps.add_argument("--sort")
     ps.add_argument("--page", type=int, default=1)
+    ps.add_argument("--orientation", default="", help="straight | gay | trans (sites with sections)")
     ps.add_argument("--limit", type=int, default=10, help="results to print")
     pd = sub.add_parser("details")
     pd.add_argument("url")
+    pm = sub.add_parser("similar")
+    pm.add_argument("url")
+    pm.add_argument("--limit", type=int, default=10, help="results to print")
     a = p.parse_args()
 
     if a.cmd == "sites":
@@ -781,7 +817,7 @@ def _cli():
         print("logged in OK")
     elif a.cmd == "search":
         t = time.time()
-        out = search(a.site, a.keywords, a.performers, a.tags, a.sort, a.page)
+        out = search(a.site, a.keywords, a.performers, a.tags, a.sort, a.page, a.orientation)
         print(f"{len(out['results'])} results in {time.time() - t:.1f}s | has_more={out['has_more']}")
         for n in out["notes"]:
             print("NOTE:", n)
@@ -790,6 +826,13 @@ def _cli():
                   f"{r.get('rating')}% | {r.get('views')} views | {r.get('quality')} | {r.get('uploader')}")
     elif a.cmd == "details":
         print(json.dumps(details(a.url), indent=1))
+    elif a.cmd == "similar":
+        out = similar(a.url)
+        print(f"{len(out['results'])} similar")
+        for n in out["notes"]:
+            print("NOTE:", n)
+        for r in out["results"][:a.limit]:
+            print(f"- {r.get('title')}\n    {r.get('url')}\n    {r.get('duration_text')} | {r.get('uploader')}")
 
 
 if __name__ == "__main__":

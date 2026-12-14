@@ -12,6 +12,7 @@ Modes (quick, run as operations):
   login_save     save one site's login (site, username, password; empty password = keep)
   login_delete   delete one site's login (site)
   search     run a search on one site
+  similar         videos the site lists as related to one (url, site)
   details    performers / tags / suggested tags / date for one video URL
   resolve    a pasted URL: details if the site is known, else basic info from yt-dlp
   cleanup    delete leftover partial downloads
@@ -149,7 +150,11 @@ def handle(args, conn):
 
     if mode == "search":
         return sitekit.search(args.get("site"), args.get("keywords", ""), args.get("performers", ""),
-                              args.get("tags", ""), args.get("sort"), int(args.get("page") or 1))
+                              args.get("tags", ""), args.get("sort"), int(args.get("page") or 1),
+                              args.get("orientation") or "")
+
+    if mode == "similar":
+        return sitekit.similar(args["url"], args.get("site") or None)
 
     if mode == "details":
         return sitekit.details(args["url"], args.get("site") or None)

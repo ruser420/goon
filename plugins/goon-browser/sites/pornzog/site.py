@@ -223,6 +223,27 @@ def search(session, keywords, performers, tags, sort, page, log):
     return {"results": unique, "has_more": has_more, "notes": notes}
 
 
+# ---------------------------------------------------------------- similar --
+
+def similar(session, url, log):
+    """The related videos under a pornzog video (same thumb blocks as a search page).
+    Falls back to a search for the video's own title when the page shows none."""
+    page = _get(session, url, log).text
+    own = _video_key(url)
+    results, seen = [], {own}
+    for r in _parse_listing(page):
+        if r["key"] not in seen:
+            seen.add(r["key"])
+            results.append(r)
+    if results:
+        return {"results": results, "has_more": False, "notes": []}
+    title = _meta(page, "og:title") or ""
+    out = search(session, title, [], [], "relevance", 1, log) if title else {"results": []}
+    results = [r for r in out.get("results", []) if r["key"] != own]
+    return {"results": results, "has_more": False,
+            "notes": [] if results else ["pornzog showed no related videos for this one."]}
+
+
 # ---------------------------------------------------------------- details --
 
 def _partner(session, page, log):

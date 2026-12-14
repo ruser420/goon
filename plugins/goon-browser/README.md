@@ -56,6 +56,9 @@ One page, `/browser`: search sidebar on the left, result cards on the right.
 
 ### The result cards
 
+- **Similar** (right of the title): replaces the results with the videos the site lists as
+  related to that one (xvideos, eporner, pornzog read the site's own "related" list; any
+  other site searches for the video's title). Search again to go back.
 - Tags on a card are the site's tags. **Suggested** are extra site keywords; click to add.
   Site names in ALL CAPS (titles, performers, tags) are shown with normal capitals
   ("JANE DOE" -> "Jane Doe").
@@ -96,7 +99,8 @@ From the top:
 - **Every download** - added to every video you download while it's set (on top of each
   card's own tags/performers): the orientation boxes (set up in Settings), **Tags** and
   **Performers** (pick existing ones, or **Add new ... to Stash**). Chips above each box; ×
-  removes. Separate from the search's with/without names.
+  removes. Separate from the search's with/without names. With exactly one orientation box
+  ticked, sites that keep sections apart search that section too (xvideos: Gay / Trans).
 - Paste a URL, Select all / none, query list editor, rules, Clean up downloads, and the cog.
 
 ### Settings (Stash Settings > Goon Browser)
@@ -229,7 +233,8 @@ On the command line the login comes from Settings (`.logins.json`), otherwise fr
   flips through still frames.
 - **xvideos** (no login): tags = all keyword tags (`KEYWORD_TAGS` at the top of its
   site.py: `"apply"` or `"suggest"`). Performers are searched as keywords. Hover plays
-  real preview clips.
+  real preview clips. Gay and trans videos are separate sections on xvideos: tick only the
+  Gay (or Trans) box under Every download and the search looks there (`typef=`).
 - **pornzog** (no login): a search engine over partner tube sites (upornia, txxx, keporn,
   fuxxx, ...). Cards link to pornzog's own page for the video and show the partner under
   **From**; downloads go through the partner's player (a small yt-dlp fix in

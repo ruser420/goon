@@ -129,9 +129,9 @@ def _categories(session, log):
     return set(cats)
 
 
-def _parse_listing(page):
-    """Result cards from a listing page."""
-    start = page.find('id="vidresults"')
+def _parse_listing(page, anchor='id="vidresults"'):
+    """Result cards from a listing page (or, with anchor=None, from anywhere on a page)."""
+    start = page.find(anchor) if anchor else 0
     if start < 0:
         return []
     body = page[start:]
@@ -273,6 +273,20 @@ def search(session, keywords, performers, tags, sort, page, log):
 
 
 # ---------------------------------------------------------------- details --
+
+def similar(session, url, log):
+    """The "related videos" eporner shows under a video (same cards as a listing)."""
+    page = session.get(url, timeout=30).text
+    vid = re.search(r"/(?:video-|hd-porn/)([A-Za-z0-9]+)", url)
+    own = f"/video-{vid.group(1)}" if vid else None
+    for anchor in ('id="relateddiv"', 'id="related', 'class="related', "Related Videos", None):
+        if anchor and anchor not in page:
+            continue
+        results = [r for r in _parse_listing(page, anchor) if r.get("key") != own]
+        if results:
+            return {"results": results, "has_more": False, "notes": []}
+    return {"results": [], "has_more": False, "notes": ["eporner showed no related videos for this one."]}
+
 
 def details(session, url, log):
     page = session.get(url, timeout=30).text

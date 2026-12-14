@@ -624,7 +624,7 @@
 
   // ------------------------------------------------------------- card --
 
-  function Card({ card, queriedPerformers, onQuery, onChange, onDownload, rules, tagIndex, perfIndex, onOpenPanel }) {
+  function Card({ card, queriedPerformers, onQuery, onChange, onDownload, rules, tagIndex, perfIndex, onOpenPanel, onSimilar }) {
     const set = (patch) => onChange(card.url, patch);
     const P = splitNames(card, "performer", rules, perfIndex);
     const T = splitNames(card, "tag", rules, tagIndex);
@@ -669,8 +669,11 @@
         card.inLibrary ? h("span", { className: "sb-badge" }, "In library") : null),
 
       h("div", { className: "sb-body" },
-        h("input", { className: "form-control form-control-sm sb-title", value: card.title, placeholder: "Title",
-          onChange: (e) => set({ title: e.target.value }) }),
+        h("div", { className: "sb-title-row" },
+          h("input", { className: "form-control form-control-sm sb-title", value: card.title, placeholder: "Title",
+            onChange: (e) => set({ title: e.target.value }) }),
+          onSimilar ? h("button", { type: "button", className: "btn btn-secondary btn-sm sb-similar",
+            title: "Show the videos the site lists as similar to this one", onClick: () => onSimilar(card) }, "Similar") : null),
         h("div", { className: "sb-stats" }, stats.join(" · ")),
 
         card.details === "loading" || card.details === "pending"
@@ -1302,6 +1305,35 @@
 
     // --- search ---
     const siteMore = useRef({});   // site id -> has more pages
+    // exactly one Every-download orientation box ticked -> sites with sections (xvideos) search that section
+    function searchOrientation() {
+      const on = orientBoxes.filter(([k]) => everyOrient[k]).map(([k]) => k);
+      return on.length === 1 ? on[0] : "";
+    }
+
+    // the card's Similar button: the videos its site lists as related, in place of the results
+    async function doSimilar(card) {
+      setBusy(true); setError(null); setMessage(null);
+      generation.current++;
+      queue.current = [];
+      siteMore.current = {};
+      try {
+        const r = await op({ mode: "similar", url: card.url, site: card.site || "" });
+        const fresh = (r.results || []).map((x) => newCard(x, card.site || ""));
+        setCards(fresh);
+        setNotes(r.notes || []);
+        setHasMore(false);
+        setPage(1);
+        setMessage(fresh.length ? `Similar to "${card.title}" (${fresh.length})` : `No similar videos found for "${card.title}".`);
+        enqueue(fresh);
+        window.scrollTo(0, 0);
+      } catch (e) {
+        setError("Similar: " + e.message);
+      } finally {
+        setBusy(false);
+      }
+    }
+
     async function doSearch(nextPage) {
       if (!site || !siteInfo) return;
       const p = nextPage || 1;
@@ -1319,7 +1351,7 @@
         const sortValue = site === ALL ? ((st.sorts || []).find((x) => x.label === sort) || (st.sorts || [])[0] || {}).value : sort;
         return { mode: "search", site: st.id, keywords: [keywords.trim()].concat(extra).filter(Boolean).join(" "),
           performers: f.includes("performers") ? incPerf.join(", ") : "", tags: f.includes("tags") ? incTags.join(", ") : "",
-          sort: sortValue || "", page: p };
+          sort: sortValue || "", page: p, orientation: searchOrientation() };
       };
       try {
         const settled = await Promise.allSettled(targets.map((st) => op(argsFor(st))));
@@ -1617,7 +1649,7 @@
             (visible.length === cards.length ? `${cards.length} results` : `${visible.length} of ${cards.length} results fit the filters`)
             + (loadingCount ? ` · loading details...` : "")) : null,
           h("div", { className: "sb-grid" },
-            visible.map((c) => h(Card, { key: c.url, card: c, queriedPerformers, onQuery: setQueried, onChange: updateCard, onDownload: download,
+            visible.map((c) => h(Card, { key: c.url, card: c, queriedPerformers, onQuery: setQueried, onChange: updateCard, onDownload: download, onSimilar: doSimilar,
               rules, tagIndex, perfIndex, onOpenPanel: (url, kind) => setPanel({ url, kind }) }))),
           hasMore ? h("button", { type: "button", className: "btn btn-secondary w-100 my-3", disabled: busy, onClick: () => doSearch(page + 1) },
             busy ? "Loading..." : "Load more") : null
