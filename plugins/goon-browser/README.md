@@ -214,7 +214,7 @@ $K sites                              list the sites
 $K login eporner --force              test the login
 $K search eporner --keywords "beach" --sort recent
 $K details "<video url>"              performers / tags / suggestions
-$I "<video url>" --quality 480p       TEST: download the file only, to /tmp/goon-browser-test
+$I "<video url>" --quality 480p       TEST: download the file only, to the download folder
                                       (nothing added to Stash; it prints the rm command)
 $I "<video url>" --import             full download + import, like the page's Download
 ```

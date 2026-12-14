@@ -13,8 +13,8 @@ Steps:
      created if missing, DATA_DIR/tag_rules.txt applied), organized.
 
 Command line test (inside the container):
-  python3 importer.py <url> [--quality 480p] [--folder /tmp/goon-browser-test]
-      TEST ONLY: downloads the file to /tmp/goon-browser-test and prints what would be set.
+  python3 importer.py <url> [--quality 480p] [--folder /collection/Downloads]
+      TEST ONLY: downloads the file to the normal download folder and prints what would be set.
       Nothing is added to Stash (no scan, no scene, no tags/performers created).
   python3 importer.py <url> --import [--title ".."] [--performers "a, b"] [--tags "x, y"]
                             [--description ".."] [--quality 480p] [--folder /collection/Downloads]
@@ -483,7 +483,7 @@ def _cli():
             print(f"  {pct}%")
 
     if not a.do_import:
-        folder = a.folder or "/tmp/goon-browser-test"
+        folder = settings["downloadFolder"]
         site_id, meta = prepare(a.url, meta)
         path = run_ytdlp(a.url, folder, settings["downloadQuality"], meta.get("title"), site_id, progress)
         print(json.dumps({"test_only": True, "file": path, "would_set": meta}, indent=1))
