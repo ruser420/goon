@@ -200,8 +200,23 @@ def _safe_name(text):
     return text[:180] or "video"
 
 
+DOWNLOAD_TRIES = 3
+TRANSIENT = ("timed out", "timeout", "connection reset", "connection aborted", "remote end closed",
+             "remotedisconnected", "eof occurred", "ssl", "temporarily", "http error 5", "http error 429",
+             "http error 403", "incomplete", "unable to download webpage")
+
+
+def _is_transient(output):
+    """Errors that often go away on a second try (slow partner servers, expired links)."""
+    o = output.lower()
+    return "unsupported url" not in o and any(k in o for k in TRANSIENT)
+
+
 def _classify_failure(output):
     o = output.lower()
+    if any(k in o for k in ("timed out", "timeout", "remote end closed", "connection reset", "connection aborted")):
+        return (f"The site was too slow or cut the connection (tried {DOWNLOAD_TRIES} times) - "
+                "usually the partner's server; try again later.")
     if "unsupported url" in o:
         return "yt-dlp has no support for this site (Unsupported URL)."
     if any(k in o for k in ("login", "log in", "sign in", "cookies", "authorization", "account")):
@@ -248,6 +263,7 @@ def run_ytdlp(url, folder, quality, title, site_id, progress=None):
            "--no-playlist", "--newline", "--progress",
            "--no-mtime",              # file date = download date (not the site's), so new scenes sort as new
            "--extractor-retries", "3",  # sites that drop a connection now and then (pornzog)
+           "--socket-timeout", "30", "--retries", "10", "--fragment-retries", "10",
            "--progress-template", "download:SBPROGRESS %(progress._percent_str)s",
            "--print", "after_move:SBFILE %(filepath)s"]
 
@@ -265,19 +281,28 @@ def run_ytdlp(url, folder, quality, title, site_id, progress=None):
 
     log.info(f"Downloading {url} ({quality}) ...")
     env = dict(os.environ, TERM="xterm")  # yt-dlp hides progress without a terminal
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
-    lines, filepath = [], None
-    for line in proc.stdout:
-        line = line.rstrip()
-        lines.append(line)
-        if line.startswith("SBPROGRESS"):
-            m = re.search(r"([\d.]+)%", line)
-            if m and progress:
-                progress(float(m.group(1)) / 100.0)
-        elif line.startswith("SBFILE "):
-            filepath = line[7:].strip()
-    proc.wait()
-    output = "\n".join(lines)
+    for attempt in range(1, DOWNLOAD_TRIES + 1):
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
+        lines, filepath = [], None
+        for line in proc.stdout:
+            line = line.rstrip()
+            lines.append(line)
+            if line.startswith("SBPROGRESS"):
+                m = re.search(r"([\d.]+)%", line)
+                if m and progress:
+                    progress(float(m.group(1)) / 100.0)
+            elif line.startswith("SBFILE "):
+                filepath = line[7:].strip()
+        proc.wait()
+        output = "\n".join(lines)
+        ok = proc.returncode == 0 and filepath and os.path.exists(filepath)
+        if ok or attempt == DOWNLOAD_TRIES or not _is_transient(output):
+            break
+        # a slow or flaky server: wait, then run again (yt-dlp carries on from the .part file,
+        # and a fresh run also gets a fresh video link if the old one expired)
+        last = [l for l in lines if "ERROR" in l][-1:]
+        log.warning(f"Download attempt {attempt} failed ({last[0] if last else 'no error line'}) - trying again")
+        time.sleep(10 * attempt)
 
     if proc.returncode != 0 or not filepath or not os.path.exists(filepath):
         reason = _classify_failure(output)

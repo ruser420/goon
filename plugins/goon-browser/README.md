@@ -187,6 +187,8 @@ never becomes a broken scene.
 
 - Stash's log (Settings > Logs) shows the plugin's lines prefixed `[Goon Browser]`.
 - After an update: Settings > Plugins > Reload Plugins, then a hard refresh of the browser.
+- A download that fails on a timeout, a dropped connection or an expired link (HTTP 403) is
+  tried 3 times in all (10 s, then 20 s apart) before the card shows the error.
 
 ### When a site breaks
 
