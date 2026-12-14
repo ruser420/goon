@@ -67,6 +67,34 @@
       const seed0 = seeds[Math.floor(Math.random() * seeds.length)];
       return G.similar.find(seed0, { weights: o.weights, genders: o.genders, watched: o.watched }, { count, exclude: skip ? Array.from(skip) : [] });
     }
+    // recently played: the start scene is one of them (chance = weight / 5), and a share of the
+    // list is recently played scenes themselves, mixed in at random places.
+    const rw = Math.max(0, Math.min(5, Number(o.recent) || 0));
+    const share = Math.max(0, Math.min(100, Number(o.recentShare) || 0));
+    let recent = [];
+    if (rw || share) {
+      recent = (await G.gql(`query { findScenes(scene_filter: {play_count: {value: 0, modifier: GREATER_THAN}}, filter: {per_page: 20, sort: "last_played_at", direction: DESC}) { scenes { ${G.SCENE_FIELDS} } } }`, null, { raw: true })
+        .catch(() => ({ findScenes: { scenes: [] } }))).findScenes.scenes;
+    }
+    const sprinkle = Math.min(recent.length, Math.round(count * share / 100));
+    const rest = count - sprinkle;
+    let list = [];
+    if (rest > 0) {
+      if (recent.length && Math.random() < rw / 5) {
+        const seedR = recent[Math.floor(Math.random() * recent.length)];
+        list = await G.similar.find(seedR, { weights: o.weights, genders: o.genders, watched: o.watched }, { count: rest, exclude: recent.map((s) => String(s.id)) });
+      } else {
+        list = await recommendByTag(o, rest);
+      }
+    }
+    if (sprinkle) {
+      const have = new Set(list.map((s) => String(s.id)));
+      const pool = recent.filter((s) => !have.has(String(s.id))).sort(() => Math.random() - 0.5).slice(0, sprinkle);
+      pool.forEach((s) => list.splice(Math.floor(Math.random() * (list.length + 1)), 0, s));
+    }
+    return list;
+  }
+  async function recommendByTag(o, count) {
     const tags = await topTags();
     const q = `query($f: SceneFilterType) { findScenes(scene_filter: $f, filter: {per_page: 1, sort: "random_${Math.floor(Math.random() * 1e8)}"}) { scenes { ${G.SCENE_FIELDS} } } }`;
     let seed = null;

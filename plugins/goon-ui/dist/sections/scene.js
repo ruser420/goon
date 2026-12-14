@@ -154,7 +154,7 @@
     const act = active && active.rbEventKey;
     return h("div", { className: "gu-scene-sec" + (open ? " open" : "") },
       h("button", { type: "button", className: "gu-scene-toggle", onClick: () => setOpen(!open), "aria-expanded": open },
-        G.icon("chevRight", 16), h("span", null, "File info"), h("span", { className: "gu-muted" }, "Markers · Edit · History")),
+        G.icon("chevRight", 16), h("span", null, "File info")),
       open ? h("div", { className: "gu-tabs gu-scene-tabs" },
         SUBS.filter(([k]) => stashTab(k)).map(([k, label]) =>
           h("button", { key: k, type: "button", className: "gu-tab" + (!hist && act === k ? " gu-tab-on" : ""),

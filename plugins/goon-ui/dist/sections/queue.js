@@ -62,6 +62,11 @@
     const [src, setSrc] = React.useState(null);
     const [label, setLabel] = React.useState(true);
     const [paused, setPaused] = React.useState(false);
+    // Skim: start each scene `intro` s in, play `play` s, jump `gap` s, until `end` s before the end;
+    // a click or any key stops it and the player carries on normally from where it is.
+    const [skim, setSkim] = React.useState(!!props.skim);
+    const sk = Object.assign({ intro: 30, play: 2, gap: 30, end: 10 }, props.skim || {});
+    const segStart = React.useRef(null);
     const vid = React.useRef(null), box = React.useRef(null);
     const played = React.useRef(new Set()), watched = React.useRef(0), last = React.useRef(null);
     const s = list[i];
@@ -79,6 +84,7 @@
     React.useEffect(() => {
       const onKey = (e) => {
         const v = vid.current;
+        if (skimRef.current) { e.preventDefault(); e.stopPropagation(); setSkim(false); return; }
         if (e.key === "Escape") { e.preventDefault(); props.onClose(); return; }
         if (!v) return;
         if (e.key === "ArrowRight") { e.preventDefault(); v.currentTime = Math.min((v.duration || 1e9) - 0.5, v.currentTime + 10); }
@@ -96,10 +102,30 @@
       return () => { window.removeEventListener("keydown", onKey, true); document.removeEventListener("fullscreenchange", onFs); };
     }, [i]);
 
+    const skimRef = React.useRef(skim);
+    skimRef.current = skim;
+    const onMeta = () => {
+      const v = vid.current;
+      segStart.current = null;
+      if (!v || !skim) return;
+      const dur = v.duration || 0;
+      if (Number(sk.intro) > 0 && Number(sk.intro) < dur - Math.max(0, Number(sk.end) || 0)) v.currentTime = Number(sk.intro);
+    };
+    const skimTick = (v) => {
+      const t = v.currentTime;
+      if (segStart.current === Infinity) return;   // moving on to the next scene
+      if (segStart.current == null || t < segStart.current) { segStart.current = t; return; }
+      if (t - segStart.current < Math.max(0.5, Number(sk.play) || 2)) return;
+      const next = t + Math.max(1, Number(sk.gap) || 30);
+      if (next >= (v.duration || 0) - Math.max(0, Number(sk.end) || 0)) { segStart.current = Infinity; go(i + 1); return; }
+      segStart.current = next;
+      v.currentTime = next;
+    };
     // 30 seconds watched (not skipped) counts as a play, once per scene per session
     const onTime = () => {
       const v = vid.current;
       if (!v) return;
+      if (skim) skimTick(v);
       const t = v.currentTime;
       if (last.current != null && t > last.current && t - last.current < 2) watched.current += t - last.current;
       last.current = t;
@@ -111,13 +137,14 @@
     const f = (s.files || [])[0] || {};
     return api.ReactDOM.createPortal(h("div", { className: "gu-qp", ref: box },
       src ? h("video", { key: s.id, ref: vid, src, autoPlay: true, playsInline: true, className: "gu-qp-video",
-        onClick: () => { const v = vid.current; if (v) v.paused ? v.play() : v.pause(); },
+        onClick: () => { if (skim) { setSkim(false); return; } const v = vid.current; if (v) v.paused ? v.play() : v.pause(); },
+        onLoadedMetadata: onMeta,
         onPlay: () => setPaused(false), onPause: () => setPaused(true),
         onEnded: () => go(i + 1), onTimeUpdate: onTime }) : h("div", { className: "gu-qp-wait gu-muted" }, "Loading…"),
       label || paused ? h("div", { className: "gu-qp-label" },
         h("div", { className: "gu-qp-title" }, s.title || f.basename),
         h("div", { className: "gu-qp-sub" }, `${i + 1} of ${list.length}` + (i >= props.queued ? " · recommended" : "") +
-          " · ← → 10 s · click pauses · ↑ next · ↓ back · Esc closes")) : null,
+          (skim ? " · Skim - click or any key to stop" : " · ← → 10 s · click pauses · ↑ next · ↓ back · Esc closes"))) : null,
       paused ? h("div", { className: "gu-qp-paused" }, G.icon("play", 64)) : null), document.body);
   }
 
@@ -159,9 +186,12 @@
 
     // drag a card to move it; the new order shows until the sort changes, Save as custom keeps it
     const [draft, setDraft] = React.useState(null);   // scene ids in the dragged order
+    // the sort is not kept: the page always opens on Order added
+    const [sortBy, setSortBy] = React.useState("added");
+    const [dir, setDir] = React.useState("asc");
     const dragId = React.useRef(null);
-    React.useEffect(() => { setDraft(null); }, [o.sort, o.direction]);
-    const sorted = scenes ? sortScenes(scenes.filter((s) => watch.has(String(s.id))), order, o.sort, o.direction, o.custom) : [];
+    React.useEffect(() => { setDraft(null); }, [sortBy, dir]);
+    const sorted = scenes ? sortScenes(scenes.filter((s) => watch.has(String(s.id))), order, sortBy, dir, o.custom) : [];
     const queued = draft ? (() => {
       const byId = new Map(sorted.map((s) => [String(s.id), s]));
       const out = draft.filter((id) => byId.has(id)).map((id) => byId.get(id));
@@ -184,19 +214,26 @@
       onDrop: (e) => { e.preventDefault(); },
       onDragEnd: () => { dragId.current = null; setDraft((d) => (d ? d.slice() : d)); },
     });
+    const savedOrder = scenes ? sortScenes(scenes.filter((s) => watch.has(String(s.id))), order, "custom", "asc", o.custom).map((s) => String(s.id)).join(",") : "";
+    const isSaved = sortBy === "custom" && (o.custom || []).length > 0 && queued.map((s) => String(s.id)).join(",") === savedOrder;
     const saveCustom = () => {
-      G.saveOptions({ queue: { custom: queued.map((s) => String(s.id)), sort: "custom", direction: "asc" } });
-      setDraft(null);
+      G.saveOptions({ queue: { custom: queued.map((s) => String(s.id)) } });
+      setSortBy("custom"); setDir("asc"); setDraft(null);
       G.alertLine("Saved as Custom order");
+    };
+    const clearCustom = () => {
+      G.saveOptions({ queue: { custom: [] } });
+      setSortBy("added"); setDir("asc"); setDraft(null);
+      G.alertLine("Custom order cleared");
     };
     const recs = o.hideRecommended ? [] : (rec || []).filter((s) => !watch.has(String(s.id)));
     // from: start at this scene of the list (a card clicked), else at the first
-    const start = (list, from) => {
+    const start = (list, from, skim) => {
       const full = list.concat(recs);
       if (!full.length) return;
       try { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) { /* no full screen */ }
       const at = from ? Math.max(0, full.findIndex((x) => String(x.id) === String(from.id))) : 0;
-      setPlay({ list: full, start: at, queued: list.length });
+      setPlay({ list: full, start: at, queued: list.length, skim: skim ? Object.assign({}, G.DEFAULTS.queue.skim, o.skim || {}) : null });
     };
     const pick = (s) => start(queued, s);
     const close = () => {
@@ -212,12 +249,17 @@
           G.icon("play", 14), " Play now"),
         h("button", { type: "button", className: "btn btn-secondary btn-sm", disabled: !queued.length, onClick: () => start(shuffle(queued)) },
           G.icon("shuffle", 14), " Shuffle"),
-        h("select", { className: "form-control gu-input gu-queue-sort", value: o.sort, "aria-label": "Sort the queue",
-          onChange: (e) => G.saveOptions({ queue: { sort: e.target.value } }) }, SORTS.map(([k, l]) => h("option", { key: k, value: k }, l))),
-        h("button", { type: "button", className: "btn btn-secondary btn-sm", title: o.direction === "desc" ? "Descending - click for ascending" : "Ascending - click for descending",
-          onClick: () => G.saveOptions({ queue: { direction: o.direction === "desc" ? "asc" : "desc" } }) }, o.direction === "desc" ? "↓ Descending" : "↑ Ascending"),
-        h("button", { type: "button", className: "btn btn-secondary btn-sm" + (draft ? " gu-queue-save-on" : ""), disabled: !queued.length,
-          title: "Keep the order shown (drag cards to move them) as the Custom sort", onClick: saveCustom }, G.icon("check", 14), " Save as custom"),
+        h("button", { type: "button", className: "btn btn-secondary btn-sm", disabled: !queued.length && !recs.length, onClick: () => start(queued, null, true),
+          title: "Play short bits of every scene, in the order shown (Settings > Goon UI > Queue > Skim). Click or any key: normal playback" },
+          G.icon("skipFwd", 14), " Skim"),
+        h("select", { className: "form-control gu-input gu-queue-sort", value: sortBy, "aria-label": "Sort the queue",
+          onChange: (e) => setSortBy(e.target.value) }, SORTS.map(([k, l]) => h("option", { key: k, value: k }, l))),
+        h("button", { type: "button", className: "btn btn-secondary btn-sm", title: dir === "desc" ? "Descending - click for ascending" : "Ascending - click for descending",
+          onClick: () => setDir(dir === "desc" ? "asc" : "desc") }, dir === "desc" ? "↓ Descending" : "↑ Ascending"),
+        isSaved
+          ? h("button", { type: "button", className: "btn btn-secondary btn-sm", title: "Forget the saved Custom order", onClick: clearCustom }, G.icon("close", 14), " Clear custom")
+          : h("button", { type: "button", className: "btn btn-secondary btn-sm" + (draft ? " gu-queue-save-on" : ""), disabled: !queued.length,
+            title: "Keep the order shown (drag cards to move them) as the Custom sort", onClick: saveCustom }, G.icon("check", 14), " Save as custom"),
         h("label", { className: "gu-check gu-queue-hide" },
           h("input", { type: "checkbox", checked: !!o.hideRecommended, onChange: (e) => G.saveOptions({ queue: { hideRecommended: e.target.checked } }) }),
           h("span", null, "Hide recommended"))),
@@ -226,7 +268,7 @@
           queued.map((s) => h("div", dragProps(s), h(G.cards.Mini, { scene: s, counts: true, autoPreview: true, onPick: pick, onRemove: remove, removeTitle: "Take off the Queue" }))),
           recs.map((s, i) => h(G.cards.Mini, { key: "r" + s.id, scene: s, counts: true, autoPreview: true, onPick: pick, className: "gu-queue-rec" + (i === 0 && queued.length ? " gu-home-first" : "") }))),
       scenes && !queued.length ? h("div", { className: "gu-muted gu-queue-empty" }, "Nothing queued yet - add scenes with Queue on the player page or the ⋮ menu on a scene card.") : null,
-      play ? h(Player, { list: play.list, start: play.start, queued: play.queued, onClose: close }) : null);
+      play ? h(Player, { list: play.list, start: play.start, queued: play.queued, skim: play.skim, onClose: close }) : null);
   }
 
   api.register.route("/queue", QueuePage);

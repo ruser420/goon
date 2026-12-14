@@ -109,11 +109,11 @@
       recommended: 6, perPage: 40, sort: "random", direction: "desc",
       favoritesOnly: false, watchLaterOnly: false, includeTags: [], excludeTags: [],
       playMin: "", playMax: "",
-      weights: Object.assign({}, WEIGHTS), genders: [], watched: 50,
+      weights: Object.assign({}, WEIGHTS), genders: [], watched: 50, recent: 2, recentShare: 10,
     },
     similar: { weights: Object.assign({}, WEIGHTS), genders: [], watched: 50 },
     // The Queue page (/queue): queue scenes per page, then recommended scenes like them.
-    queue: { custom: [], recommended: 12, hideRecommended: false, sort: "added", direction: "asc",
+    queue: { custom: [], skim: { intro: 30, play: 2, gap: 30, end: 10 }, recommended: 12, hideRecommended: false, sort: "added", direction: "asc",
       weights: Object.assign({}, WEIGHTS), genders: [], watched: 50 },
     phoneDefaults: {},   // saved-filter defaults for phones, by list (sections/phonedefaults.js)
   };
