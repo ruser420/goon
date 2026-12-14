@@ -150,8 +150,9 @@ Sticky's headers; the studio page adds **Query**.
 
 The scenes you queued (Queue on the player page or Add to Queue in a card's ⋮ menu; the same
 list Watch later used) as Home-style cards with plays and O's; ✕ on a card takes it off. Sort
-pick (order added, title, release date, length, plays, O's, rating) with an ascending /
-descending button. After the last queue scene a divider, then recommended scenes like the
+pick (Custom, order added - the default, title, release date, length, plays, O's, rating) with
+an ascending / descending button. Drag a card (mouse) to move it; **Save as custom** keeps the
+order shown as the Custom sort (scenes queued later go at its end). After the last queue scene a divider, then recommended scenes like the
 queued ones (never ones already queued; **Hide recommended** switches them off). All queue
 scenes show on one page, no paging.
 
@@ -205,9 +206,12 @@ Kept outside the plugin folder, so updates and reinstalls never touch it:
 /plugins/data/goon/goon-ui/task_history.json  finished tasks of the last 7 days (Tasks page)
 /plugins/data/global/sfw.json             SFW on/off, shared by every Goon plugin and device
 /plugins/data/global/watch_later.txt      the Queue: one scene per line, "id | title", in the order added
-/plugins/data/global/query_me.txt         Query buttons add "TYPE | TEXT" lines here
+/plugins/data/global/query_me.txt         Query buttons add "TYPE | TEXT | IDENTIFIERS" lines here
 ```
 
+**Query** adds the type's lowest identifier (performer 60, studio 70, scene 80) and shows
+**Queried ✓** while the line has it; on cards (ⓘ) and the scene, performer and studio pages a **▾**
+beside it ticks any identifier. Lists (Stats, bulk Edit) add the lowest.
 The query list format is in the [repo README](../../README.md#query_metxt---the-shared-search-list).
 Shared files are written with a `.bak` copy and a `.tmp` + replace.
 

@@ -40,19 +40,31 @@ touch it (paths inside the Stash container):
 Query buttons add lines; Goon Browser searches from it and has an editor for it.
 
 ```
-# query_me.txt - one search per line:  TYPE | SEARCH TEXT
+# query_me.txt - one search per line:  TYPE | SEARCH TEXT | IDENTIFIERS
+# KEY (Sort chronologically when adding new identifier)
 
-performer | Jane Doe
-studio | example-studio.com
-scene | Jane Doe - Mary Roe -- Example Title
+performer | Jane Doe | 60 - 62
+studio | example-studio.com | 70
+scene | Jane Doe - Mary Roe -- Example Title | 80
 ```
 
-- **TYPE**: lowercase (`performer`, `studio`, `scene`, ...).
+- **TYPE**: lowercase (`performer`, `studio`, `scene`).
 - **SEARCH TEXT**: what to search for.
-- One line per TYPE + SEARCH TEXT (case ignored). **Query** adds the line; **Queried ✓** takes
-  it off again.
-- No identifiers any more (2026-12-13). Older lines that still end in ` | 60 - 62` are read
-  as TYPE | SEARCH TEXT, left as they are, and the numbers go with the line when it is removed.
+- **IDENTIFIERS**: what the search is for, in number order, joined with ` - `:
+
+  | Identifier | Type | Meaning |
+  |---|---|---|
+  | 60, 61, 62 | performer | find scenes, find new scenes, update performer card |
+  | 70, 71, 72 | studio | find scenes, find new scenes, update studio card |
+  | 80 | scene | scene lookup |
+  | 86 | scene | scene from cleanup review |
+
+- One line per TYPE + SEARCH TEXT (case ignored); adding another identifier adds it to the same
+  line, and the line goes when its last identifier is taken off.
+- A line with no identifier (written 2026-12-13) counts as its type's lowest (60 / 70 / 80).
+- **Query** (everywhere) adds the type's lowest identifier; **Queried ✓** means the line has it,
+  and clicking again takes just that one off. On cards and detail pages a **▾** beside it ticks
+  any identifier of the type.
 - The `#` lines at the top belong to you: plugins never change or add to them.
 - Plugins only add lines when you click a button, never on their own. Every write keeps the
   previous version as `query_me.txt.bak`.

@@ -90,9 +90,15 @@ plugins/goon-<name>/
 
 The format is described in the repo README ("query_me.txt"). Rules for every plugin:
 - The `#` lines (header) are the user's: never rewritten, never added to by code.
-- Lines are `TYPE | SEARCH TEXT`, one per TYPE + SEARCH TEXT (case ignored).
-- No identifiers (user's choice, 2026-12-13). Code writes none; an older line's ` | 60 - 62`
-  is ignored, kept as it is, and removed with its line.
+- Lines are `TYPE | SEARCH TEXT | IDENTIFIERS`, one per TYPE + SEARCH TEXT (case ignored);
+  identifiers in number order joined with ` - `; the line goes when its last one is taken off.
+- Identifiers back (user's choice, 2026-12-14; spec: project file cleanup/query-identifiers.md):
+  performer 60 find scenes, 61 find new scenes, 62 update card; studio 70, 71, 72 (same);
+  scene 80 lookup, 86 from cleanup review. A line with no identifier (written 2026-12-13)
+  counts as its type's lowest (60 / 70 / 80) and is written with it when a button changes it.
+- Quick **Query** (every list, all plugins) adds the lowest; "Queried ✓" when the line has it;
+  clicking again takes just that number off. The options button (cards and detail pages only)
+  ticks any identifier of the type.
 - Lines are only added or removed by a user action (a button), never automatically.
 - TYPEs in use: performer, studio (Cleanup and Goon UI), scene (Cleanup and Goon UI).
 

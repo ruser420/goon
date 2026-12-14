@@ -18,7 +18,7 @@
   const React = api.React, h = React.createElement;
   const SS = "goon-ui.queue";
 
-  const SORTS = [["added", "Order added"], ["title", "Title"], ["date", "Release date"], ["duration", "Length"],
+  const SORTS = [["custom", "Custom"], ["added", "Order added"], ["title", "Title"], ["date", "Release date"], ["duration", "Length"],
     ["play_count", "Plays"], ["o_counter", "O's"], ["rating", "Rating"]];
   const val = {
     title: (s) => (s.title || ((s.files || [])[0] || {}).basename || "").toLowerCase(),
@@ -28,8 +28,15 @@
     o_counter: (s) => s.o_counter || 0,
     rating: (s) => s.rating100 || 0,
   };
-  function sortScenes(list, order, by, dir) {
+  function sortScenes(list, order, by, dir, custom) {
     const pos = new Map(order.map((id, i) => [String(id), i]));
+    if (by === "custom") {
+      // the saved custom order; scenes queued since then follow, in the order added
+      const cpos = new Map((custom || []).map((id, i) => [String(id), i]));
+      const at = (s) => (cpos.has(String(s.id)) ? cpos.get(String(s.id)) : 1e6 + pos.get(String(s.id)));
+      const out = list.slice().sort((a, b) => at(a) - at(b));
+      return dir === "desc" ? out.reverse() : out;
+    }
     const f = val[by];
     const out = list.slice().sort((a, b) => {
       if (!f) return pos.get(String(a.id)) - pos.get(String(b.id));
@@ -150,7 +157,38 @@
       return () => { ok = false; };
     }, [!!scenes, recKey]);
 
-    const queued = scenes ? sortScenes(scenes.filter((s) => watch.has(String(s.id))), order, o.sort, o.direction) : [];
+    // drag a card to move it; the new order shows until the sort changes, Save as custom keeps it
+    const [draft, setDraft] = React.useState(null);   // scene ids in the dragged order
+    const dragId = React.useRef(null);
+    React.useEffect(() => { setDraft(null); }, [o.sort, o.direction]);
+    const sorted = scenes ? sortScenes(scenes.filter((s) => watch.has(String(s.id))), order, o.sort, o.direction, o.custom) : [];
+    const queued = draft ? (() => {
+      const byId = new Map(sorted.map((s) => [String(s.id), s]));
+      const out = draft.filter((id) => byId.has(id)).map((id) => byId.get(id));
+      return out.concat(sorted.filter((s) => draft.indexOf(String(s.id)) < 0));
+    })() : sorted;
+    const moveOver = (overId) => {
+      const from = dragId.current;
+      if (!from || from === overId) return;
+      const ids = queued.map((s) => String(s.id));
+      const i = ids.indexOf(from), j = ids.indexOf(overId);
+      if (i < 0 || j < 0) return;
+      ids.splice(i, 1); ids.splice(j, 0, from);
+      setDraft(ids);
+    };
+    const dragProps = (s) => ({
+      key: s.id, className: "gu-queue-drag" + (dragId.current === String(s.id) ? " gu-queue-dragging" : ""), draggable: true,
+      onDragStart: (e) => { dragId.current = String(s.id); e.dataTransfer.effectAllowed = "move"; try { e.dataTransfer.setData("text/plain", String(s.id)); } catch (er) { /* old browser */ } },
+      onDragEnter: (e) => { e.preventDefault(); moveOver(String(s.id)); },
+      onDragOver: (e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; },
+      onDrop: (e) => { e.preventDefault(); },
+      onDragEnd: () => { dragId.current = null; setDraft((d) => (d ? d.slice() : d)); },
+    });
+    const saveCustom = () => {
+      G.saveOptions({ queue: { custom: queued.map((s) => String(s.id)), sort: "custom", direction: "asc" } });
+      setDraft(null);
+      G.alertLine("Saved as Custom order");
+    };
     const recs = o.hideRecommended ? [] : (rec || []).filter((s) => !watch.has(String(s.id)));
     // from: start at this scene of the list (a card clicked), else at the first
     const start = (list, from) => {
@@ -178,12 +216,14 @@
           onChange: (e) => G.saveOptions({ queue: { sort: e.target.value } }) }, SORTS.map(([k, l]) => h("option", { key: k, value: k }, l))),
         h("button", { type: "button", className: "btn btn-secondary btn-sm", title: o.direction === "desc" ? "Descending - click for ascending" : "Ascending - click for descending",
           onClick: () => G.saveOptions({ queue: { direction: o.direction === "desc" ? "asc" : "desc" } }) }, o.direction === "desc" ? "↓ Descending" : "↑ Ascending"),
+        h("button", { type: "button", className: "btn btn-secondary btn-sm" + (draft ? " gu-queue-save-on" : ""), disabled: !queued.length,
+          title: "Keep the order shown (drag cards to move them) as the Custom sort", onClick: saveCustom }, G.icon("check", 14), " Save as custom"),
         h("label", { className: "gu-check gu-queue-hide" },
           h("input", { type: "checkbox", checked: !!o.hideRecommended, onChange: (e) => G.saveOptions({ queue: { hideRecommended: e.target.checked } }) }),
           h("span", null, "Hide recommended"))),
       !scenes ? h("div", { className: "gu-muted gu-queue-empty" }, "Loading the queue…")
         : h("div", { className: "gu-home-grid" },
-          queued.map((s) => h(G.cards.Mini, { key: s.id, scene: s, counts: true, autoPreview: true, onPick: pick, onRemove: remove, removeTitle: "Take off the Queue" })),
+          queued.map((s) => h("div", dragProps(s), h(G.cards.Mini, { scene: s, counts: true, autoPreview: true, onPick: pick, onRemove: remove, removeTitle: "Take off the Queue" }))),
           recs.map((s, i) => h(G.cards.Mini, { key: "r" + s.id, scene: s, counts: true, autoPreview: true, onPick: pick, className: "gu-queue-rec" + (i === 0 && queued.length ? " gu-home-first" : "") }))),
       scenes && !queued.length ? h("div", { className: "gu-muted gu-queue-empty" }, "Nothing queued yet - add scenes with Queue on the player page or the ⋮ menu on a scene card.") : null,
       play ? h(Player, { list: play.list, start: play.start, queued: play.queued, onClose: close }) : null);

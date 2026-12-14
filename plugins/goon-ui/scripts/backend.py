@@ -14,9 +14,9 @@ Modes:
   sfw.set      {on}            -> {"on": bool}
   watch.list                   -> {"ids": [scene ids]}      (global watch_later.txt)
   watch.toggle {id, title, on} -> {"on": bool}
-  query.get    {kind, text}    -> {"on": bool}               (global query_me.txt)
-  query.toggle {kind, text, on} -> {"status", "line", "on"}
-  query.addMany {kind, texts}  -> {"added", "count"}
+  query.get    {kind, text}    -> {"on": bool, "ids": [...]}  (global query_me.txt)
+  query.toggle {kind, text, ident?, on} -> {"status", "line", "on", "ids"}  (ident: default the type's lowest)
+  query.addMany {kind, texts, idents?}  -> {"added", "count"}
   tasks.history                -> {"jobs": [...]}            (DATA_DIR/task_history.json, last 7 days)
   tasks.record {jobs}          saves finished tasks, drops ones older than 7 days -> {"jobs": [...]}
 """
@@ -38,9 +38,12 @@ OPTIONS_FILE = os.path.join(DATA_DIR, "options.json")
 TASKS_FILE = os.path.join(DATA_DIR, "task_history.json")
 TASKS_KEEP_DAYS = 7
 
-QUERY_HEADER = "# query_me.txt - one search per line:  TYPE | SEARCH TEXT"
-# The TYPEs Goon UI's Query buttons write (CLAUDE.md section 6).
-QUERY_KINDS = ("performer", "studio", "scene")
+QUERY_HEADER = "# query_me.txt - one search per line:  TYPE | SEARCH TEXT | IDENTIFIERS"
+QUERY_KEY_TITLE = "# KEY (Sort chronologically when adding new identifier)"
+# The identifiers per TYPE (CLAUDE.md section 6); the first is the type's lowest "find" one,
+# which the quick Query button writes and which a line with no identifier counts as.
+QUERY_IDENTS = {"performer": ("60", "61", "62"), "studio": ("70", "71", "72"), "scene": ("80", "86")}
+QUERY_KINDS = tuple(QUERY_IDENTS)
 WATCH_HEADER = "# watch_later.txt - one scene per line:  SCENE ID | TITLE (the title is only for reading)"
 
 
@@ -160,12 +163,16 @@ def watch_toggle(scene_id, title, on):
 
 # --------------------------------------------------------------- query_me.txt --
 # Same format and rules as Goon Cleanup (see the repo README): the "#" lines are the user's and
-# kept exactly; one line per TYPE + SEARCH TEXT (case ignored). No identifiers any more: new
-# lines are "TYPE | TEXT"; an older line's " | 60 - 62" is ignored, kept as it is, and goes
-# with the line when the line is removed.
+# kept exactly; one line per TYPE + SEARCH TEXT (case ignored); identifiers in number order,
+# joined with " - ". A line with no identifier (written by 1.1.1 - 1.1.4) counts as its type's
+# lowest one; it is kept as it is until a button changes it, then written with the number.
+
+def _num(i):
+    return int(i) if str(i).isdigit() else 0
+
 
 def _query_read():
-    """-> (head lines, entries [kind or None, text, raw line])"""
+    """-> (head lines, entries [kind or None, text, ids, raw line or None when changed])"""
     head, entries = [], []
     raw = _read_text(QUERY_FILE)
     for line in (raw or "").splitlines():
@@ -177,16 +184,24 @@ def _query_read():
             continue
         parts = [p.strip() for p in s.split("|")]
         if len(parts) >= 2 and parts[0] and parts[1]:
-            entries.append([parts[0].lower(), parts[1], s])
+            kind = parts[0].lower()
+            ids = [i.strip() for i in (parts[2] if len(parts) > 2 else "").split("-") if i.strip()]
+            if not ids and kind in QUERY_IDENTS:
+                ids = [QUERY_IDENTS[kind][0]]
+            entries.append([kind, parts[1], ids, s])
         else:
-            entries.append([None, s, s])      # a line in another format: kept as it is
+            entries.append([None, s, [], s])      # a line in another format: kept as it is
     return head, entries
 
 
+def _line(e):
+    return f"{e[0]} | {e[1]} | {' - '.join(e[2])}"
+
+
 def _query_write(head, entries):
-    out = list(head) if head else [QUERY_HEADER]
+    out = list(head) if head else [QUERY_HEADER, QUERY_KEY_TITLE]
     out.append("")
-    out.extend(e[2] for e in entries)
+    out.extend(e[3] if e[3] is not None else _line(e) for e in entries)
     _write_text(QUERY_FILE, "\n".join(out) + "\n")
 
 
@@ -205,42 +220,64 @@ def _query_find(entries, kind, text):
 
 def query_get(kind, text):
     kind, text = _clean(kind, text)
-    return {"on": _query_find(_query_read()[1], kind, text) is not None}
+    hit = _query_find(_query_read()[1], kind, text)
+    return {"on": hit is not None, "ids": hit[2] if hit else []}
 
 
-def query_toggle(kind, text, on):
-    """Query button: on -> add "kind | text", off -> remove that line (whatever follows on it)."""
+def query_toggle(kind, text, ident, on):
+    """Add / remove one identifier (default: the type's lowest); the line goes with its last one."""
     kind, text = _clean(kind, text)
-    if not text or kind not in QUERY_KINDS:
+    if not text or kind not in QUERY_IDENTS:
         raise RuntimeError("Nothing to change in query_me.txt")
+    ident = str(ident).strip() if ident not in (None, "") else QUERY_IDENTS[kind][0]
+    if ident not in QUERY_IDENTS[kind]:
+        raise RuntimeError(f"{ident} is not a {kind} identifier")
     head, entries = _query_read()           # read fresh right before writing
     hit = _query_find(entries, kind, text)
     if on:
-        if hit is not None:
-            return {"status": "exists", "line": hit[2], "on": True}
-        line = f"{kind} | {text}"
-        entries.append([kind, text, line])
+        if hit is None:
+            hit = [kind, text, [ident], None]
+            entries.append(hit)
+        elif ident in hit[2]:
+            return {"status": "exists", "line": _line(hit), "on": True, "ids": hit[2]}
+        else:
+            hit[2] = sorted(hit[2] + [ident], key=_num)
+            hit[3] = None
         _query_write(head, entries)
-        return {"status": "added", "line": line, "on": True}
-    if hit is None:
-        return {"status": "missing", "line": "", "on": False}
-    entries.remove(hit)
+        return {"status": "added", "line": _line(hit), "on": True, "ids": hit[2]}
+    if hit is None or ident not in hit[2]:
+        return {"status": "missing", "line": "", "on": hit is not None, "ids": hit[2] if hit else []}
+    hit[2] = [i for i in hit[2] if i != ident]
+    line = f"{kind} | {text} | {ident}"
+    if hit[2]:
+        hit[3] = None
+    else:
+        entries.remove(hit)
     _query_write(head, entries)
-    return {"status": "removed", "line": hit[2], "on": False}
+    return {"status": "removed", "line": line, "on": bool(hit[2]), "ids": hit[2]}
 
 
-def query_add_many(kind, texts):
-    """Add several names at once (bulk edit, Stats), one read and one write."""
+def query_add_many(kind, texts, idents=None):
+    """Add several names at once (bulk edit, Stats), one read and one write. Default: lowest identifier."""
     kind = _clean(kind, "")[0]
+    if kind not in QUERY_IDENTS:
+        raise RuntimeError("Nothing to add to query_me.txt")
+    idents = [str(i).strip() for i in (idents or [QUERY_IDENTS[kind][0]]) if str(i).strip() in QUERY_IDENTS[kind]]
     texts = [_clean(kind, t)[1] for t in (texts or [])]
     texts = [t for t in texts if t]
-    if kind not in QUERY_KINDS or not texts:
+    if not idents or not texts:
         raise RuntimeError("Nothing to add to query_me.txt")
     head, entries = _query_read()           # read fresh right before writing
     added = 0
     for text in texts:
-        if _query_find(entries, kind, text) is None:
-            entries.append([kind, text, f"{kind} | {text}"])
+        hit = _query_find(entries, kind, text)
+        if hit is None:
+            hit = [kind, text, [], None]
+            entries.append(hit)
+        new = [i for i in idents if i not in hit[2]]
+        if new:
+            hit[2] = sorted(hit[2] + new, key=_num)
+            hit[3] = None
             added += 1
     if added:
         _query_write(head, entries)
@@ -315,9 +352,9 @@ def handle(args, conn):
     if mode == "query.get":
         return query_get(args.get("kind"), args.get("text"))
     if mode == "query.toggle":
-        return query_toggle(args.get("kind"), args.get("text"), args.get("on") not in (False, "false", 0, None))
+        return query_toggle(args.get("kind"), args.get("text"), args.get("ident"), args.get("on") not in (False, "false", 0, None))
     if mode == "query.addMany":
-        return query_add_many(args.get("kind"), args.get("texts"))
+        return query_add_many(args.get("kind"), args.get("texts"), args.get("idents"))
     if mode == "tasks.history":
         return tasks_history()
     if mode == "tasks.record":
