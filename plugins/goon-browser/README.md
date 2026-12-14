@@ -231,9 +231,11 @@ On the command line the login comes from Settings (`.logins.json`), otherwise fr
 - **pornzog** (no login): a search engine over partner tube sites (upornia, txxx, keporn,
   fuxxx, ...). Cards link to pornzog's own page for the video and show the partner under
   **From**; downloads go through the partner's player (a small yt-dlp fix in
-  `sites/pornzog/yt-dlp-fixes/` handles every partner). Tags = the video's keywords
-  (`KEYWORD_TAGS`, like xvideos; "hd" and similar are skipped). Performers and tags are
-  searched as keywords.
+  `sites/pornzog/yt-dlp-fixes/` handles every partner). The partner also gives the hover
+  clip (once the card's details have loaded), its performers, its categories (added as
+  tags, with the video's keywords - `KEYWORD_TAGS`, like xvideos; "hd" and similar are
+  skipped) and its channel (shown under **Channel**). Performers and tags are searched
+  as keywords.
 
 Performer names can differ between sites. Add the other name as an **alias** on the
 performer in Stash: downloads match aliases exactly, so no duplicate is created.

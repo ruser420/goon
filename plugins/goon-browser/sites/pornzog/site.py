@@ -29,6 +29,15 @@ Video pages
     p.date-added > a             partner name ("from UPornia")
     ul.models-list > li > a      performers
     ul.tags-list > li > a        tags (user keywords, lower case - a bit noisy)
+    <iframe src="https://<partner>//embed/<pid>/">  the partner's player
+
+Partner data (every partner runs the same tube software as txxx/upornia)
+------------------------------------------------------------------------
+    https://<partner>/api/json/video/86400/<pid // 1e6 * 1e6>/<pid // 1000 * 1000>/<pid>.json
+    video.pv              hover clip, "host/path/<pid>_tr.mp4" (no scheme)
+    video.models{}.title  performers
+    video.categories{}    curated categories -> tags ("HD" skipped)
+    video.channel.title   channel / studio (shown under Channel)
 
 Checked 2026-12-14.
 """
@@ -197,6 +206,29 @@ def search(session, keywords, performers, tags, sort, page, log):
 
 # ---------------------------------------------------------------- details --
 
+def _partner(session, page, log):
+    """The partner's own data for the video in the page's player, or {}."""
+    m = re.search(r'<iframe[^>]+src=["\'](?:https?:)?//(?:www\.)?([^/"\']+)/+embed/(\d+)', page)
+    if not m:
+        return {}
+    host, pid = m.group(1), int(m.group(2))
+    url = f"https://{host}/api/json/video/86400/{pid // 1000000 * 1000000}/{pid // 1000 * 1000}/{pid}.json"
+    try:
+        r = session.get(url, timeout=20, headers={"Referer": f"https://{host}/", "X-Requested-With": "XMLHttpRequest"})
+        video = (r.json() or {}).get("video") or {}
+        return video if isinstance(video, dict) else {}
+    except Exception as e:
+        if log:
+            log.warning(f"pornzog: no partner data from {host}: {e}")
+        return {}
+
+
+def _titles(block):
+    if isinstance(block, dict):
+        block = list(block.values())
+    return [html.unescape(str(x.get("title") or "")).strip() for x in block or [] if isinstance(x, dict) and x.get("title")]
+
+
 def _meta(page, prop):
     m = re.search(r'<meta[^>]+(?:property|name)="%s"[^>]*content="([^"]*)"' % re.escape(prop), page)
     return html.unescape(m.group(1)).strip() if m else None
@@ -218,9 +250,21 @@ def details(session, url, log):
         if n and n not in performers:
             performers.append(n)
 
+    partner = _partner(session, page, log)
+    for n in _titles(partner.get("models")):
+        if n.lower() not in {p.lower() for p in performers}:
+            performers.append(n)
+
+    categories = _keywords(_titles(partner.get("categories")), performers)
     tag_block = re.search(r'<ul class="tags-list">(.*?)</ul>', page, re.S)
     keyword_tags = _keywords(re.findall(r"<a[^>]*>(.*?)</a>", tag_block.group(1), re.S), performers) if tag_block else []
-    tags, suggested = (keyword_tags, []) if KEYWORD_TAGS == "apply" else ([], keyword_tags)
+    keyword_tags = [t for t in keyword_tags if t.lower() not in {c.lower() for c in categories}]
+    tags, suggested = (categories + keyword_tags, []) if KEYWORD_TAGS == "apply" else (categories, keyword_tags)
+
+    pv = str(partner.get("pv") or "").strip()
+    preview = None
+    if pv:
+        preview = pv if pv.startswith("http") else "https://" + pv.lstrip("/")
 
     seconds = None
     try:
@@ -232,6 +276,9 @@ def details(session, url, log):
     src = re.search(r'<p class="date-added">.*?<a[^>]*>(.*?)</a>', page, re.S)
     if src:
         extra["From"] = _text(src.group(1))
+    channel = (partner.get("channel") or {}).get("title") if isinstance(partner.get("channel"), dict) else None
+    if channel:
+        extra["Channel"] = html.unescape(str(channel)).strip()
     if not re.search(r'<iframe[^>]+src="[^"]*/embed/\d+', page):
         extra["Note"] = "No partner player on this page - the download will probably fail."
 
@@ -243,7 +290,8 @@ def details(session, url, log):
         "suggested_tags": suggested,
         "description": None,
         "date": (_meta(page, "og:video:release_date") or "")[:10] or None,
-        "thumbnail": _meta(page, "og:image"),
+        "thumbnail": _meta(page, "og:image") or partner.get("thumb"),
+        "preview_video": preview,
         "duration": seconds,
         "duration_text": _duration_text(seconds),
         "extra": extra,

@@ -1272,6 +1272,10 @@
             description: d.description || "",
             date: d.date || null,
             extra: { ...(c.extra || {}), ...(d.extra || {}) },
+            // hover preview / thumbnail only known from the video page on some sites (pornzog)
+            preview_video: c.preview_video || d.preview_video || null,
+            preview_frames: (c.preview_frames && c.preview_frames.length) ? c.preview_frames : (d.preview_frames || []),
+            thumbnail: c.thumbnail || d.thumbnail || null,
             inLibrary: sceneId,
           }));
         }).catch((e) => {
