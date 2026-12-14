@@ -246,6 +246,8 @@ def run_ytdlp(url, folder, quality, title, site_id, progress=None):
            "-P", f"home:{folder}", "-P", f"temp:{TEMP_DIR}",
            "-o", name,
            "--no-playlist", "--newline", "--progress",
+           "--no-mtime",              # file date = download date (not the site's), so new scenes sort as new
+           "--extractor-retries", "3",  # sites that drop a connection now and then (pornzog)
            "--progress-template", "download:SBPROGRESS %(progress._percent_str)s",
            "--print", "after_move:SBFILE %(filepath)s"]
 

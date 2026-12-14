@@ -44,6 +44,7 @@ Checked 2026-12-14.
 import html
 import re
 import string
+import time
 from urllib.parse import urljoin, urlparse
 
 BASE = "https://pornzog.com"
@@ -52,6 +53,7 @@ INFO = {
     "name": "PornZog",
     "domains": ["pornzog.com"],
     "needs_login": False,
+    "details_limit": 2,     # pornzog drops connections when many video pages load at once
     "search_fields": ["keywords", "performers", "tags"],
     "sorts": [
         {"value": "rated", "label": "Top Rated"},
@@ -81,6 +83,23 @@ def is_logged_in(session, log):
 
 
 # ---------------------------------------------------------------- helpers --
+
+def _get(session, url, log=None, **kw):
+    """GET with 3 tries: pornzog sometimes cuts the connection (SSL EOF / reset) under load."""
+    kw.setdefault("timeout", 30)
+    for attempt in range(3):
+        try:
+            r = session.get(url, **kw)
+            if r.status_code in (429, 502, 503, 504) and attempt < 2:
+                raise IOError(f"HTTP {r.status_code}")
+            return r
+        except Exception as e:
+            if attempt == 2:
+                raise
+            if log:
+                log.info(f"pornzog: retrying {url} ({e.__class__.__name__})")
+            time.sleep(1.5 * (attempt + 1))
+
 
 def _text(fragment):
     return re.sub(r"\s+", " ", html.unescape(html.unescape(re.sub(r"<[^>]+>", "", fragment or "")))).strip()
@@ -188,7 +207,7 @@ def search(session, keywords, performers, tags, sort, page, log):
     params = {"s": words, "o": sort}
     if page > 1:
         params["page"] = page
-    r = session.get(BASE + "/search/", params=params, timeout=30)
+    r = _get(session, BASE + "/search/", log, params=params)
     page_html = r.text
     results = _parse_listing(page_html)
     seen, unique = set(), []
@@ -214,7 +233,7 @@ def _partner(session, page, log):
     host, pid = m.group(1), int(m.group(2))
     url = f"https://{host}/api/json/video/86400/{pid // 1000000 * 1000000}/{pid // 1000 * 1000}/{pid}.json"
     try:
-        r = session.get(url, timeout=20, headers={"Referer": f"https://{host}/", "X-Requested-With": "XMLHttpRequest"})
+        r = _get(session, url, log, timeout=20, headers={"Referer": f"https://{host}/", "X-Requested-With": "XMLHttpRequest"})
         video = (r.json() or {}).get("video") or {}
         return video if isinstance(video, dict) else {}
     except Exception as e:
@@ -235,7 +254,7 @@ def _meta(page, prop):
 
 
 def details(session, url, log):
-    r = session.get(url, timeout=30)
+    r = _get(session, url, log)
     page = r.text
 
     title = _meta(page, "og:title")

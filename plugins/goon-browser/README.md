@@ -235,7 +235,8 @@ On the command line the login comes from Settings (`.logins.json`), otherwise fr
   clip (once the card's details have loaded), its performers, its categories (added as
   tags, with the video's keywords - `KEYWORD_TAGS`, like xvideos; "hd" and similar are
   skipped) and its channel (shown under **Channel**). Performers and tags are searched
-  as keywords.
+  as keywords. pornzog cuts connections when many pages load at once, so its cards load
+  details two at a time and each page is retried up to 3 times.
 
 Performer names can differ between sites. Add the other name as an **alias** on the
 performer in Stash: downloads match aliases exactly, so no duplicate is created.

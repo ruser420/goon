@@ -1142,6 +1142,8 @@
       return true;
     }, [minLen, maxLen, excSets, tagIndex, perfIndex]);
     const fitsRef = useRef(fits);
+    const sitesRef = useRef(sites);
+    sitesRef.current = sites;
     fitsRef.current = fits;
 
     // first load: sites + settings
@@ -1253,8 +1255,10 @@
     const pump = useCallback(() => {
       const gen = generation.current;
       const limit = Math.max(1, Math.min(10, Number(options.detailsConcurrency) || 4));
+      // a site may ask for fewer at once (INFO details_limit - pornzog blocks bursts)
+      const siteLimit = (id) => ((sitesRef.current || []).find((x) => x.id === id) || {}).details_limit || 10;
       while (running.current < limit) {
-        const i = queue.current.findIndex((c) => fitsRef.current(c));  // hidden cards wait
+        const i = queue.current.findIndex((c) => fitsRef.current(c) && running.current < siteLimit(c.site));  // hidden cards wait
         if (i < 0) break;
         const card = queue.current.splice(i, 1)[0];
         running.current++;
@@ -1282,8 +1286,7 @@
           if (gen !== generation.current) return;
           updateCard(card.url, { details: "error", detailsError: e.message });
         }).finally(() => {
-          if (gen !== generation.current) return; // an older search; its counter was reset
-          running.current--;
+          running.current--;          // counted for old searches too (they still use a connection)
           pump();
         });
       }
@@ -1305,9 +1308,8 @@
       setBusy(true); setError(null); setMessage(null);
       if (p === 1) {
         generation.current++;
-        queue.current = [];
-        running.current = 0;
-        siteMore.current = {};
+        queue.current = [];          // details still loading for the old search keep counting
+        siteMore.current = {};       // in running.current, so a new search never piles on top
         setCards([]);
       }
       const targets = (site === ALL ? sites : [siteInfo]).filter((st) => p === 1 || siteMore.current[st.id]);
