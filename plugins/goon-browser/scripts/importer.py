@@ -13,8 +13,12 @@ Steps:
      created if missing, DATA_DIR/tag_rules.txt applied), organized.
 
 Command line test (inside the container):
-  python3 importer.py <url> [--title ".."] [--performers "a, b"] [--tags "x, y"]
+  python3 importer.py <url> [--quality 480p] [--folder /tmp/goon-browser-test]
+      TEST ONLY: downloads the file to /tmp/goon-browser-test and prints what would be set.
+      Nothing is added to Stash (no scan, no scene, no tags/performers created).
+  python3 importer.py <url> --import [--title ".."] [--performers "a, b"] [--tags "x, y"]
                             [--description ".."] [--quality 480p] [--folder /collection/Downloads]
+      the full import, like the Browser page's Download.
   If Stash has a username/password, set STASH_API_KEY (Settings > Security > API Key):
   docker exec -e STASH_API_KEY=... <container> python3 importer.py <url>
 """
@@ -459,10 +463,11 @@ def _cli():
     p.add_argument("--description")
     p.add_argument("--quality")
     p.add_argument("--folder")
+    p.add_argument("--import", dest="do_import", action="store_true",
+                   help="really add it to Stash (default: test - download the file only)")
     a = p.parse_args()
 
     meta = {k: getattr(a, k) for k in ("title", "performers", "tags", "description") if getattr(a, k) is not None}
-    stash = Stash()
     settings = sitekit.settings()
     if a.quality:
         settings["downloadQuality"] = a.quality
@@ -477,7 +482,14 @@ def _cli():
             last[0] = pct
             print(f"  {pct}%")
 
-    out = download_and_import(a.url, meta, stash, settings, progress)
+    if not a.do_import:
+        folder = a.folder or "/tmp/goon-browser-test"
+        site_id, meta = prepare(a.url, meta)
+        path = run_ytdlp(a.url, folder, settings["downloadQuality"], meta.get("title"), site_id, progress)
+        print(json.dumps({"test_only": True, "file": path, "would_set": meta}, indent=1))
+        print(f"Test only - nothing was added to Stash. Delete the file with:  rm {json.dumps(path)}")
+        return
+    out = download_and_import(a.url, meta, Stash(), settings, progress)
     print(json.dumps(out, indent=1))
 
 
