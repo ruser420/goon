@@ -282,6 +282,9 @@ def run_ytdlp(url, folder, quality, title, site_id, progress=None):
         cookies = sitekit.cookie_file(site_id)
         if os.path.exists(cookies):
             cmd += ["--cookies", cookies]
+        proxy = sitekit.proxy_for(site_id)
+        if proxy:
+            cmd += ["--proxy", proxy]        # the site's proxy (Settings > Goon Browser > Sites)
         # yt-dlp fixes: sites/<site>/<any folder>/yt_dlp_plugins/...  (e.g. yt-dlp-fixes/)
         # (--plugin-dirs treats each SUBFOLDER of the given folder as a plugin package)
         plugin_dir = sitekit.site_code_dir(site_id)

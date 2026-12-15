@@ -109,7 +109,9 @@ def fetch_preview(url, page_url):
     if page_url:
         u = urlparse(page_url)
         origin = f"{u.scheme}://{u.netloc}/"
+    proxy = sitekit.proxy_for(sitekit.site_for_url(page_url)) if page_url else ""
     r = requests.get(url, timeout=20, stream=True,
+                     proxies={"http": proxy, "https": proxy} if proxy else None,
                      headers={"User-Agent": sitekit.USER_AGENT, "Referer": origin or url})
     r.raise_for_status()
     data = bytearray()

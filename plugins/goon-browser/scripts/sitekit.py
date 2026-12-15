@@ -103,6 +103,8 @@ OPTION_DEFAULTS = {
     "detailsConcurrency": 4,                  # 1-10
     "markOrganized": True,
     "renameOnDownload": True,                 # move/rename with Goon Cleanup's Files settings
+    "proxies": {},                            # site id -> proxy URL (Sites tab): that site's pages,
+                                              # previews and downloads go through it (e.g. a VPN container)
 }
 QUALITIES = ["best", "1080p", "720p", "480p"]
 LOGIN_RECHECK_SECONDS = 30 * 60
@@ -342,6 +344,9 @@ def _clean_options(data):
         out["detailsConcurrency"] = max(1, min(10, int(data.get("detailsConcurrency"))))
     except (TypeError, ValueError):
         pass
+    px = data.get("proxies") if isinstance(data.get("proxies"), dict) else {}
+    out["proxies"] = {str(k): str(v).strip() for k, v in px.items()
+                      if re.match(r"^(https?|socks5h?)://\S+$", str(v or "").strip())}
     for k in ("markOrganized", "renameOnDownload"):
         if k in data:
             out[k] = str(data[k]).lower() not in ("false", "0", "no", "")
@@ -381,6 +386,11 @@ def _site_name(site_id):
         return site_id
 
 
+def proxy_for(site_id):
+    """The proxy set for this site on the Sites tab ("" = none)."""
+    return (settings().get("proxies") or {}).get(site_id or "", "")
+
+
 def get_session(site_id, force_login=False):
     """A requests.Session for this site, logged in if the site needs it."""
     mod = load_site(site_id)
@@ -390,6 +400,9 @@ def get_session(site_id, force_login=False):
     stamp = os.path.join(folder, ".last_ok")
 
     s = _new_session()
+    proxy = proxy_for(site_id)
+    if proxy:
+        s.proxies.update({"http": proxy, "https": proxy})   # socks5:// needs PySocks in the container
     if not info.get("needs_login"):
         _load_cookies(s, cookies)
         return s

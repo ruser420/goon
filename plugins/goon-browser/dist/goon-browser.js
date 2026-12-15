@@ -845,8 +845,10 @@
   // ------------------------------------------------------------ options --
 
   // One site row: Login button red (not set) / blue (set); the form pops out under it.
-  function SiteLoginRow({ site, onSave, onDelete }) {
+  function SiteLoginRow({ site, proxy, onProxy, onSave, onDelete }) {
     const [open, setOpen] = useState(false);
+    const [px, setPx] = useState(proxy || "");
+    useEffect(() => { setPx(proxy || ""); }, [proxy]);
     const [user, setUser] = useState(site.login.username || "");
     const [pw, setPw] = useState("");
     const [busy, setBusy] = useState(false);
@@ -865,6 +867,13 @@
               onClick: () => { setUser(site.login.username || ""); setPw(""); setOpen(!open); } },
               isSet ? `Login: ${site.login.username}` : "Login not set")
           : h("small", { className: "sb-hint m-0" }, "No login needed")),
+      h("div", { className: "sb-opt-proxy" },
+        h("input", { className: "form-control form-control-sm", value: px, autoComplete: "off",
+          placeholder: "Proxy (optional), e.g. http://gluetun:8888",
+          title: "This site's pages, previews and downloads go through this proxy - e.g. a VPN container next to Stash. Blank = direct.",
+          onChange: (e) => setPx(e.target.value),
+          onBlur: () => { if (px.trim() !== (proxy || "")) onProxy(site.id, px.trim()); },
+          onKeyDown: (e) => { if (e.key === "Enter") e.target.blur(); } })),
       open ? h("div", { className: "sb-opt-login" },
         h("input", { className: "form-control form-control-sm", placeholder: "Username", value: user, autoComplete: "off",
           onChange: (e) => setUser(e.target.value) }),
@@ -989,6 +998,13 @@
       h("small", { key: "sx", className: "sb-hint mt-3" }, "Red = this site needs a login and none is saved. Blue = login saved. " +
         "Logins are kept in a hidden file on the server; the password is never shown or sent back to this page."),
       (options.sites || []).map((s) => h(SiteLoginRow, { key: s.id + (s.login.set ? "1" : "0") + s.login.username, site: s,
+        proxy: (options.proxies || {})[s.id] || "",
+        onProxy: (id, v) => {
+          if (v && !/^(https?|socks5h?):\/\/\S+$/.test(v)) { onError("A proxy must look like http://host:port or socks5://host:port"); return; }
+          const next = { ...(options.proxies || {}) };
+          if (v) next[id] = v; else delete next[id];
+          saveValues({ proxies: next }, s.name + " proxy");
+        },
         onSave: saveLogin, onDelete: deleteLogin })),
       ] : null);
   }

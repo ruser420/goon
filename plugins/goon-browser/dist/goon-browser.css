@@ -201,3 +201,5 @@
 html.sb-settings-on #settings-container > .tab-content { display: none; }
 #sb-settings-host { max-width: 780px; margin-left: auto; margin-right: auto; }
 #sb-settings-host .goon-browser { padding-top: 0.5rem; }
+
+.sb-opt-proxy { margin-top: .35rem; }

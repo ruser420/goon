@@ -117,6 +117,13 @@ a site needs a login that isn't saved yet.
   blue = saved (shows the username). Click it to enter, change or delete the login.
   When changing, leave the password empty to keep the saved one. The password is
   never shown or sent back to the page. A new login takes effect on the next search.
+  Under each site, an optional **Proxy** (`http://host:port` or `socks5://host:port`): that
+  site's searches, video pages, previews and downloads go through it. Sites answer by the
+  address of the Stash server, not your own browser - a VPN on your computer doesn't change
+  what Stash gets. To use a VPN for one site, run a VPN container next to Stash that offers
+  an HTTP proxy (e.g. gluetun with HTTPPROXY=on, on the same docker network) and enter
+  `http://<container name>:8888`. Leave out passwords if you can (the proxy is kept in
+  options.json, not the hidden logins file). socks5 needs PySocks in the Stash container.
 
 ### Edit Skipped
 
