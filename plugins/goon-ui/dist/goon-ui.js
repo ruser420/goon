@@ -169,6 +169,14 @@
     if (next !== t) { titleBusy = true; document.title = next; titleBusy = false; }
   }
   optionListeners.push(applyTitle);
+  // For other Goon plugins' own tab titles ("Stash - Cleanup"): GoonUI.tabName() -> the chosen name;
+  // a "goon-ui-tabname" event fires on window when it changes.
+  let tabNameShown = null;
+  optionListeners.push(() => {
+    const n = String(options.tabName || "").trim() || "Stash";
+    if (tabNameShown !== null && n !== tabNameShown) window.dispatchEvent(new CustomEvent("goon-ui-tabname", { detail: n }));
+    tabNameShown = n;
+  });
   new MutationObserver(applyTitle).observe(document.head, { subtree: true, childList: true, characterData: true });
   applyTitle();
 
@@ -503,7 +511,7 @@
     id: PLUGIN_ID, gql, op, navigate, mount, keepPlaced, icon,
     optionsReady, saveOptions, useOptions,
     onOptions: (fn) => optionListeners.push(fn), DEFAULTS,
-    readLS, writeLS, isPhone, alertLine, rate,
+    readLS, writeLS, isPhone, alertLine, rate, tabName: () => String(options.tabName || "").trim() || "Stash",
     fmt: { duration: fmtDuration, hours: fmtHours, size: fmtSize, age, cmToFtIn, date: fmtDate },
     sceneQueryText, lastNav: () => lastNav, entryKey: () => (window.history.state && window.history.state.key) || "", ui: { Stars, Modal, usePopover, QueryButton, QueueButton, InfoButton, Facts, Link },
     watch: { toggle: toggleWatch, use: useWatch, has: (id) => watchIds.has(String(id)), ids: () => Array.from(watchIds), ready: () => watchReady },
