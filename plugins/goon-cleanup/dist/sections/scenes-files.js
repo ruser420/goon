@@ -403,6 +403,22 @@
       setNote({ text: `${plural(ok, "file")} moved.` + (bad.length ? ` ${bad.length} not moved: ${bad[0].error}` : ""), run: ok ? run : null });
       setSel(new Set()); refresh();
     }
+    // Delete ticked: the scenes of the ticked files, from Stash (and their video files from disk
+    // when "Also delete the video files" is ticked). Asked first; written to the Cleanup log.
+    const [delAsk, setDelAsk] = useState(null);   // null | { files: bool }
+    async function deleteTicked() {
+      const scenes = Array.from(new Map(selFiles.map((r) => [r.scene.id, r.scene])).values());
+      if (!scenes.length) return;
+      const files = !!(delAsk && delAsk.files);
+      setBusy(true); setNote(null); setDelAsk(null);
+      try {
+        await C().gql("mutation($i: ScenesDestroyInput!) { scenesDestroy(input: $i) }",
+          { i: { ids: scenes.map((x) => x.id), delete_file: files, delete_generated: true } });
+        for (const x of scenes) await S.log(`DELETE  scene "${x.title || "(no title)"}" (id ${x.id})${files ? " and its video files" : ""}`);
+        setNote({ text: `${plural(scenes.length, "scene")} deleted${files ? " with their video files" : " (video files left on disk)"}.` });
+      } catch (e) { setNote({ text: "Could not delete: " + e.message }); }
+      setBusy(false); setSel(new Set()); refresh();
+    }
     async function moveBelong(list) {
       const ids = Array.from(new Set(list.filter(needs).map((r) => r.scene.id)));
       if (!ids.length) { setNote({ text: "Those files are already where they belong." }); return; }
@@ -526,7 +542,21 @@
             onChange: () => setSel(allTicked ? new Set() : new Set(rows.map((r) => r.id))) }), ` ${sel.size ? plural(selFiles.length, "file") + " ticked" : "Tick all shown"}`),
           h("button", { type: "button", className: "btn btn-sm btn-primary", disabled: busy || !selFiles.some(needs), onClick: () => moveBelong(selFiles) },
             busy ? "Moving…" : `Move where they belong${selFiles.some(needs) ? ` (${selFiles.filter(needs).length})` : ""}`),
-          h("button", { type: "button", className: "btn btn-sm btn-secondary", disabled: busy || !selFiles.length, onClick: () => setDialog({ files: selFiles }) }, "Move to folder…")),
+          h("button", { type: "button", className: "btn btn-sm btn-secondary", disabled: busy || !selFiles.length, onClick: () => setDialog({ files: selFiles }) }, "Move to folder…"),
+          h("button", { type: "button", className: "btn btn-sm btn-outline-danger ml-auto", disabled: busy || !selFiles.length,
+            onClick: () => setDelAsk(delAsk ? null : { files: false }) }, "Delete scenes…")),
+        delAsk && selFiles.length ? (() => {
+          const n = new Set(selFiles.map((r) => r.scene.id)).size;
+          return h("div", { className: "alert alert-danger py-2 cu-files-delask" },
+            h("div", null, h("strong", null, `Delete ${plural(n, "scene")} from Stash?`),
+              n !== selFiles.length ? ` (${plural(selFiles.length, "ticked file")})` : "", " This can't be undone."),
+            h("label", { className: "cu-files-check mt-1" }, h("input", { type: "checkbox", checked: delAsk.files,
+              onChange: (e) => setDelAsk({ files: e.target.checked }) }), " Also delete the video files from disk (every file of those scenes)"),
+            h("div", { className: "mt-2" },
+              h("button", { type: "button", className: "btn btn-sm btn-danger", disabled: busy, onClick: deleteTicked },
+                delAsk.files ? `Delete ${plural(n, "scene")} and files` : `Delete ${plural(n, "scene")}`), " ",
+              h("button", { type: "button", className: "btn btn-sm btn-secondary", onClick: () => setDelAsk(null) }, "Cancel")));
+        })() : null,
         h("div", { className: "cu-files-list" + (loading ? " cu-files-dim" : "") },
           subs.map((n) => h("button", { key: n.path, type: "button", className: "cu-files-row cu-files-folder", onClick: () => pickFolder(n.path) },
             h("span", { className: "cu-files-icon" }, "📁"), h("span", { className: "cu-files-name" }, n.name),

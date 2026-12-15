@@ -413,9 +413,26 @@
         h("span", { title: "Cleanup settings (Stash Settings › Goon Cleanup)" }, "⚙")));
   }
 
+  // the browser tab says "Stash - Cleanup" while a Cleanup page is open (put back if Stash
+  // changes it; Stash's own title returns when you leave)
+  const TAB_TITLE = "Stash - Cleanup";
+  function useTabTitle() {
+    useEffect(() => {
+      const before = document.title;
+      const set = () => { if (document.title !== TAB_TITLE) document.title = TAB_TITLE; };
+      set();
+      const el = document.querySelector("head > title");
+      const mo = el ? new MutationObserver(set) : null;
+      if (mo) mo.observe(el, { childList: true, characterData: true, subtree: true });
+      const t = setInterval(set, 1000);   // Stash may replace the <title> element itself
+      return () => { if (mo) mo.disconnect(); clearInterval(t); if (document.title === TAB_TITLE) document.title = before; };
+    }, []);
+  }
+
   function CleanupPage() {
     const path = usePath();
     const [, setTick] = useState(0);
+    useTabTitle();
     useEffect(() => {
       const f = () => setTick((n) => n + 1);
       listeners.add(f);

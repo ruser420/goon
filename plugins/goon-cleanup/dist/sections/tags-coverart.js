@@ -84,7 +84,7 @@
   }
   function shape(t, missing) {
     return {
-      id: t.id, name: t.name, aliases: t.aliases || [], scenes: t.scene_count || 0, favorite: !!t.favorite,
+      id: t.id, name: t.name, aliases: t.aliases || [], description: t.description || "", scenes: t.scene_count || 0, favorite: !!t.favorite,
       created: t.created_at || "", imagePath: t.image_path || "",
       hasImage: missing ? !missing.has(t.id) : !/default=true/.test(t.image_path || ""),
       parents: (t.parents || []).map((x) => x.id), children: (t.children || []).map((x) => x.id),
@@ -92,7 +92,7 @@
     };
   }
   T.getTag = async function getTag(id) {
-    const d = await gql("query($id: ID!) { findTag(id: $id) { id name aliases scene_count favorite image_path created_at parents { id name } children { id name } } }", { id });
+    const d = await gql("query($id: ID!) { findTag(id: $id) { id name aliases description scene_count favorite image_path created_at parents { id name } children { id name } } }", { id });
     return d.findTag ? shape(d.findTag, null) : null;
   };
   const A = {
@@ -100,8 +100,15 @@
     getItem: (id) => T.getTag(id),
     setImage: (id, url) => gql("mutation($i: TagUpdateInput!) { tagUpdate(input: $i) { id } }", { i: { id, image: url } }),
     log: (line) => T.log(line),
-    headInfo: (t) => plural(t.scenes, "scene") + (t.parentNames.length ? ` · under ${t.parentNames.slice(0, 3).join(", ")}` : "")
+    headInfo: (t) => plural(t.scenes, "scene")
       + (t.aliases.length ? ` · aka ${t.aliases.slice(0, 4).join(", ")}${t.aliases.length > 4 ? "…" : ""}` : ""),
+    link: (t) => "/tags/" + t.id,
+    // under the scene count and aliases: parent tags, sub-tags, description
+    headMore: (t) => h("div", { className: "cu-cov-small cu-cov-mmore" },
+      t.parentNames.length ? h("div", null, h("span", { className: "cu-cov-muted" }, "Parent tags: "), t.parentNames.join(", ")) : null,
+      t.childNames.length ? h("div", null, h("span", { className: "cu-cov-muted" }, "Sub-tags: "),
+        t.childNames.slice(0, 12).join(", ") + (t.childNames.length > 12 ? ` and ${t.childNames.length - 12} more` : "")) : null,
+      t.description ? h("div", { className: "cu-cov-mdesc" }, t.description) : null),
     web: (cfg) => ({ words: cfg.tagSearchWords, minHeight: 0, minWidth: cfg.tagMinWidth, png: null, gif: cfg.tagGifOnly }),
   };
   T.coverAdapter = A;

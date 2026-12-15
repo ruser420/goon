@@ -92,7 +92,9 @@ def search(args):
             if (h is not None and min_h and h < min_h) or (w is not None and min_w and w < min_w):
                 skipped += 1
                 continue
+            thumb = str(r.get("thumbnail_src") or "")
             out.append({"url": src, "width": w, "height": h, "page": r.get("url") or "",
+                        "thumb": thumb if thumb.startswith(("http://", "https://")) and thumb != src else "",
                         "engine": r.get("engine") or "", "title": r.get("title") or ""})
             if len(out) >= count:
                 nxt = {"page": page, "offset": i + 1} if i + 1 < len(results) else {"page": page + 1, "offset": 0}

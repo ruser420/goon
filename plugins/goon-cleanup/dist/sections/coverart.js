@@ -120,11 +120,24 @@
 
   // an image tile: picture + source + size; click = pick. min: { height, width } hides it once
   // loaded if it's smaller (web thumbnails)
-  function Tile({ url, label, onPick, onRemove, title, min, onHidden, logo, still }) {
+  // thumb (web results on GIF pages): the search engine's small preview is shown, and the full
+  // picture is only downloaded while the mouse is over the tile - far less to download and keep
+  // in memory. size: { width, height } as the search reported it.
+  function Tile({ url, label, onPick, onRemove, title, min, onHidden, logo, still, thumb, size }) {
     const { useState } = window.Cleanup.React;
     const [dims, setDims] = useState(null);
     const [bad, setBad] = useState(false);
+    const [over, setOver] = useState(false);
     if (bad) return null;
+    if (thumb) {
+      const known = size && size.width && size.height ? `${size.width}×${size.height}` : "";
+      return h("div", { className: "cu-cov-tile" + (logo ? " cu-cov-logo" : ""), title: title || label },
+        h("button", { type: "button", className: "cu-cov-tilepick", onClick: () => onPick(known),
+          onMouseEnter: () => setOver(true), onMouseLeave: () => setOver(false) },
+          h("img", { src: over ? url : thumb, alt: "", referrerPolicy: "no-referrer", loading: "lazy",
+            onError: () => { if (over) setOver(false); else { setBad(true); if (onHidden) onHidden(url); } } }),
+          h("div", { className: "cu-cov-tilecap" }, h("span", null, label), h("span", { className: "cu-cov-dim" }, known))));
+    }
     const hide = () => { setBad(true); if (onHidden) onHidden(url); };
     const loaded = (e) => {
       const t = e.target;
@@ -271,8 +284,9 @@
       if (!cfg) return;
       if (!cfg.searxngUrl) { C.navigate(C.BASE + "/settings"); return; }
       const w = A.web(cfg);
-      const usePng = o.png == null ? png : o.png;
-      const useGif = o.gif == null ? gif : o.gif;
+      // the PNG / GIF boxes' state may not be in yet on the first search: use the settings then
+      const usePng = o.png != null ? o.png : png != null ? png : w.png == null ? null : !!w.png;
+      const useGif = o.gif != null ? o.gif : gif != null ? gif : w.gif == null ? null : !!w.gif;
       const q = o.query || (webText != null ? webText : defaultWebQuery(runQuery, cfg));
       const me = ++webRun.current;
       const args = { url: cfg.searxngUrl, query: q, count: cfg.webResults,
@@ -373,7 +387,10 @@
         h("button", { type: "button", className: "btn btn-sm btn-secondary", onClick: onBack }, "← Back"),
         p.hasImage ? h(A.still ? C.HoverImg : "img", { className: "cu-cov-mcur" + (A.logo ? " cu-cov-mlogo" : ""), src: p.imagePath, alt: "" })
           : h("div", { className: "cu-cov-mcur cu-cov-mnone" + (A.logo ? " cu-cov-mlogo" : "") }, "–"),
-        h("div", null, h("h4", { className: "m-0" }, p.name), h("div", { className: "cu-cov-muted cu-cov-small" }, A.headInfo(p)))),
+        h("div", { className: "cu-cov-mtext" },
+          h("h4", { className: "m-0" }, A.link ? h("a", { href: A.link(p), target: "_blank", rel: "noreferrer", className: "cu-cov-mname", title: "Open in a new window" }, p.name) : p.name),
+          h("div", { className: "cu-cov-muted cu-cov-small" }, A.headInfo(p)),
+          A.headMore ? A.headMore(p) : null)),
 
       h("div", { className: "cu-cov-tools" },
         A.webOnly ? h("div", { className: "cu-cov-tool" }) : h("form", { className: "cu-cov-tool", onSubmit: (e) => { e.preventDefault(); if (query.trim()) setRunQuery(query.trim()); } },
@@ -408,6 +425,7 @@
                 + (web.skipped + Object.keys(webHidden).length ? `, ${web.skipped + Object.keys(webHidden).length} too small or blocked` : ""))),
         web.status === "error" ? h("div", { className: "cu-cov-err" }, web.error) : null,
         h("div", { className: "cu-cov-grid" + (A.logo ? " cu-cov-logos" : "") }, web.images.map((x) => h(Tile, { key: x.url, url: x.url, min: webMin, logo: A.logo, still: A.still,
+          thumb: A.still ? x.thumb : "", size: { width: x.width, height: x.height },
           label: shortUrl(x.page || x.url), title: `${x.title || ""}\n${x.page || x.url}`,
           onHidden: (u) => setWebHidden((m) => (m[u] ? m : Object.assign({}, m, { [u]: true }))),
           onPick: () => setPick({ url: x.url, page: x.page, source: `Web (${shortUrl(x.page || x.url)}): ${x.url}` }) }))),

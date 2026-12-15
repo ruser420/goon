@@ -1,7 +1,7 @@
 # Goon Cleanup
 
 Review and clean up your library: tags, scenes, performers and studios. Opens from the broom
-**Cleanup** button in Stash's top bar.
+**Cleanup** button in Stash's top bar. While it's open the browser tab says "Stash - Cleanup".
 
 Shown in Stash as **Goon Cleanup** (id `goon-cleanup`), installed from the `goon` plugin
 source. Paths below are **inside the Stash container**.
@@ -132,6 +132,9 @@ agree, and nothing is ever overwritten - a clash is reported and the file stays 
   removes them on OK; Stash forgets them at its next Clean task.
 - **Tick** files -> **Move where they belong** or **Move to folder…** (type or pick a folder; names
   stay). **Move** on a row moves just that file, **✎** renames one by hand.
+- **Delete scenes…** deletes the scenes of the ticked files from Stash, after asking. Tick
+  **Also delete the video files from disk** to remove their files too (every file of those
+  scenes); unticked, the files stay on disk. Can't be undone; written to the Cleanup log.
 - **Check whole library** works out every scene: how many are in place, to move, with problems,
   skipped (not organized). **Move N scenes where they belong** moves them all (with progress).
 - After every move: **↶ Undo** in the note. **History** lists every run (auto-rename, moved,
@@ -247,6 +250,8 @@ Find and set studio logos. Same layout and Modify as Performers › Coverart, wi
 Find and set tag images (GIFs by default) from the web. Same layout as Studios › Coverart, except:
 - Sidebar: quick views No image (default), Recently added, Most scenes, Has image, All tags;
   scenes, favorites and parent / sub-tags filters; sort Name, Added, Scenes, O's, Plays.
+- **Modify** shows the tag's scene count and aliases, then its parent tags, sub-tags and
+  description; the tag's name opens its Stash page in a new window.
 - **Modify** uses web search only (no stash-boxes): it searches SearXNG for "<name> <Search
   Words>" as soon as it opens. The Web section's search box shows exactly what was searched;
   edit it and press Search to try other words. A **GIF only** box (ticked by default) keeps just
@@ -254,7 +259,8 @@ Find and set tag images (GIFs by default) from the web. Same layout as Studios �
   on the other Coverart pages.
 - Animated GIFs (cards, Modify, and the Tags › Review thumbnails) show their first frame and
   play while the mouse is over them (each picture is downloaded once; the first frame is drawn
-  at most 640px). Stash's own Tags pages are not changed.
+  at most 640px). Web results show the search engine's small preview where there is one, and
+  download the full GIF only while the mouse is over it. Stash's own Tags pages are not changed.
 - Replaced images are kept in `coverart/tags/<id>/` for Undo and Previously used.
 
 ### Studios › Review
