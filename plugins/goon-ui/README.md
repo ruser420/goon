@@ -90,7 +90,8 @@ Below it a tiny SFW switch.
 
 ### Cards
 
-Mostly picture, with an ⓘ that opens the rest (tap on phones).
+Mostly picture, with an ⓘ that opens the rest (tap on phones). The stars in an ⓘ rate the scene, performer
+or studio (click the same star again to clear; a performer with category ratings follows those).
 
 - **Scene**: title + ⓘ (with Queue and Query), performers, duration; the badge on the picture shows plays (▶) left of the O count. ⋮ on hover (desktop): 5 stars and Add to Queue.
 - **Performer**: name + ⓘ, scene count · age. ⓘ: plays, O's, ethnicity, country, height,
@@ -164,7 +165,7 @@ scenes show on one page, no paging.
 **Play now** plays the queue in the order shown, **Shuffle** in a random order; clicking a card
 plays from that scene on. Both carry on into the recommended scenes. The player fills the
 screen: **← / →** 10 seconds, click or **Space** pauses, **↑** next scene, **↓** previous,
-**Esc** back to the Queue page. A scene counts as played after 30 seconds of watching.
+**Esc** back to the Queue page. A scene counts as played after 30 seconds of watching. Card previews stop while the player is open.
 On a phone or tablet: tap the left / right third for 10 seconds back / ahead, the middle to
 pause; swipe left for the next scene, right for the previous one, up or down to close.
 

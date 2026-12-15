@@ -136,6 +136,16 @@
     };
     // Phones and tablets: swipe left next scene, swipe right previous, swipe up or down closes;
     // a tap on the left / right third 10 s back / ahead, in the middle pauses. Skim: any touch stops it.
+    // A finished video must let go of its stream, or after a few scenes the browser has no free
+    // connections left and the next scene never loads (it looked frozen).
+    const setVid = (el) => {
+      const old = vid.current;
+      if (old && old !== el) {
+        try { old.pause(); old.removeAttribute("src"); old.load(); } catch (e) { /* already gone */ }
+      }
+      vid.current = el;
+    };
+    React.useEffect(() => () => setVid(null), []);
     const touch = React.useRef(null);
     const onTouchStart = (e) => { const t = e.touches[0]; touch.current = { x: t.clientX, y: t.clientY, at: Date.now() }; };
     const onTouchEnd = (e) => {
@@ -159,7 +169,7 @@
     const touchUI = window.matchMedia("(pointer: coarse)").matches;
     const f = (s.files || [])[0] || {};
     return api.ReactDOM.createPortal(h("div", { className: "gu-qp", ref: box, onTouchStart, onTouchEnd },
-      src ? h("video", { key: s.id, ref: vid, src, autoPlay: true, playsInline: true, className: "gu-qp-video",
+      src ? h("video", { key: s.id, ref: setVid, src, autoPlay: true, playsInline: true, className: "gu-qp-video",
         onClick: () => { if (skim) { setSkim(false); return; } const v = vid.current; if (v) v.paused ? v.play() : v.pause(); },
         onLoadedMetadata: onMeta,
         onPlay: () => setPaused(false), onPause: () => setPaused(true),
@@ -290,8 +300,8 @@
           h("span", null, "Hide recommended"))),
       !scenes ? h("div", { className: "gu-muted gu-queue-empty" }, "Loading the queue…")
         : h("div", { className: "gu-home-grid" },
-          queued.map((s) => h("div", dragProps(s), h(G.cards.Mini, { scene: s, counts: true, autoPreview: true, onPick: pick, onRemove: remove, removeTitle: "Take off the Queue" }))),
-          recs.map((s, i) => h(G.cards.Mini, { key: "r" + s.id, scene: s, counts: true, autoPreview: true, onPick: pick, className: "gu-queue-rec" + (i === 0 && queued.length ? " gu-home-first" : "") }))),
+          queued.map((s) => h("div", dragProps(s), h(G.cards.Mini, { scene: s, counts: true, autoPreview: !play, onPick: pick, onRemove: remove, removeTitle: "Take off the Queue" }))),
+          recs.map((s, i) => h(G.cards.Mini, { key: "r" + s.id, scene: s, counts: true, autoPreview: !play, onPick: pick, className: "gu-queue-rec" + (i === 0 && queued.length ? " gu-home-first" : "") }))),
       scenes && !queued.length ? h("div", { className: "gu-muted gu-queue-empty" }, "Nothing queued yet - add scenes with Queue on the player page or the ⋮ menu on a scene card.") : null,
       play ? h(Player, { list: play.list, start: play.start, queued: play.queued, skim: play.skim, onClose: close }) : null);
   }
