@@ -36,6 +36,17 @@
     return h("span", { className: "gu-linklist" }, shown.map((x, i) => h(React.Fragment, { key: x.id },
       i ? ", " : null, h(Link, { href: base + x.id }, x.name))), items.length > shown.length ? ` +${items.length - shown.length}` : null);
   };
+  // Stars in an info pop-up: click to rate (click the same star again to clear).
+  function RateStars(props) {
+    const [v, setV] = React.useState(props.value || null);
+    React.useEffect(() => { setV(props.value || null); }, [props.id, props.value]);
+    const change = props.locked ? null : (r) => {
+      const old = v; setV(r);
+      G.rate(props.kind, props.id, r).catch((e) => { setV(old); G.alertLine(e.message); });
+    };
+    return h("span", { className: "gu-rate-inline" }, h(Stars, { value: v, size: 15, onChange: change, title: props.locked ? props.lockedTitle : "Click a star to rate" }),
+      v ? null : h("span", { className: "gu-muted" }, " Not rated"));
+  }
   const genderName = { FEMALE: "Female", MALE: "Male", TRANSGENDER_FEMALE: "Trans female", TRANSGENDER_MALE: "Trans male", INTERSEX: "Intersex", NON_BINARY: "Non-binary" };
 
   // ------------------------------------------------------------------- scene --
@@ -46,7 +57,7 @@
       ["Performers", links(s.performers, "/performers/")],
       ["Date", G.fmt.date(s.date)],
       ["Studio", s.studio ? h(Link, { href: "/studios/" + s.studio.id }, s.studio.name) : null],
-      ["Rating", s.rating100 ? h(Stars, { value: s.rating100, size: 13 }) : "Not rated"],
+      ["Rating", h(RateStars, { kind: "scene", id: s.id, value: s.rating100 })],
       ["Tags", links(s.tags, "/tags/", 20)],
       ["Organized", s.organized ? "Yes" : "No"],
       ["Length", file.duration ? G.fmt.duration(file.duration) : null],
@@ -96,7 +107,8 @@
         ["Height", p.height_cm ? `${p.height_cm} cm · ${G.fmt.cmToFtIn(p.height_cm)}` : null],
         ["Measurements", p.measurements],
         ["Birthday", p.birthdate ? `${G.fmt.date(p.birthdate)} (${G.fmt.age(p.birthdate)})` : null],
-        ["Rating", p.rating100 ? h(Stars, { value: p.rating100, size: 13 }) : "Not rated"],
+        ["Rating", h(RateStars, { kind: "performer", id: p.id, value: p.rating100,
+          locked: !!(G.ratings && G.ratings.compute(G.ratings.read(p.custom_fields)).any), lockedTitle: "Follows the 8 ratings (open the performer's Ratings to change)" })],
       ] }),
       G.ratings ? h(G.ratings.Summary, { custom: p.custom_fields }) : null,
       h("div", { className: "gu-info-actions" }, h(G.ui.QueryButton, { kind: "performer", text: p.name, options: true })));
@@ -152,7 +164,7 @@
     const ps = d.findPerformers || { performers: [], count: 0 };
     return h(React.Fragment, null,
       h(Facts, { rows: [
-        ["Rating", s.rating100 ? h(Stars, { value: s.rating100, size: 13 }) : "Not rated"],
+        ["Rating", h(RateStars, { kind: "studio", id: s.id, value: s.rating100 })],
         ["Performers", ps.count ? h("span", null, links(ps.performers, "/performers/", 15), ps.count > ps.performers.length ? ` (${ps.count} in all)` : null) : null],
         ["Parent", s.parent_studio ? h(Link, { href: "/studios/" + s.parent_studio.id }, s.parent_studio.name) : null],
         ["Sub-studios", links(s.child_studios, "/studios/")],
