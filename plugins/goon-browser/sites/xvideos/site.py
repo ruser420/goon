@@ -88,7 +88,9 @@ def _video_url(eid):
 
 
 def _parse_listing(page):
-    starts = [m.start() for m in re.finditer(r'<div id="video_[a-z0-9]+"[^>]*class="[^"]*thumb-block', page)]
+    # a result block: <div ... thumb-block ...> with id="video_.." / data-eid in ANY order
+    # (Top Rated pages put class before id - the old pattern found nothing there)
+    starts = [m.start() for m in re.finditer(r'<div\b(?=[^>]*\bthumb-block\b)(?=[^>]*(?:id="video_|data-eid=))[^>]*>', page)]
     results = []
     for i, pos in enumerate(starts):
         card = page[pos:starts[i + 1] if i + 1 < len(starts) else pos + 5000]
@@ -122,6 +124,20 @@ def _parse_listing(page):
     return results
 
 
+def _title_links(page):
+    """Last resort when no thumb blocks are found: every /video.<id>/ title link on the page."""
+    out, seen = [], set()
+    for m in re.finditer(r'<a href="(/video\.([a-z0-9]+)/[^"]*)"[^>]*title="([^"]+)"', page):
+        if m.group(2) in seen:
+            continue
+        seen.add(m.group(2))
+        out.append({"url": BASE + html.unescape(m.group(1)), "key": f"/video.{m.group(2)}",
+                    "title": _text(m.group(3)), "thumbnail": None, "duration": None,
+                    "duration_text": None, "rating": None, "views": None, "quality": None,
+                    "uploader": None, "extra": {}})
+    return out
+
+
 # ----------------------------------------------------------------- search --
 
 TYPEF = {"gay": "gay", "trans": "shemale"}   # straight = no typef
@@ -140,7 +156,9 @@ def search(session, keywords, performers, tags, sort, page, log, orientation="")
         params["p"] = page - 1          # xvideos pages start at 0
     r = session.get(BASE + "/", params=params, timeout=30)
     page_html = r.text
-    results = _parse_listing(page_html)
+    results = _parse_listing(page_html) or _title_links(page_html)
+    if not results and log:
+        log.warning(f"xvideos: no result blocks found on {r.url} ({len(page_html)} chars) - the page layout may have changed")
     # next page exists if the pagination links to p=<this page's index + 1>
     has_more = bool(re.search(r'[?&;]p=%d\b' % page, page_html))
     notes = []
