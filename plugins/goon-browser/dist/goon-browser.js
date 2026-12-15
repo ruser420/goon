@@ -117,12 +117,15 @@
   // and .list (all entries), used by the Merge box.
   const toInfo = (kind, x) => kind === "performer"
     ? { id: x.id, name: x.name, aliases: x.alias_list || [], desc: x.details || "", scenes: x.scene_count || 0 }
-    : { id: x.id, name: x.name, aliases: x.aliases || [], desc: x.description || "", scenes: x.scene_count || 0 };
+    : { id: x.id, name: x.name, aliases: x.aliases || [], desc: x.description || x.details || "", scenes: x.scene_count || 0 };
 
   async function loadIndex(kind) {
     const list = kind === "performer"
       ? (await gql("{ findPerformers(filter: { per_page: -1 }) { performers { id name alias_list details scene_count } } }"))
         .findPerformers.performers.map((x) => toInfo(kind, x))
+      : kind === "studio"
+      ? (await gql("{ findStudios(filter: { per_page: -1 }) { studios { id name aliases details scene_count } } }"))
+        .findStudios.studios.map((x) => toInfo(kind, x))
       : (await gql("{ findTags(filter: { per_page: -1 }) { tags { id name aliases description scene_count } } }"))
         .findTags.tags.map((x) => toInfo(kind, x));
     const m = new Map();
@@ -452,6 +455,9 @@
 
   // Create a tag / performer in Stash -> its name
   async function createInStash(kind, name) {
+    if (kind === "studio") {
+      return (await gql("mutation($n: String!) { studioCreate(input: { name: $n }) { name } }", { n: name })).studioCreate.name;
+    }
     if (kind === "performer") {
       return (await gql("mutation($n: String!) { performerCreate(input: { name: $n }) { name } }", { n: name })).performerCreate.name;
     }
@@ -761,7 +767,7 @@
   // A dropdown: categories first (click to open), then the lines inside them.
   //   pick mode: click a line -> onPick(item)
   //   edit mode: tickbox per line + click the text -> onPick(item) (jump to it); footer = onDelete
-  function QueryDropdown({ parsed, label, edit, checked, setChecked, onPick, onDelete, onOpen, disabled }) {
+  function QueryDropdown({ parsed, label, edit, checked, setChecked, onPick, onDelete, onRemoveItem, onOpen, disabled }) {
     const [open, setOpen] = useState(false);
     const [openCats, setOpenCats] = useState({});
     const [filter, setFilter] = useState("");
@@ -820,7 +826,10 @@
                       onChange: (e) => setChecked({ ...checked, [it.line]: e.target.checked }) }) : null,
                     h("button", { type: "button", className: "sb-qdd-pick", title: edit ? `line ${it.line + 1}` : "Put in the search box",
                       onClick: () => { onPick(it); if (!edit) setOpen(false); } },
-                      h("div", null, it.text || "(empty)")))) : null);
+                      h("div", null, it.text || "(empty)")),
+                    !edit && onRemoveItem ? h("button", { type: "button", className: "sb-qdd-x",
+                      title: it.id ? `Take ${it.id} off this line (the line goes when nothing is left)` : "Delete this line",
+                      onClick: () => onRemoveItem(it) }, "\u00d7") : null)) : null);
               }) : null);
           }).concat(parsed.cats.some((c) => c.subs.some((sb) => sb.items.some(match))) ? [] : [h("div", { key: "none", className: "sb-hint p-2" }, "No matches.")])
             : h("div", { className: "sb-hint p-2" }, "query_me.txt has no search lines yet.")),
@@ -832,72 +841,6 @@
         : null);
   }
 
-  // The query_me.txt editor (shown in the main area, like the rules editor)
-  function QueryEditor({ initial, onSaved, onClose, onError }) {
-    const [text, setText] = useState(initial.text);
-    const [stamp, setStamp] = useState(initial.stamp);
-    const [checked, setChecked] = useState({});
-    const [busy, setBusy] = useState(false);
-    const [conflict, setConflict] = useState(false);
-    const taRef = useRef(null);
-    const parsed = React.useMemo(() => parseQuery(text), [text]);
-
-    function jump(it) {
-      const ta = taRef.current;
-      if (!ta) return;
-      const lines = text.split("\n");
-      let start = 0;
-      for (let i = 0; i < it.line; i++) start += lines[i].length + 1;
-      const end = start + lines[it.line].length;
-      ta.focus();
-      ta.setSelectionRange(end, end);   // cursor at the end of that line
-      const lh = parseFloat(window.getComputedStyle(ta).lineHeight) || 20;
-      ta.scrollTop = Math.max(0, it.line * lh - ta.clientHeight / 2);
-      ta.scrollLeft = 0;
-    }
-
-    function deleteTicked() {
-      const drop = new Set(Object.keys(checked).filter((k) => checked[k]).map(Number));
-      setText(text.split("\n").filter((_, i) => !drop.has(i)).join("\n"));
-      setChecked({});
-    }
-
-    async function save() {
-      setBusy(true);
-      try {
-        const r = await op({ mode: "query_me_save", text, stamp });
-        onSaved(r);
-      } catch (e) {
-        if (/changed since you opened it/.test(e.message)) setConflict(true);
-        onError("Could not save query_me.txt: " + e.message);
-      }
-      setBusy(false);
-    }
-
-    async function reload() {
-      try {
-        const r = await op({ mode: "query_me" });
-        setText(r.text); setStamp(r.stamp); setChecked({}); setConflict(false);
-        onError(null);
-      } catch (e) { onError("Could not read query_me.txt: " + e.message); }
-    }
-
-    const nLines = parsed.count;
-    return h("div", { className: "sb-editor" },
-      h("h5", null, `Query list - ${nLines} search${nLines === 1 ? "" : "es"}`),
-      h("small", { className: "sb-hint" },
-        `${initial.path}. One search per line: TYPE | SEARCH TEXT (anything after a second | on older lines is ignored). ` +
-        "# lines (notes) are kept as they are. Deleting ticked lines only changes the text below - " +
-        "nothing is written until you press Save (the previous version is kept as query_me.txt.bak)."),
-      h("div", { className: "sb-row mt-2 sb-qe-top" },
-        h(QueryDropdown, { parsed, label: "Go to a line", edit: true, checked, setChecked, onPick: jump, onDelete: deleteTicked })),
-      h("textarea", { ref: taRef, className: "form-control sb-editor-text sb-qe-text", rows: 18, value: text, spellCheck: false,
-        wrap: "off", onChange: (e) => { setText(e.target.value); setChecked({}); } }),
-      h("div", { className: "sb-row mt-2" },
-        h("button", { type: "button", className: "btn btn-primary btn-sm", disabled: busy || conflict, onClick: save }, busy ? "Saving..." : "Save"),
-        conflict ? h("button", { type: "button", className: "btn btn-warning btn-sm", onClick: reload }, "Reload (drops your changes)") : null,
-        h("button", { type: "button", className: "btn btn-secondary btn-sm", onClick: onClose }, "Cancel")));
-  }
 
   // ------------------------------------------------------------ options --
 
@@ -1053,6 +996,17 @@
   // ------------------------------------------------------------- page --
 
   function SiteBrowserPage() {
+    // browser tab title "Stash - Browser" while this page is open (Stash may set its own: put ours back)
+    useEffect(() => {
+      const want = "Stash - Browser";
+      const before = document.title;
+      const fix = () => { if (document.title !== want) document.title = want; };
+      fix();
+      const el = document.querySelector("title");
+      const mo = el ? new MutationObserver(fix) : null;
+      if (mo) mo.observe(el, { childList: true, characterData: true, subtree: true });
+      return () => { if (mo) mo.disconnect(); if (document.title === want) document.title = before; };
+    }, []);
     // The sidebar starts from "Set as default" (options.searchDefaults), else empty.
     const [sites, setSites] = useState([]);
     const [options, setOptions] = useState({ detailsConcurrency: 4, sites: [], orientationTags: {} });   // all settings
@@ -1072,6 +1026,8 @@
     const [everyOrient, setEveryOrient] = useState({});
     const [everyTags, setEveryTags] = useState([]);
     const [everyPerf, setEveryPerf] = useState([]);
+    const [everyStudio, setEveryStudio] = useState("");   // one studio for every download
+    const [studioIndex, setStudioIndex] = useState(null);
     const [guOrient, setGuOrient] = useState(null);   // Goon UI's orientation presets (names)
     const [pasteUrl, setPasteUrl] = useState("");
     const [cards, setCards] = useState([]);
@@ -1084,7 +1040,6 @@
     const [rules, setRules] = useState(parseRules(null));
     const [editor, setEditor] = useState(null);   // null = closed, else the text being edited
     const [query, setQuery] = useState({ text: "", stamp: "", path: "", exists: false });   // query_me.txt
-    const [qEditor, setQEditor] = useState(null);
     const [picked, setPicked] = useState(null);       // the query-list line being searched     // null = closed, else what the editor opened with
     const queryParsed = React.useMemo(() => parseQuery(query.text), [query.text]);
     const queriedPerformers = React.useMemo(() => {
@@ -1108,6 +1063,7 @@
     const refreshIndex = useCallback(() => {
       loadIndex("tag").then(setTagIndex).catch((e) => setError("Could not load your Stash tags: " + e.message));
       loadIndex("performer").then(setPerfIndex).catch((e) => setError("Could not load your Stash performers: " + e.message));
+      loadIndex("studio").then(setStudioIndex).catch((e) => setError("Could not load your Stash studios: " + e.message));
     }, []);
 
     const generation = useRef(0);
@@ -1177,12 +1133,22 @@
       setTagMode(d.tagMode === "-" ? "-" : "+"); setPerfMode(d.perfMode === "-" ? "-" : "+");
       const ev = d.every || {};
       setEveryOrient(ev.orient && typeof ev.orient === "object" ? ev.orient : {});
-      setEveryTags(list(ev.tags)); setEveryPerf(list(ev.performers));
+      setEveryTags(list(ev.tags)); setEveryPerf(list(ev.performers)); setEveryStudio(String(ev.studio || ""));
+      autoSearch.current = true;
     }, [optionsLoaded, sites]);
+
+    // on opening: run the default search once - with no keywords that is the site's own
+    // homepage list (videos that change daily), for sites that have one
+    const autoSearch = useRef(false);
+    useEffect(() => {
+      if (!autoSearch.current || !siteInfo) return;
+      autoSearch.current = false;
+      doSearch(1);
+    }, [site, siteInfo]);
 
     async function saveDefaults() {
       const d = { site, keywords, sort, minLen, maxLen, incTags, excTags, incPerf, excPerf, tagMode, perfMode,
-        every: { orient: everyOrient, tags: everyTags, performers: everyPerf } };
+        every: { orient: everyOrient, tags: everyTags, performers: everyPerf, studio: everyStudio } };
       try {
         setOptions(await op({ mode: "options_save", values: JSON.stringify({ searchDefaults: d }) }));
         setMessage("Saved as the default: the Browser now opens with these search and download settings.");
@@ -1213,12 +1179,23 @@
 
     const loadQuery = useCallback(() => op({ mode: "query_me" }).then((r) => { setQuery(r); return r; }), []);
 
-    async function openQueryEditor() {
+    // × on a line in the pull-down: take off the identifier it's listed under (whole line if none)
+    async function removeQueryItem(it) {
       try {
-        const r = await loadQuery();
-        setEditor(null);
-        setQEditor(r);
-      } catch (e) { setError("Could not read query_me.txt: " + e.message); }
+        setQuery(await op({ mode: "query_me_remove", type: it.type, text: it.text, id: String(it.id || 0) }));
+        setMessage(it.id ? `Took ${it.id} off "${it.text}" in the query list.` : `Removed "${it.text}" from the query list.`);
+        if (picked && picked.line === it.line) setPicked(null);
+      } catch (e) { setError("Could not remove it: " + e.message); }
+    }
+
+    // "Add search to query list": the Keywords box as "browser | keywords"
+    async function addSearchToQuery() {
+      const text = keywords.trim();
+      if (!text) return;
+      try {
+        setQuery(await op({ mode: "query_me_set", type: "browser", text, on: "true" }));
+        setMessage(`Added "browser | ${text}" to the query list.`);
+      } catch (e) { setError("Could not add it to the query list: " + e.message); }
     }
 
     // a line picked under the Search button -> its search text goes into the search box
@@ -1228,7 +1205,6 @@
     }
 
     async function openEditor() {
-      setQEditor(null);
       try {
         const r = await op({ mode: "tag_rules" });
         setRules(parseRules(r));
@@ -1381,11 +1357,32 @@
         if (errs.length) setError(errs.join(" \u00b7 "));
         else if (!fresh.length && p === 1) setMessage("No results.");
         enqueue(fresh);
+        return { added: fresh.length, shown: fresh.filter(fitsRef.current).length,
+          more: Object.values(siteMore.current).some(Boolean) };
       } catch (e) {
         setError(e.message);
+        return null;
       } finally {
         setBusy(false);
       }
+    }
+
+    // Load more: if a whole page is hidden by the length / without filters, keep going
+    // (up to 5 pages) so the button never looks like it did nothing
+    async function loadMore() {
+      let p = page, hidden = 0;
+      for (let i = 0; i < 5; i++) {
+        p += 1;
+        const r = await doSearch(p);
+        if (!r) return;
+        hidden += r.added - r.shown;
+        if (r.shown || !r.more) {
+          if (!r.shown) setMessage(`No more results that fit your filters (${hidden} hidden by them).`);
+          return;
+        }
+        await new Promise((res) => setTimeout(res, 0));   // let the new cards render first
+      }
+      setMessage(`5 more pages were all hidden by your filters (${hidden} results) - widen them or press Load more again.`);
     }
 
     // --- pasted URL ---
@@ -1430,6 +1427,7 @@
         tags: tagList,
         description: card.description.trim() || null,
         date: card.date || null,
+        studio: everyStudio || null,
       };
       updateCard(card.url, { jobStatus: "READY", jobProgress: 0, jobError: null, selected: false });
       try {
@@ -1539,7 +1537,10 @@
           h("div", { className: "mt-2" },
             h(QueryDropdown, { parsed: queryParsed, label: `Search from query list (${queryParsed.count})`,
               onOpen: () => loadQuery().catch((e) => setError("Could not read query_me.txt: " + e.message)),
-              onPick: pickQuery }),
+              onPick: pickQuery, onRemoveItem: removeQueryItem }),
+            h("button", { type: "button", className: "btn btn-outline-secondary btn-sm w-100 mt-2", disabled: !keywords.trim(),
+              title: "Add the Keywords box to query_me.txt as \"browser | keywords\"",
+              onClick: addSearchToQuery }, "Add search to query list"),
             picked ? h("div", { className: "sb-picked" },
               h("div", { className: "sb-picked-text", title: `${picked.type} | ${picked.text}` },
                 h("small", null, picked.type + " " + picked.id), " ", picked.text),
@@ -1578,6 +1579,15 @@
               try { const m = await createInStash("performer", n); refreshIndex(); if (!hasName(everyPerf, m)) setEveryPerf(everyPerf.concat([m])); }
               catch (e) { setError("Could not create the performer: " + e.message); }
             }, newLabel: "Add new performer to Stash" }),
+          h("label", { className: "sb-label" }, "Studio"),
+          h(PickChips, { items: everyStudio ? [{ name: everyStudio, mode: "" }] : [], onRemove: () => setEveryStudio("") }),
+          h(NamePicker, { index: studioIndex, placeholder: everyStudio ? "change the studio" : "set a studio for every download",
+            have: everyStudio ? [everyStudio] : [],
+            onPick: (n) => setEveryStudio(n),
+            onNew: async (n) => {
+              try { const m = await createInStash("studio", n); refreshIndex(); setEveryStudio(m); }
+              catch (e) { setError("Could not create the studio: " + e.message); }
+            }, newLabel: "Add new studio to Stash" }),
 
           h("hr", null),
           h("label", { className: "sb-label" }, "Paste a video URL"),
@@ -1592,10 +1602,8 @@
             h("button", { type: "button", className: "btn btn-secondary btn-sm", onClick: () => setCards((cs) => cs.map((c) => ({ ...c, selected: fits(c) }))) }, "Select all"),
             h("button", { type: "button", className: "btn btn-secondary btn-sm", onClick: () => setCards((cs) => cs.map((c) => ({ ...c, selected: false }))) }, "Select none"))
             : null,
-          h("button", { type: "button", className: "btn btn-secondary btn-sm w-100 mt-2", onClick: openQueryEditor },
-            `Edit query list (${queryParsed.count})`),
           h("button", { type: "button", className: "btn btn-secondary btn-sm w-100 mt-2", onClick: openEditor },
-            `Tag & performer rules (${rules.skip.size + rules.pskip.size} skipped)`),
+            `Edit Skipped (${rules.skip.size + rules.pskip.size})`),
           h("button", { type: "button", className: "btn btn-outline-warning btn-sm w-100 mt-2", onClick: cleanup }, "Clean up downloads"),
           h("small", { className: "sb-hint" }, "Removes leftover partial downloads, and finished videos in the download folder that aren't in Stash (older than 1 hour)."),
           h("div", { className: "sb-cog-row" },
@@ -1609,13 +1617,10 @@
         ),
 
         h("div", { className: "sb-main" },
-          qEditor ? h(QueryEditor, { key: qEditor.stamp, initial: qEditor,
-            onSaved: (r) => { setQuery(r); setQEditor(null); setError(null); setMessage("query_me.txt saved."); },
-            onClose: () => setQEditor(null), onError: setError }) : null,
           editor !== null ? h("div", { className: "sb-editor" },
-            h("h5", null, "Tag & performer rules - every site"),
+            h("h5", null, "Skipped tags and performers - every site"),
             h("small", { className: "sb-hint" },
-              "[skip] / [skip performers]: one name per line, never used. Any capitalization; # lines are notes. " +
+              "[skip tags] / [skip performers]: one name per line, never used. Any capitalization; # lines are notes. " +
               "Saving keeps the previous version as tag_rules.txt.bak."),
             h("textarea", { className: "form-control sb-editor-text", rows: 18, value: editor, spellCheck: false,
               onChange: (e) => setEditor(e.target.value) }),
@@ -1651,7 +1656,7 @@
           h("div", { className: "sb-grid" },
             visible.map((c) => h(Card, { key: c.url, card: c, queriedPerformers, onQuery: setQueried, onChange: updateCard, onDownload: download, onSimilar: doSimilar,
               rules, tagIndex, perfIndex, onOpenPanel: (url, kind) => setPanel({ url, kind }) }))),
-          hasMore ? h("button", { type: "button", className: "btn btn-secondary w-100 my-3", disabled: busy, onClick: () => doSearch(page + 1) },
+          hasMore ? h("button", { type: "button", className: "btn btn-secondary w-100 my-3", disabled: busy, onClick: loadMore },
             busy ? "Loading..." : "Load more") : null
         )
       ));

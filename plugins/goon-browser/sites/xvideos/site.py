@@ -149,6 +149,22 @@ def search(session, keywords, performers, tags, sort, page, log, orientation="")
     return {"results": results, "has_more": has_more, "notes": notes}
 
 
+# ------------------------------------------------------------------- home --
+
+HOME_PATH = {"gay": "/gay", "trans": "/trans"}
+
+
+def home(session, page, log, orientation=""):
+    """xvideos' front page (changes daily); more pages are /new/<n> (/gay/<n>, /trans/<n>)."""
+    root = HOME_PATH.get(orientation, "")
+    url = BASE + (root or "/") if page <= 1 else f"{BASE}{root or ''}/new/{page - 1}" if not root else f"{BASE}{root}/{page - 1}"
+    page_html = session.get(url, timeout=30).text
+    results = _parse_listing(page_html)
+    nxt = f"/new/{page}" if not root else f"{root}/{page}"
+    return {"results": results, "has_more": bool(results) and nxt in page_html,
+            "notes": ["xvideos front page (type keywords to search)."] if page <= 1 else []}
+
+
 # ---------------------------------------------------------------- similar --
 
 def similar(session, url, log):
@@ -207,6 +223,11 @@ def details(session, url, log):
             break
 
     title = html.unescape(video.get("name") or "").strip() or None
+    if not video and not title:
+        # no video on the page the SERVER got: removed, or not shown in the server's country
+        # (xvideos answers by the IP that asks - a VPN in your own browser doesn't change it)
+        raise RuntimeError(f"xvideos showed no video at this address to your Stash server (HTTP {r.status_code}) - "
+                           "it may be removed, or only shown in some countries")
 
     performers = []
     for raw in re.findall(r'<li class="model">\s*<a[^>]*>.*?<span class="name">(.*?)</span>', page, re.S):

@@ -95,6 +95,13 @@ class Stash:
             found = self.q(q, {"v": name})
             cands = found["a"]["performers"] + found["b"]["performers"]
             alias_field, create = "alias_list", "mutation($n:String!){ performerCreate(input:{name:$n}){id} }"
+        elif kind == "studio":
+            q = """query($v:String!){
+                a:findStudios(studio_filter:{name:{value:$v,modifier:EQUALS}}, filter:{per_page:-1}){studios{id name aliases}}
+                b:findStudios(studio_filter:{aliases:{value:$v,modifier:INCLUDES}}, filter:{per_page:-1}){studios{id name aliases}} }"""
+            found = self.q(q, {"v": name})
+            cands = found["a"]["studios"] + found["b"]["studios"]
+            alias_field, create = "aliases", "mutation($n:String!){ studioCreate(input:{name:$n}){id} }"
         else:
             q = """query($v:String!){
                 a:findTags(tag_filter:{name:{value:$v,modifier:EQUALS}}, filter:{per_page:-1}){tags{id name aliases}}
@@ -115,7 +122,7 @@ class Stash:
                 return self._find_or_create(kind, m.group(1))
             raise
         log.info(f"Created {kind}: {name}")
-        key = "performerCreate" if kind == "performer" else "tagCreate"
+        key = {"performer": "performerCreate", "studio": "studioCreate"}.get(kind, "tagCreate")
         return created[key]["id"]
 
     def performer_id(self, name):
@@ -123,6 +130,9 @@ class Stash:
 
     def tag_id(self, name):
         return self._find_or_create("tag", name)
+
+    def studio_id(self, name):
+        return self._find_or_create("studio", name)
 
     # Your saved scan defaults (Settings > Tasks > Scan); used if Stash can't be asked.
     SCAN_FALLBACK = {"scanGenerateCovers": True, "scanGeneratePreviews": True,
@@ -395,6 +405,10 @@ def finish(stash, path, url, meta, mark_organized=True, rename=False):
         fields["performer_ids"] = ids(meta["performers"], stash.performer_id, "performer")
     if meta.get("tags"):
         fields["tag_ids"] = ids(meta["tags"], stash.tag_id, "tag")
+    if meta.get("studio"):
+        sid = ids([meta["studio"]], stash.studio_id, "studio")
+        if sid:
+            fields["studio_id"] = sid[0]
     if mark_organized:
         fields["organized"] = True
     stash.update_scene(scene_id, fields)

@@ -45,6 +45,8 @@ site.py contract
                 (e.g. "/video-AbC123"); used to spot videos already in Stash.
         Optional keyword `orientation` ("straight" | "gay" | "trans") - passed only when
         INFO["orientations"] lists it (the page's Gay / Trans boxes; xvideos' sections).
+    def home(session, page, log[, orientation]) -> dict   (optional: an empty search / opening
+        the Browser shows the site's homepage list; same answer as search)
     def similar(session, url, log) -> dict      (optional: the card's Similar button)
         returns {"results": [RESULT, ...], ...} - the videos the site lists as related.
     def details(session, url, log) -> dict
@@ -435,17 +437,23 @@ TAG_RULES_FILE = os.path.join(DATA_DIR, "tag_rules.txt")
 # rule kinds -> section headers in DATA_DIR/tag_rules.txt
 # (Renames are done in Stash now: Merge adds the site name as an alias of your tag/performer.)
 RULE_SECTIONS = {
-    "skip": "[skip]",                      # tags never used
+    "skip": "[skip tags]",                 # tags never used (was "[skip]" before 1.1.13)
     "pskip": "[skip performers]",          # performer names never used
 }
 _HEADERS = {v: k for k, v in RULE_SECTIONS.items()}
+_HEADERS["[skip]"] = "skip"                # older files: read the same, renamed when shown/written
+
+
+def _new_headers(text):
+    """The old "[skip]" header shows (and is written) as "[skip tags]"."""
+    return re.sub(r"(?im)^[ \t]*\[skip\][ \t]*$", "[skip tags]", text)
 
 
 def load_rules():
     """
     DATA_DIR/tag_rules.txt - one file for every site:
 
-        [skip]                  tags to drop, one per line
+        [skip tags]             tags to drop, one per line (older files: [skip])
         [skip performers]       performer names to drop
 
     Any capitalization. Lines starting with # are notes. Any other [section] is ignored.
@@ -486,7 +494,7 @@ def apply_performer_rules(performers):
 
 TAG_RULES_TEMPLATE = """# Skip lists for ALL sites. Any capitalization. Lines starting with # are notes.
 
-[skip]
+[skip tags]
 
 [skip performers]
 """
@@ -495,7 +503,7 @@ TAG_RULES_TEMPLATE = """# Skip lists for ALL sites. Any capitalization. Lines st
 def tag_rules_text():
     try:
         with open(TAG_RULES_FILE, encoding="utf-8") as f:
-            return f.read()
+            return _new_headers(f.read())
     except OSError:
         return TAG_RULES_TEMPLATE
 
@@ -631,6 +639,9 @@ def _change_query(qtype, text, ident, on):
         ident = low
     elif ident != "all":
         ident = int(ident)
+    if low is None and not ident:
+        # a type without identifiers (e.g. "browser | text" from Goon Browser's Add search button)
+        return _plain_query_line(qtype, text, on)
     if ident is None:
         raise RuntimeError(f"No identifier given for type {qtype}")
     cur = query_text()                    # read fresh right before writing
@@ -660,7 +671,7 @@ def _change_query(qtype, text, ident, on):
                 continue                   # whole line goes
             if ident not in had:
                 raise RuntimeError(f'"{text}" is in the query list as ' + " - ".join(str(i) for i in had)
-                                   + f", not {ident} - change it in Edit query list")
+                                   + f", not {ident} - take that one off in the query pull-down")
             ids = [i for i in had if i != ident]
             if not ids:
                 continue                   # last identifier gone -> line removed
@@ -673,6 +684,26 @@ def _change_query(qtype, text, ident, on):
         out.append(f"{qtype} | {text} | {ident}")
     _write_query(cur, out)
     log.info(f"query_me.txt: {'added' if on else 'took off'} {ident} for {qtype} | {text}")
+    return query_text()
+
+
+def _plain_query_line(qtype, text, on):
+    """Add / remove a "TYPE | TEXT" line that has no identifiers (case ignored)."""
+    cur = query_text()
+    lines = cur["text"].split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    same = lambda raw: (lambda p: bool(p) and (p[0], p[1].lower()) == (qtype, text.lower()))(_parse_query_line(raw))
+    if on:
+        if any(same(l) for l in lines):
+            return cur
+        lines.append(f"{qtype} | {text}")
+    else:
+        if not any(same(l) for l in lines):
+            raise RuntimeError("That line isn't in query_me.txt any more")
+        lines = [l for l in lines if not same(l)]
+    _write_query(cur, lines)
+    log.info(f"query_me.txt: {'added' if on else 'removed'} {qtype} | {text}")
     return query_text()
 
 
@@ -733,8 +764,13 @@ def search(site_id, keywords="", performers="", tags="", sort=None, page=1, orie
     kw = {}
     if orientation and orientation in (info.get("orientations") or []):
         kw["orientation"] = orientation      # only sites that say they have sections get it
-    out = mod.search(s, (keywords or "").strip(), split_list(performers), split_list(tags),
-                     sort, int(page or 1), log, **kw)
+    if not (keywords or "").strip() and not split_list(performers) and not split_list(tags) \
+            and hasattr(mod, "home"):
+        # nothing typed: the site's own homepage list (site.py home(), optional)
+        out = mod.home(s, int(page or 1), log, **kw) or {}
+    else:
+        out = mod.search(s, (keywords or "").strip(), split_list(performers), split_list(tags),
+                         sort, int(page or 1), log, **kw)
     out.setdefault("results", [])
     for r in out["results"]:
         r["title"] = fix_caps(r.get("title"))

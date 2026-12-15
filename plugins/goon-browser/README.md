@@ -92,16 +92,20 @@ From the top:
   green **+** = with it (sent to the site's search), red **−** = without it (results are
   hidden once their details show that tag or performer). Names show as chips above the box;
   × removes one.
-- **Length** min / max (minutes).
+- **Length** min / max (minutes). Cards outside it are hidden and don't load details;
+  **Load more** keeps fetching (up to 5 pages) until something fits.
+- Opening the Browser runs the default search. With no keywords (or an empty **Search**) a
+  site shows its own front page list, which changes daily (xvideos, eporner; pornzog: newest).
 - **Search**, then **Set as default**: the Browser opens with everything in the sidebar as it
   is now - site, keywords, sort, tags, performers, length and Every download.
 - Query list (see below).
 - **Every download** - added to every video you download while it's set (on top of each
   card's own tags/performers): the orientation boxes (set up in Settings), **Tags** and
-  **Performers** (pick existing ones, or **Add new ... to Stash**). Chips above each box; ×
+  **Performers** and one **Studio** (pick existing ones, or **Add new ... to Stash**). Chips above each box; ×
   removes. Separate from the search's with/without names. With exactly one orientation box
   ticked, sites that keep sections apart search that section too (xvideos: Gay / Trans).
-- Paste a URL, Select all / none, query list editor, rules, Clean up downloads, and the cog.
+- Paste a URL, Select all / none, **Edit Skipped**, Clean up downloads, and the cog.
+- The browser tab reads "Stash - Browser" while the page is open.
 
 ### Settings (Stash Settings > Goon Browser)
 
@@ -114,11 +118,11 @@ a site needs a login that isn't saved yet.
   When changing, leave the password empty to keep the saved one. The password is
   never shown or sent back to the page. A new login takes effect on the next search.
 
-### Tag & performer rules
+### Edit Skipped
 
-The **Tag & performer rules** sidebar button edits `tag_rules.txt`:
+The **Edit Skipped** sidebar button edits `tag_rules.txt`:
 ```
-[skip]                tags never used, one per line
+[skip tags]           tags never used, one per line (older files' [skip] is read the same)
 [skip performers]     performer names never used
 ```
 Any capitalization; `#` lines are notes. Saving keeps the previous version as `.bak`.
@@ -136,15 +140,13 @@ Query buttons add lines). Lines are `TYPE | SEARCH TEXT | IDENTIFIERS`, e.g.
   Clicking a line puts its search text into Keywords. Re-reads the file each time.
   The picked line then shows under the dropdown with two buttons: **Done - remove** takes the
   identifier you picked it under off that line (the line goes when none is left; previous
-  version kept as `query_me.txt.bak`); **× Keep** just hides it and leaves the line as it is.
+  version kept as `query_me.txt.bak`); **× Keep** just hides it and leaves the line as it is. The **×** at the end of a line in the
+  pull-down does the same as Done - remove without searching it.
+- **Add search to query list** (under the pull-down): adds the Keywords box as
+  `browser | keywords` (no identifiers).
 - **Q on a performer chip** (result cards): an on/off toggle for identifier 60. **Q** adds
   `performer | Name | 60` (or adds 60 to the name's line); **Q✓** (green) means the line has
   60 - click to take just 60 off (the line goes when nothing is left).
-- **Edit query list** (above the rules button): whole-file editor. **Go to a line** has the
-  same tree with tick boxes: clicking a line jumps the cursor to it; tick lines (or a whole
-  category) and **Delete ticked** removes them from the text. Nothing is written until
-  **Save** (previous version kept as `query_me.txt.bak`). If the file changed while the
-  editor was open, Save is refused: **Reload**, then redo the edit.
 
 ### What happens when you click Download
 
@@ -174,7 +176,7 @@ Kept outside the plugin folder, so updates and reinstalls never touch it:
 
 ```
 /plugins/data/goon/goon-browser/ private data
-  tag_rules.txt                  skip lists for every site (see Pages > Tag & performer rules)
+  tag_rules.txt                  skip lists for every site (see Pages > Edit Skipped)
   options.json                   all settings (Settings > Goon Browser) and the sidebar default
   <site>/cookies.txt             login cookies, created/refreshed automatically
   <site>/.categories.json        site caches

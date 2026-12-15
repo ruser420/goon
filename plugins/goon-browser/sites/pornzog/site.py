@@ -223,6 +223,20 @@ def search(session, keywords, performers, tags, sort, page, log):
     return {"results": unique, "has_more": has_more, "notes": notes}
 
 
+# ------------------------------------------------------------------- home --
+
+def home(session, page, log):
+    """pornzog's newest videos (its front page list); more with &page=N."""
+    params = {"o": "recent"}
+    if page > 1:
+        params["page"] = page
+    page_html = _get(session, BASE + "/search/", log, params=params).text
+    results = _parse_listing(page_html)
+    pg = re.search(r'<div class="paginator"[^>]*data-page="(\d+)"[^>]*data-max="(\d+)"', page_html)
+    return {"results": results, "has_more": bool(results) and (int(pg.group(1)) < int(pg.group(2)) if pg else False),
+            "notes": ["pornzog newest videos (type keywords to search)."] if page <= 1 else []}
+
+
 # ---------------------------------------------------------------- similar --
 
 def similar(session, url, log):

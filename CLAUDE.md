@@ -100,7 +100,9 @@ The format is described in the repo README ("query_me.txt"). Rules for every plu
   clicking again takes just that number off. The options button (cards and detail pages only)
   ticks any identifier of the type.
 - Lines are only added or removed by a user action (a button), never automatically.
-- TYPEs in use: performer, studio (Cleanup and Goon UI), scene (Cleanup and Goon UI).
+- TYPEs in use: performer, studio (Cleanup and Goon UI), scene (Cleanup and Goon UI), browser
+  (Goon Browser's "Add search to query list": `browser | keywords`, no identifiers - other plugins
+  leave these lines alone; user's choice 2026-12-15).
 
 ### 6b. The "needs review" list: /plugins/data/global/review_me.txt
 

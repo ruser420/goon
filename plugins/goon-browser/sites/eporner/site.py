@@ -274,6 +274,15 @@ def search(session, keywords, performers, tags, sort, page, log):
 
 # ---------------------------------------------------------------- details --
 
+def home(session, page, log):
+    """eporner's front page list; more pages are /<n>/ ."""
+    url = BASE + "/" if page <= 1 else f"{BASE}/{page}/"
+    r = session.get(url, timeout=30)
+    results = _parse_listing(r.text) or _parse_listing(r.text, None)
+    return {"results": results, "has_more": bool(results) and "nmnext" in r.text,
+            "notes": ["eporner front page (type keywords to search)."] if page <= 1 else []}
+
+
 def similar(session, url, log):
     """The "related videos" eporner shows under a video (same cards as a listing)."""
     page = session.get(url, timeout=30).text

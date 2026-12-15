@@ -113,6 +113,9 @@
 .sb-qdd-item input { margin-top: 0.45rem; }
 .sb-qdd-sub { padding-left: 0.9rem; }
 .sb-qdd-sub-btn { font-size: 0.85rem; opacity: 0.9; }
+.sb-qdd-x { background: transparent; border: 0; color: inherit; opacity: .5; padding: 0 .4rem; margin-left: auto; font-size: 1rem; }
+.sb-qdd-x:hover { opacity: 1; color: #dc3545; }
+.sb-qdd-item .sb-qdd-pick { flex: 1; }
 .sb-qdd-pick { flex: 1; background: transparent; border: 0; color: inherit; text-align: left; padding: 0.25rem 0.35rem;
   border-radius: 4px; cursor: pointer; }
 .sb-qdd-pick:hover { background: rgba(13,110,253,0.3); }
