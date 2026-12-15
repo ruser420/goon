@@ -134,8 +134,31 @@
         G.gql("mutation($id: ID!) { sceneAddPlay(id: $id) { count } }", { id: s.id }, { raw: true }).catch((e) => console.warn("[Goon UI] queue play", e));
       }
     };
+    // Phones and tablets: swipe left next scene, swipe right previous, swipe up or down closes;
+    // a tap on the left / right third 10 s back / ahead, in the middle pauses. Skim: any touch stops it.
+    const touch = React.useRef(null);
+    const onTouchStart = (e) => { const t = e.touches[0]; touch.current = { x: t.clientX, y: t.clientY, at: Date.now() }; };
+    const onTouchEnd = (e) => {
+      const t0 = touch.current; touch.current = null;
+      if (!t0) return;
+      e.preventDefault();   // no click after the touch
+      if (skim) { setSkim(false); return; }
+      const t = e.changedTouches[0], dx = t.clientX - t0.x, dy = t.clientY - t0.y;
+      const v = vid.current;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) > 50) {
+        if (Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? i + 1 : i - 1);
+        else props.onClose();
+        return;
+      }
+      if (!v) return;
+      const w = window.innerWidth;
+      if (t.clientX < w / 3) v.currentTime = Math.max(0, v.currentTime - 10);
+      else if (t.clientX > (w * 2) / 3) v.currentTime = Math.min((v.duration || 1e9) - 0.5, v.currentTime + 10);
+      else v.paused ? v.play() : v.pause();
+    };
+    const touchUI = window.matchMedia("(pointer: coarse)").matches;
     const f = (s.files || [])[0] || {};
-    return api.ReactDOM.createPortal(h("div", { className: "gu-qp", ref: box },
+    return api.ReactDOM.createPortal(h("div", { className: "gu-qp", ref: box, onTouchStart, onTouchEnd },
       src ? h("video", { key: s.id, ref: vid, src, autoPlay: true, playsInline: true, className: "gu-qp-video",
         onClick: () => { if (skim) { setSkim(false); return; } const v = vid.current; if (v) v.paused ? v.play() : v.pause(); },
         onLoadedMetadata: onMeta,
@@ -144,7 +167,9 @@
       label || paused ? h("div", { className: "gu-qp-label" },
         h("div", { className: "gu-qp-title" }, s.title || f.basename),
         h("div", { className: "gu-qp-sub" }, `${i + 1} of ${list.length}` + (i >= props.queued ? " · recommended" : "") +
-          (skim ? " · Skim - click or any key to stop" : " · ← → 10 s · click pauses · ↑ next · ↓ back · Esc closes"))) : null,
+          (skim ? (touchUI ? " · Skim - tap to stop" : " · Skim - click or any key to stop")
+            : touchUI ? " · tap left / right 10 s · middle pauses · swipe left next · right back · up / down closes"
+              : " · ← → 10 s · click pauses · ↑ next · ↓ back · Esc closes"))) : null,
       paused ? h("div", { className: "gu-qp-paused" }, G.icon("play", 64)) : null), document.body);
   }
 

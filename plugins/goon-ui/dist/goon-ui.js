@@ -104,6 +104,7 @@
     orientationDefault: "straight",
     orientationTags: { straight: [], gay: [], trans: [] },   // tag ids per orientation (blank = none)
     orientationExclude: { straight: false, gay: false, trans: false },   // also leave out the others' tags
+    tabName: "",   // name in the browser tab instead of "Stash" (blank = Stash)
     orientationViewer: "man",   // Performers list: man = Straight shows women, Gay men
     home: {
       recommended: 6, perPage: 40, sort: "random", direction: "desc",
@@ -156,6 +157,20 @@
     }, 300);
     return options;
   }
+
+  // Browser tab: Stash's "Scenes | Stash" shows the chosen name instead of "Stash".
+  let titleBusy = false, lastName = "Stash";
+  function applyTitle() {
+    if (titleBusy) return;
+    const name = String(options.tabName || "").trim() || "Stash";
+    const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const t = document.title, next = t.replace(new RegExp("(^|\\s)(Stash|" + esc(lastName) + ")$"), "$1" + name);
+    lastName = name;
+    if (next !== t) { titleBusy = true; document.title = next; titleBusy = false; }
+  }
+  optionListeners.push(applyTitle);
+  new MutationObserver(applyTitle).observe(document.head, { subtree: true, childList: true, characterData: true });
+  applyTitle();
 
   function useOptions() {
     const [o, set] = React.useState(options);

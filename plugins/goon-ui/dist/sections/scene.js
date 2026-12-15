@@ -74,6 +74,19 @@
       b.type = "button"; b.className = "vjs-control vjs-button " + cls; b.title = title; b.innerHTML = html;
       return b;
     };
+    // iPhone Safari has no full screen for page elements, only for the video itself:
+    // the full-screen button then opens the video's own full-screen player.
+    bar.addEventListener("click", (e) => {
+      const fs = e.target.closest && e.target.closest(".vjs-fullscreen-control");
+      if (!fs) return;
+      const root = bar.closest(".video-js");
+      const v = root && root.querySelector("video");
+      const canPage = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+      if (!canPage && v && v.webkitEnterFullscreen) {
+        e.preventDefault(); e.stopPropagation();
+        try { v.webkitEnterFullscreen(); } catch (er) { console.warn("[Goon UI] full screen", er); }
+      }
+    }, true);
     const rnd = mk("gu-vjs-random", "Random scene", svg("M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"));
     rnd.addEventListener("click", (e) => { e.stopPropagation(); randomScene(bar.dataset.guScene).catch((er) => G.alertLine(er.message)); });
     const next = bar.querySelector(".vjs-icon-next-item");

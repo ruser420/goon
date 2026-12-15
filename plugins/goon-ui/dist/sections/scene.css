@@ -98,3 +98,15 @@ html.gu-scene-on.gu-scene-hist .scene-tabs > .tab-content { display: none !impor
 .gu-pill-btn { border: 0; color: inherit; cursor: pointer; }
 .gu-pill-btn:hover { background: rgba(95,179,255,.22); }
 .gu-pill-plus { opacity: .6; font-weight: 700; margin-left: .1rem; }
+
+/* Phones: every player control fits the width (no volume - phones use their buttons) */
+@media (max-width: 767.98px) {
+  html.gu-scene-on .scene-player-container .video-js .vjs-control-bar { overflow: hidden; }
+  html.gu-scene-on .scene-player-container .video-js .vjs-control-bar > .vjs-control,
+  html.gu-scene-on .scene-player-container .video-js .vjs-control-bar > .vjs-menu-button { width: 2.1em; min-width: 0; flex: 0 0 auto; padding: 0; }
+  html.gu-scene-on .scene-player-container .video-js .vjs-volume-panel,
+  html.gu-scene-on .scene-player-container .video-js .vjs-time-divider,
+  html.gu-scene-on .scene-player-container .video-js .vjs-duration { display: none !important; }
+  html.gu-scene-on .scene-player-container .video-js .vjs-current-time { display: block; width: auto; padding: 0 .3em; }
+  html.gu-scene-on .scene-player-container .video-js .vjs-control-bar > .vjs-progress-control { flex: 1 1 auto; width: auto; min-width: 2em; }
+}

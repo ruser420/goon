@@ -29,6 +29,7 @@ remembered.
 | General | You are | Which gender the Performers list shows: A man (default) sees women for Straight and men for Gay; a woman the other way round. Trans always shows trans women and trans men |
 | General | Straight / Gay / Trans tags | The tags each orientation shows (any of them). Blank by default |
 | General | Without the other orientations' tags | Per orientation: also leave out scenes with the other orientations' tags (off by default) |
+| General | Name in the browser tab | Shown instead of "Stash" in the tab title (blank = Stash) |
 | General | SFW | Same as the top-bar switch |
 | Home | Recommended | How many recommended scenes start page 1: any number, 0 = none (default 6) |
 | Home | Scenes per page | Includes the recommended ones (default 40) |
@@ -164,6 +165,8 @@ scenes show on one page, no paging.
 plays from that scene on. Both carry on into the recommended scenes. The player fills the
 screen: **← / →** 10 seconds, click or **Space** pauses, **↑** next scene, **↓** previous,
 **Esc** back to the Queue page. A scene counts as played after 30 seconds of watching.
+On a phone or tablet: tap the left / right third for 10 seconds back / ahead, the middle to
+pause; swipe left for the next scene, right for the previous one, up or down to close.
 
 **Skim** (after Shuffle) plays every scene in the order shown, then the recommended ones, in short
 bits: it starts each one 30 s in, plays 2 s, jumps 30 s, and so on until 10 s before the end
