@@ -49,14 +49,14 @@ goes back to it.
 | Studios | Review, Coverart |
 | Tags | Review, Hierarchy, Coverart |
 
-**Review from query list (N)** (Scenes, Performers, Studios and Tags › Review, under
+**Review from query list (N)** (Scenes, Performers, Studios and Tags › Review, and the three
+Coverart pages, under
 **★ Make default**): a pull-down like Goon Browser's query list, showing only the
 `query_me.txt` lines with one identifier - scenes **80**, performers **62**, studios **72**,
 tags **42**; N is how many. Click a name to search for it (the view switches to All). The
 picked name then shows under the button with **Done - remove** (takes that identifier off the
 line - the line goes when nothing is left; a `.bak` is kept) and **× Keep**. The **×** next to
 each name in the list removes it the same way.
-On the Coverart pages the same pull-down sits under the search box as **Query list · 62 / 72 / 42**.
 Tags have a quick **Query** button too (Tags › Review rows and Tags › Coverart cards): it adds
 `tag | NAME | 42` to `query_me.txt`; **Queried ✓** takes the 42 off again.
 
