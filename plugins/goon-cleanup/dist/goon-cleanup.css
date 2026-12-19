@@ -110,3 +110,8 @@ html.cu-settings-on #settings-container > .tab-content { display: none; }
 .cu-qp-x:hover { opacity: 1; color: #f08080; }
 .cu-qp-none, .cu-qp-err { padding: .3rem .35rem; font-size: .85rem; opacity: .75; }
 .cu-qp-err { color: #f08080; opacity: 1; }
+.cu-qp-picked { margin-top: .4rem; padding: .35rem .45rem; border: 1px solid rgba(255,255,255,.15); border-radius: 6px; background: rgba(255,255,255,.04); }
+.cu-qp-picked-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; }
+.cu-qp-picked-text small { opacity: .6; }
+.cu-qp-picked-row { display: flex; gap: .35rem; margin-top: .3rem; }
+.cu-qp-picked-row .btn-outline-danger { flex: 1; }

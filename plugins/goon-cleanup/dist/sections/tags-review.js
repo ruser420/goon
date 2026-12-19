@@ -370,8 +370,6 @@
       h("h4", null, "Tag Review"),
       h(window.Cleanup.Search, { className: "form-control form-control-sm", value: search, placeholder: "Search names & aliases…",
         onChange: (e) => setSearch(e.target.value) }),
-      h(window.Cleanup.QueryPick, { section: "tags", ident: "42", fallback: "",
-        onPick: (t) => { setSearch(t); pickView("all"); } }),
 
       h("label", { className: "cu-tags-label" }, "Quick views"),
       h("div", { className: "cu-tags-views" },
@@ -387,6 +385,8 @@
           sort[1] === "asc" ? "▲" : "▼") : null))),
       h("button", { type: "button", className: "btn btn-sm w-100 mt-2 " + (isDefault ? "btn-secondary" : "btn-outline-primary"),
         disabled: isDefault, onClick: makeDefault }, isDefault ? "★ This is the default view" : "★ Make default"),
+      h(window.Cleanup.QueryPick, { section: "tags", ident: "42", fallback: "", review: true,
+        onPick: (t) => { setSearch(t); pickView("all"); } }),
 
       h("label", { className: "cu-tags-label" }, "Scenes"),
       h("div", { className: "cu-tags-pair" },

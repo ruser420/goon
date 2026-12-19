@@ -397,6 +397,8 @@
           sort[1] === "asc" ? "▲" : "▼") : null))),
       h("button", { type: "button", className: "btn btn-sm w-100 mt-2 " + (isDefault ? "btn-secondary" : "btn-outline-primary"),
         disabled: isDefault, onClick: makeDefault }, isDefault ? "★ This is the default view" : "★ Make default"),
+      h(window.Cleanup.QueryPick, { section: "scenes", ident: "80", fallback: "scene lookup", review: true,
+        onPick: (t) => { setSearch(t); pickView("all"); } }),
 
       h(S.FilterFields, { f, setFilter, rv }),
 

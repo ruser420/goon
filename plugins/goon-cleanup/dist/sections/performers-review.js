@@ -288,8 +288,6 @@
       h("h4", null, "Performer Review"),
       h(window.Cleanup.Search, { className: "form-control form-control-sm", value: search, placeholder: "Search names & aliases…",
         onChange: (e) => setSearch(e.target.value) }),
-      h(window.Cleanup.QueryPick, { section: "performers", ident: "62", fallback: "update performer card",
-        onPick: (t) => { setSearch(t); pickView("all"); } }),
 
       h("label", { className: "cu-perf-label" }, "Quick views"),
       h("div", { className: "cu-perf-views" },
@@ -303,6 +301,8 @@
             sort[1] === "asc" ? "▲" : "▼") : null))),
       h("button", { type: "button", className: "btn btn-sm w-100 mt-2 " + (isDefault ? "btn-secondary" : "btn-outline-primary"),
         disabled: isDefault, onClick: makeDefault }, isDefault ? "★ This is the default view" : "★ Make default"),
+      h(window.Cleanup.QueryPick, { section: "performers", ident: "62", fallback: "update performer card", review: true,
+        onPick: (t) => { setSearch(t); pickView("all"); } }),
 
       h("label", { className: "cu-perf-label" }, "Gender"),
       h("div", { className: "cu-perf-genders" }, GENDERS.map((g) => h("label", { key: g,

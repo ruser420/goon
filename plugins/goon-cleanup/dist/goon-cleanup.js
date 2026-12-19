@@ -342,7 +342,10 @@
   // Click a name -> onPick(name) (the page searches for it); × takes that identifier off the line
   // (the line goes when nothing is left). The KEY line in query_me.txt names the identifier.
   //   h(Cleanup.QueryPick, { section: "performers", ident: "62", fallback: "update performer card", onPick })
-  function QueryPick({ section, ident, fallback, onPick }) {
+  // review: true = the Review pages' look ("Review from query list (N)"; a picked line gets
+  // "Done - remove" / "× Keep" under it, like Goon Browser's query pull-down)
+  function QueryPick({ section, ident, fallback, onPick, review }) {
+    const [picked, setPicked] = useState(null);
     const [open, setOpen] = useState(false);
     const [data, setData] = useState(null);      // { entries: [{ text, ids }], name }
     const [err, setErr] = useState(null);
@@ -359,8 +362,10 @@
     }, [open]);
     async function remove(t) {
       setBusy(t);
-      try { await op(`${section}.query_set`, { name: t, ident, on: "false" }); await load(); }
-      catch (e) { setErr(e.message); }
+      try {
+        await op(`${section}.query_set`, { name: t, text: t, ident, on: "false" }); await load();
+        if (picked && picked.toLowerCase() === t.toLowerCase()) setPicked(null);
+      } catch (e) { setErr(e.message); }
       setBusy("");
     }
     const list = data ? data.entries : [];
@@ -370,8 +375,9 @@
     return h("div", { className: "cu-qp", ref },
       h("button", { type: "button", className: "btn btn-secondary btn-sm cu-qp-btn", title: `query_me.txt lines with ${ident}`,
         onClick: () => { if (!open) load(); setOpen(!open); } },
-        h("span", { className: "cu-qp-label" }, `Query list · ${ident}${name ? " " + name : ""}`),
-        h("span", null, data ? `${list.length} ${open ? "▴" : "▾"}` : "…")),
+        review ? h("span", { className: "cu-qp-label" }, `Review from query list (${data ? list.length : "…"})`)
+          : h("span", { className: "cu-qp-label" }, `Query list · ${ident}${name ? " " + name : ""}`),
+        h("span", null, review ? (open ? "▴" : "▾") : data ? `${list.length} ${open ? "▴" : "▾"}` : "…")),
       open ? h("div", { className: "cu-qp-pop" },
         list.length > 8 ? h(Search, { className: "form-control form-control-sm", value: filter, autoFocus: true, placeholder: "filter…",
           onChange: (e) => setFilter(e.target.value) }) : null,
@@ -379,11 +385,19 @@
         h("div", { className: "cu-qp-list" },
           shown.map((x) => h("div", { key: x.text, className: "cu-qp-item" },
             h("button", { type: "button", className: "cu-qp-pick", title: `Search for "${x.text}"` + (x.ids.length > 1 ? ` (line has ${x.ids.join(" - ")})` : ""),
-              onClick: () => { onPick(x.text); setOpen(false); } }, x.text),
+              onClick: () => { onPick(x.text); setPicked(x.text); setOpen(false); } }, x.text),
             h("button", { type: "button", className: "cu-qp-x", disabled: busy === x.text,
               title: `Done: take ${ident} off this line in query_me.txt (the line goes when nothing is left; a .bak is kept)`,
               onClick: () => remove(x.text) }, busy === x.text ? "…" : "×"))),
-          !shown.length ? h("div", { className: "cu-qp-none" }, list.length ? "No matches." : `No lines with ${ident} in query_me.txt.`) : null)) : null);
+          !shown.length ? h("div", { className: "cu-qp-none" }, list.length ? "No matches." : `No lines with ${ident} in query_me.txt.`) : null)) : null,
+      review && picked ? h("div", { className: "cu-qp-picked" },
+        h("div", { className: "cu-qp-picked-text", title: picked }, h("small", null, ident), " ", picked),
+        h("div", { className: "cu-qp-picked-row" },
+          h("button", { type: "button", className: "btn btn-outline-danger btn-sm", disabled: busy === picked,
+            title: `Done with this one: take ${ident} off its line in query_me.txt (the line goes when nothing is left; a .bak is kept)`,
+            onClick: () => remove(picked) }, busy === picked ? "Removing…" : "Done - remove"),
+          h("button", { type: "button", className: "btn btn-secondary btn-sm", title: "Keep it in the list",
+            onClick: () => setPicked(null) }, "× Keep"))) : null);
   }
 
   // ------------------------------------------------------- search box --
