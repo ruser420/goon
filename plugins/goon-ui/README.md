@@ -26,7 +26,6 @@ remembered.
 | Tab | Setting | What it does |
 |---|---|---|
 | General | Default orientation | What each new visit starts on: Straight (default), Gay, Trans or All |
-| General | You are | Which gender the Performers list shows: A man (default) sees women for Straight and men for Gay; a woman the other way round. Trans always shows trans women and trans men |
 | General | Straight / Gay / Trans tags | The tags each orientation shows (any of them). Blank by default |
 | General | Without the other orientations' tags | Per orientation: also leave out scenes with the other orientations' tags (off by default) |
 | General | Name in the browser tab | Shown instead of "Stash" in the tab title (blank = Stash) |
@@ -58,11 +57,8 @@ remembered.
   with its box ticked, none of the other orientations' tags. With no tags and no tick it shows
   everything; All has no filter. Nothing is matched by tag name. It filters scenes wherever
   they are listed (Scenes, Home, recommended and similar scenes, scene tabs on performer
-  pages), but not the scenes inside a studio or tag page. The Studios and Tags lists show
-  only studios and tags that have a scene of the orientation. The Performers list shows who belongs to it, by
-  their scenes and gender (Trans: trans women and trans men; Straight and Gay: performers in
-  that orientation's scenes, of one gender set by **You are** in Settings > Goon UI > General:
-  a man sees women for Straight and men for Gay, a woman the other way round). Counts on cards stay full
+  pages), but not the scenes inside a studio or tag page. The Performers, Studios and Tags
+  lists always show everything. Counts on cards stay full
   totals. Each new visit starts on the default.
 - **SFW** switch: every picture becomes a dark box and a playing video is paused and hidden.
   **Esc** toggles it (not while typing or with a pop-up open). Saved in `sfw.json`, so it
@@ -117,6 +113,11 @@ never repeated further on. The rest follow the Home filter. Pages at the bottom;
 order and the recommended scenes stay the same while paging and coming Back; the Home button,
 a refresh or a new visit reshuffle them. Recommended scenes follow the orientation.
 
+### Back button
+
+Scene, performer, tag and studio pages have a **‹ Scenes** (Performers, Tags, Studios) button at
+the top left: back to the list you came from, with its filters, sort and page.
+
 ### Scene page
 
 Player about 75% wide with the controls below the video (no preview strip; Stash's hover
@@ -162,8 +163,9 @@ Custom, while the order shown is the saved one, the button is **Clear custom** (
 queued ones (never ones already queued; **Hide recommended** switches them off). All queue
 scenes show on one page, no paging.
 
-**Play now** plays the queue in the order shown, **Shuffle** in a random order; clicking a card
-plays from that scene on. Both carry on into the recommended scenes. The player fills the
+Clicking a card opens its scene page. **Clear queue** takes every scene off (it asks first;
+`watch_later.txt.bak` keeps the old list). **Play now** plays the queue full screen in the order
+shown, **Shuffle** in a random order. Both carry on into the recommended scenes. The player fills the
 screen: **← / →** 10 seconds, click or **Space** pauses, **↑** next scene, **↓** previous,
 **Esc** back to the Queue page. A scene counts as played after 30 seconds of watching. Card previews stop while the player is open.
 On a phone or tablet: tap the left / right third for 10 seconds back / ahead, the middle to
@@ -222,7 +224,8 @@ Kept outside the plugin folder, so updates and reinstalls never touch it:
 /plugins/data/global/query_me.txt         Query buttons add "TYPE | TEXT | IDENTIFIERS" lines here
 ```
 
-**Query** adds the type's lowest identifier (performer 60, studio 70, scene 80) and shows
+**Query** adds the type's lowest identifier (performer 60, studio 70, scene 80, tag 42 - on tag
+cards (ⓘ) and the tag page) and shows
 **Queried ✓** while the line has it; on performer and studio cards (ⓘ) and their pages a **▾**
 beside it ticks any identifier (scenes have only 80, so no ▾). Lists (Stats, bulk Edit) add the lowest.
 The query list format is in the [repo README](../../README.md#query_metxt---the-shared-search-list).

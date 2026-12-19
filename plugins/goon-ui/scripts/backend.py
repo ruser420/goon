@@ -14,6 +14,7 @@ Modes:
   sfw.set      {on}            -> {"on": bool}
   watch.list                   -> {"ids": [scene ids]}      (global watch_later.txt)
   watch.toggle {id, title, on} -> {"on": bool}
+  watch.clear                  -> {"cleared": n}            (empties the Queue, .bak kept)
   query.get    {kind, text}    -> {"on": bool, "ids": [...]}  (global query_me.txt)
   query.toggle {kind, text, ident?, on} -> {"status", "line", "on", "ids"}  (ident: default the type's lowest)
   query.addMany {kind, texts, idents?}  -> {"added", "count"}
@@ -42,7 +43,7 @@ QUERY_HEADER = "# query_me.txt - one search per line:  TYPE | SEARCH TEXT | IDEN
 QUERY_KEY_TITLE = "# KEY (Sort chronologically when adding new identifier)"
 # The identifiers per TYPE (CLAUDE.md section 6); the first is the type's lowest "find" one,
 # which the quick Query button writes and which a line with no identifier counts as.
-QUERY_IDENTS = {"performer": ("60", "61", "62"), "studio": ("70", "71", "72"), "scene": ("80",)}
+QUERY_IDENTS = {"performer": ("60", "61", "62"), "studio": ("70", "71", "72"), "scene": ("80",), "tag": ("42",)}
 QUERY_KINDS = tuple(QUERY_IDENTS)
 WATCH_HEADER = "# watch_later.txt - one scene per line:  SCENE ID | TITLE (the title is only for reading)"
 
@@ -145,6 +146,14 @@ def _watch_read():
 
 def watch_list():
     return {"ids": [r[0] for r in _watch_read()[1]]}
+
+
+def watch_clear():
+    """Empty the Queue (the # lines stay); the old list is kept as watch_later.txt.bak."""
+    head, rows = _watch_read()
+    _write_text(WATCH_FILE, "\n".join((head or [WATCH_HEADER]) + [""]) + "\n")
+    log("i", f"Queue cleared ({len(rows)} scenes)")
+    return {"cleared": len(rows)}
 
 
 def watch_toggle(scene_id, title, on):
@@ -347,6 +356,8 @@ def handle(args, conn):
         return sfw_set(args.get("on"))
     if mode == "watch.list":
         return watch_list()
+    if mode == "watch.clear":
+        return watch_clear()
     if mode == "watch.toggle":
         return watch_toggle(args.get("id"), args.get("title"), args.get("on"))
     if mode == "query.get":

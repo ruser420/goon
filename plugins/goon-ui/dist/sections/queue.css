@@ -25,3 +25,4 @@
   .gu-queue-sort { min-width: 0; }
 }
 .gu-queue-nav { gap: .45rem; }
+.gu-queue-confirm { display: inline-flex; align-items: center; gap: .4rem; font-size: .9rem; }

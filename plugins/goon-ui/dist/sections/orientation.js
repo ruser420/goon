@@ -8,9 +8,8 @@
  *
  * Stash has no global filter, so every GraphQL request that carries a SceneFilterType
  * variable gets the tag rule added on its way out (the Scenes page, scene tabs on performer
- * pages, our home grid and similar scenes). Studios and Tags pages are left alone. On the
- * Performers list the PerformerFilterType gets the performer rule (scenes + gender). Requests made with goonRaw (Stats)
- * are left alone. Turning Goon UI off removes it with the rest of the plugin.
+ * pages, our home grid and similar scenes). The Performers, Studios and Tags lists show
+ * everything (no filter). Requests made with goonRaw (Stats) are left alone. Turning Goon UI off removes it with the rest of the plugin.
  *
  * The choice lives in this tab (sessionStorage); a new visit starts on the default from
  * Settings > Goon UI > General (copied to localStorage by the core).
@@ -108,7 +107,8 @@
       const perf = PERFORMER_LIST.test(path);
       const studios = STUDIO_LIST.test(path), tags = TAG_LIST.test(path);
       const type = perf ? "PerformerFilterType" : studios ? "StudioFilterType" : tags ? "TagFilterType" : "SceneFilterType";
-      if (choice !== "all" && (studios || tags || !UNFILTERED.test(path)) && /\/graphql(\?|$)/.test(url) && init && !init.goonRaw && typeof init.body === "string"
+      // Performers, Studios and Tags lists show everything (user's choice, 2026-12-16)
+      if (choice !== "all" && !(perf || studios || tags) && !UNFILTERED.test(path) && /\/graphql(\?|$)/.test(url) && init && !init.goonRaw && typeof init.body === "string"
           && init.body.indexOf(type) >= 0) {
         const sr = rule(choice);
         const r = perf ? performerRule(choice) : (studios || tags) ? (sr && { scenes_filter: sr }) : sr;

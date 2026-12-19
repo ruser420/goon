@@ -141,7 +141,8 @@
       h(Facts, { rows: [
         ["Parents", links(t.parents, "/tags/")], ["Sub-tags", links(t.children, "/tags/", 20)],
         ["Plays", sc.reduce((a, x) => a + (x.play_count || 0), 0)], ["O's", sc.reduce((a, x) => a + (x.o_counter || 0), 0)],
-      ] }));
+      ] }),
+      t.name ? h("div", { className: "gu-info-actions" }, h(G.ui.QueryButton, { kind: "tag", text: t.name })) : null);
   }
   api.patch.instead("TagCard.Title", safe(function (props) {
     const t = props.tag || {};
@@ -214,14 +215,18 @@
 
   // ------------------------------------------------------ studio page Query --
   // A Query button (70-72) beside Edit on a studio's page.
-  let qHost = null, qName = null;
-  G.keepPlaced(() => {
-    const m = location.pathname.match(/^\/studios\/(\d+)/);
-    const bar = m && (document.querySelector("#studio-page .studio-head .gu-act-bar") || document.querySelector("#studio-page .studio-head .details-edit"));
-    const name = bar && (document.querySelector("#studio-page .studio-head h2") || {}).textContent;
-    if (!bar || !name) { if (qHost && qHost.parentNode) qHost.remove(); return; }
-    if (!qHost) { qHost = document.createElement("span"); qHost.id = "gu-studio-query"; }
-    if (qHost.parentNode !== bar) bar.insertBefore(qHost, bar.firstChild);
-    if (qName !== name.trim()) { qName = name.trim(); G.mount(qHost, G.ui.QueryButton, { kind: "studio", text: qName, key: qName, options: true }); }
-  });
+  // Query on the studio and tag pages, first in their action bar.
+  function pageQuery(kind, re, barSel, nameSel, options) {
+    let host = null, last = null;
+    G.keepPlaced(() => {
+      const bar = re.test(location.pathname) && barSel.split(",").map((q) => document.querySelector(q.trim())).find(Boolean);   // first that exists, in this order
+      const name = bar && (document.querySelector(nameSel) || {}).textContent;
+      if (!bar || !name) { if (host && host.parentNode) host.remove(); return; }
+      if (!host) { host = document.createElement("span"); host.id = "gu-" + kind + "-query"; }
+      if (host.parentNode !== bar) bar.insertBefore(host, bar.firstChild);
+      if (last !== name.trim()) { last = name.trim(); G.mount(host, G.ui.QueryButton, { kind, text: last, key: last, options }); }
+    });
+  }
+  pageQuery("studio", /^\/studios\/\d+/, "#studio-page .studio-head .gu-act-bar, #studio-page .studio-head .details-edit", "#studio-page .studio-head h2", true);
+  pageQuery("tag", /^\/tags\/\d+/, "#tag-page .gu-act-bar, #tag-page .details-edit", "#tag-page .tag-head h2", false);
 })();
