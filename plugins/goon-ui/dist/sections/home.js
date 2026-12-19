@@ -202,8 +202,8 @@
     return h("div", { className: "gu-home" },
       loading ? h("div", { className: "gu-home-grid gu-home-grid--loading" }, Array.from({ length: 12 }, (_, i) => h("div", { key: i, className: "gu-mini gu-mini--ghost" }, h("div", { className: "gu-mini-pic" }))))
         : h("div", { className: "gu-home-grid" },
-          rec.map((s) => h(G.cards.Mini, { key: "r" + s.id, scene: s, className: "gu-home-rec", autoPreview: true, counts: true })),
-          rest.map((s, i) => h(G.cards.Mini, { key: s.id, scene: s, className: i === 0 && rec.length ? "gu-home-first" : "", autoPreview: true, counts: true }))),
+          rec.map((s, i) => h(G.cards.Mini, { key: "r" + s.id, scene: s, className: "gu-home-rec" + (i === rec.length - 1 && rest.length ? " gu-home-last" : ""), autoPreview: true, counts: true })),
+          rest.map((s) => h(G.cards.Mini, { key: s.id, scene: s, autoPreview: true, counts: true }))),
       data && data.error ? h("div", { className: "gu-muted" }, "Couldn't load scenes: " + data.error) : null,
       data && !loading && !rec.length && !rest.length ? h("div", { className: "gu-home-empty gu-muted" }, "No scenes match the home filter (Settings > Goon UI > Home).") : null,
       h(Pager, { page, pages, go }));

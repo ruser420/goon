@@ -8,8 +8,8 @@
  *   shown, Shuffle in a random order; both carry on into the recommended scenes.
  *
  *   The player fills the screen: ← / → 10 seconds, click (or Space) pauses, ↑ next scene,
- *   ↓ previous, Esc back to the Queue page. Clicking a card plays from that scene on, in the
- *   order shown. A scene counts as played after 30 seconds.
+ *   ↓ previous, Esc back to the Queue page. Clicking a card opens its scene page; the
+ *   player starts only from Play now, Shuffle or Skim. A scene counts as played after 30 seconds.
  */
 (function () {
   "use strict";
@@ -138,14 +138,10 @@
     // a tap on the left / right third 10 s back / ahead, in the middle pauses. Skim: any touch stops it.
     // A finished video must let go of its stream, or after a few scenes the browser has no free
     // connections left and the next scene never loads (it looked frozen).
-    const setVid = (el) => {
-      const old = vid.current;
-      if (old && old !== el) {
-        try { old.pause(); old.removeAttribute("src"); old.load(); } catch (e) { /* already gone */ }
-      }
-      vid.current = el;
-    };
-    React.useEffect(() => () => setVid(null), []);
+    React.useEffect(() => {
+      const el = vid.current;
+      return () => { if (el) { try { el.pause(); el.removeAttribute("src"); el.load(); } catch (e) { /* already gone */ } } };
+    }, [src]);
     const touch = React.useRef(null);
     const onTouchStart = (e) => { const t = e.touches[0]; touch.current = { x: t.clientX, y: t.clientY, at: Date.now() }; };
     const onTouchEnd = (e) => {
@@ -169,7 +165,7 @@
     const touchUI = window.matchMedia("(pointer: coarse)").matches;
     const f = (s.files || [])[0] || {};
     return api.ReactDOM.createPortal(h("div", { className: "gu-qp", ref: box, onTouchStart, onTouchEnd },
-      src ? h("video", { key: s.id, ref: setVid, src, autoPlay: true, playsInline: true, className: "gu-qp-video",
+      src ? h("video", { key: s.id, ref: vid, src, autoPlay: true, playsInline: true, className: "gu-qp-video",
         onClick: () => { if (skim) { setSkim(false); return; } const v = vid.current; if (v) v.paused ? v.play() : v.pause(); },
         onLoadedMetadata: onMeta,
         onPlay: () => setPaused(false), onPause: () => setPaused(true),
@@ -181,6 +177,18 @@
             : touchUI ? " · tap left / right 10 s · middle pauses · swipe left next · right back · up / down closes"
               : " · ← → 10 s · click pauses · ↑ next · ↓ back · Esc closes"))) : null,
       paused ? h("div", { className: "gu-qp-paused" }, G.icon("play", 64)) : null), document.body);
+  }
+
+  // Clear queue: asks first (Clear N scenes? Yes / No); watch_later.txt.bak keeps the old list.
+  function ClearQueue(props) {
+    const [ask, setAsk] = React.useState(false);
+    React.useEffect(() => { if (!ask) return undefined; const t = setTimeout(() => setAsk(false), 8000); return () => clearTimeout(t); }, [ask]);
+    if (!props.n) return null;
+    if (!ask) return h("button", { type: "button", className: "btn btn-secondary btn-sm", onClick: () => setAsk(true) }, G.icon("close", 14), " Clear queue");
+    return h("span", { className: "gu-queue-confirm" },
+      h("span", null, `Take all ${props.n} scenes off the Queue?`),
+      h("button", { type: "button", className: "btn btn-danger btn-sm", onClick: () => { setAsk(false); G.watch.clear().catch((e) => G.alertLine(e.message)); } }, "Yes, clear"),
+      h("button", { type: "button", className: "btn btn-secondary btn-sm", onClick: () => setAsk(false) }, "No"));
   }
 
   // ------------------------------------------------------------------- page --
@@ -270,7 +278,6 @@
       const at = from ? Math.max(0, full.findIndex((x) => String(x.id) === String(from.id))) : 0;
       setPlay({ list: full, start: at, queued: list.length, skim: skim ? Object.assign({}, G.DEFAULTS.queue.skim, o.skim || {}) : null });
     };
-    const pick = (s) => start(queued, s);
     const close = () => {
       setPlay(null);
       if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
@@ -295,13 +302,15 @@
           ? h("button", { type: "button", className: "btn btn-secondary btn-sm", title: "Forget the saved Custom order", onClick: clearCustom }, G.icon("close", 14), " Clear custom")
           : h("button", { type: "button", className: "btn btn-secondary btn-sm" + (draft ? " gu-queue-save-on" : ""), disabled: !queued.length,
             title: "Keep the order shown (drag cards to move them) as the Custom sort", onClick: saveCustom }, G.icon("check", 14), " Save as custom"),
+        h(ClearQueue, { n: queued.length }),
         h("label", { className: "gu-check gu-queue-hide" },
           h("input", { type: "checkbox", checked: !!o.hideRecommended, onChange: (e) => G.saveOptions({ queue: { hideRecommended: e.target.checked } }) }),
           h("span", null, "Hide recommended"))),
       !scenes ? h("div", { className: "gu-muted gu-queue-empty" }, "Loading the queue…")
         : h("div", { className: "gu-home-grid" },
-          queued.map((s) => h("div", dragProps(s), h(G.cards.Mini, { scene: s, counts: true, autoPreview: !play, onPick: pick, onRemove: remove, removeTitle: "Take off the Queue" }))),
-          recs.map((s, i) => h(G.cards.Mini, { key: "r" + s.id, scene: s, counts: true, autoPreview: !play, onPick: pick, className: "gu-queue-rec" + (i === 0 && queued.length ? " gu-home-first" : "") }))),
+          queued.map((s, i) => h("div", Object.assign(dragProps(s), recs.length && i === queued.length - 1 ? { className: dragProps(s).className + " gu-home-last" } : {}),
+            h(G.cards.Mini, { scene: s, counts: true, autoPreview: !play, onRemove: remove, removeTitle: "Take off the Queue" }))),
+          recs.map((s) => h(G.cards.Mini, { key: "r" + s.id, scene: s, counts: true, autoPreview: !play, className: "gu-queue-rec" }))),
       scenes && !queued.length ? h("div", { className: "gu-muted gu-queue-empty" }, "Nothing queued yet - add scenes with Queue on the player page or the ⋮ menu on a scene card.") : null,
       play ? h(Player, { list: play.list, start: play.start, queued: play.queued, skim: play.skim, onClose: close }) : null);
   }

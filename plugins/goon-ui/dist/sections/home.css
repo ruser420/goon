@@ -1,8 +1,9 @@
 /* Goon UI - home page (sections/home.js). A plain grid; one vertical line after the recommended scenes. */
 .gu-home { padding: 1rem 1rem 2rem; }
 .gu-home-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.1rem .9rem; }
-.gu-home-first { position: relative; }
-.gu-home-first::before { content: ""; position: absolute; left: calc(-.45rem - 1px); top: 4%; height: 70%; width: 2px; border-radius: 2px;
+/* the line sits on the right of the last recommended card, so it stays on that row */
+.gu-home-last { position: relative; }
+.gu-home-last::after { content: ""; position: absolute; right: calc(-.45rem - 1px); top: 4%; height: 70%; width: 2px; border-radius: 2px;
   background: rgba(255,255,255,.35); }
 .gu-mini--ghost .gu-mini-pic { background: rgba(255,255,255,.05); animation: gu-ghost 1.2s ease-in-out infinite alternate; }
 @keyframes gu-ghost { from { opacity: .5; } to { opacity: 1; } }
@@ -19,8 +20,8 @@
   /* phones: one video per row; a short line between the recommended scenes and the rest */
   .gu-home { padding: 0 0 5rem; }
   .gu-home-grid { grid-template-columns: 1fr; gap: .9rem; }
-  .gu-home-first { margin-top: .9rem; }
-  .gu-home-first::before { left: 25%; right: 25%; width: auto; top: calc(-.9rem - 1px); height: 2px; }
+  .gu-home-last { margin-bottom: .9rem; }
+  .gu-home-last::after { left: 25%; right: 25%; width: auto; top: auto; bottom: calc(-.9rem - 1px); height: 2px; }
   .gu-home .gu-mini-pic { border-radius: 0; }
   .gu-home .gu-mini-line { padding: .3rem .6rem 0; }
 }

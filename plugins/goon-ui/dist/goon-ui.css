@@ -25,7 +25,7 @@
 .gu-query-btn--set { box-shadow: 0 0 0 2px #3b82f6 inset; }
 .gu-query-more { padding-left: .4rem; padding-right: .4rem; }
 .gu-query-count { margin-right: .3rem; font-size: .75em; background: #3b82f6; color: #fff; border-radius: 8px; padding: 0 .35rem; }
-.gu-query-pop { left: 0; top: calc(100% + 4px); min-width: 230px; z-index: 1060; }
+.gu-query-pop { min-width: 230px; z-index: 2000; }
 
 .gu-modal-back { position: fixed; inset: 0; z-index: 1070; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; padding: 1rem; }
 .gu-modal { width: min(560px, 100%); max-height: calc(100vh - 2rem); overflow: auto; border-radius: 18px;
@@ -166,3 +166,7 @@ nav.top-nav .navbar-buttons > button.nav-utility[title="Help"] { display: none !
 
 /* Settings > Interface: the Menu items switches do nothing with Goon UI's top bar */
 .setting-group:has(#menu-items-scenes) { display: none !important; }
+
+/* Back button (sections/back.js): top left of scene, performer, tag and studio pages */
+.gu-back { display: inline-flex; align-items: center; gap: .3rem; margin: .5rem 0 .4rem .25rem; font-weight: 600; }
+@media (max-width: 767.98px) { .gu-back { margin-left: .5rem; } }

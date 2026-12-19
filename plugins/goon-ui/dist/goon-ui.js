@@ -321,10 +321,13 @@
   // A pop-out anchored to a button; closes on outside click / Esc.
   function usePopover() {
     const [open, setOpen] = React.useState(false);
-    const ref = React.useRef(null);
+    const ref = React.useRef(null), popRef = React.useRef(null);   // popRef: a pop-up drawn elsewhere (portal)
     React.useEffect(() => {
       if (!open) return undefined;
-      const onDown = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+      const onDown = (e) => {
+        if (popRef.current && popRef.current.contains(e.target)) return;
+        if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+      };
       const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); setOpen(false); } };
       document.addEventListener("mousedown", onDown, true);
       document.addEventListener("touchstart", onDown, true);
@@ -335,7 +338,7 @@
         window.removeEventListener("keydown", onKey, true);
       };
     }, [open]);
-    return { open, setOpen, ref };
+    return { open, setOpen, ref, popRef };
   }
 
 
@@ -409,6 +412,7 @@
     performer: [["60", "Find scenes"], ["61", "Find new scenes"], ["62", "Update performer card"]],
     studio: [["70", "Find scenes"], ["71", "Find new scenes"], ["72", "Update studio card"]],
     scene: [["80", "Scene lookup"]],
+    tag: [["42", "Update tag card"]],
   };
   function QueryButton(props) {
     const pop = usePopover();
@@ -441,12 +445,20 @@
         type: "button", disabled: ids == null, className: "btn btn-secondary btn-sm gu-query-more" + (others ? " gu-query-btn--set" : ""),
         title: "Query with options (all identifiers)", onClick: (e) => { e.preventDefault(); e.stopPropagation(); pop.setOpen(!pop.open); },
       }, others ? h("span", { className: "gu-query-count" }, ids.length) : null, "▾") : null,
-      options && pop.open ? h("div", { className: "gu-pop gu-query-pop", onClick: (e) => e.stopPropagation() },
+      options && pop.open ? api.ReactDOM.createPortal(h("div", { ref: pop.popRef, className: "gu-pop gu-query-pop", style: popPos(pop.ref.current), onClick: (e) => e.stopPropagation() },
         h("div", { className: "gu-pop-title" }, "Search list"),
         sets.map(([ident, label]) => h("label", { key: ident, className: "gu-check" },
           h("input", { type: "checkbox", disabled: busy || ids == null, checked: !!(ids && ids.indexOf(ident) >= 0),
             onChange: (e) => toggle(ident, e.target.checked) }),
-          h("span", null, label), h("span", { className: "gu-muted" }, " " + ident)))) : null);
+          h("span", null, label), h("span", { className: "gu-muted" }, " " + ident)))), document.body) : null);
+  }
+  // A pop-up drawn on the page body (never cut off by its card or header), under its button.
+  function popPos(anchor) {
+    if (!anchor) return {};
+    const r = anchor.getBoundingClientRect(), w = 240;
+    const left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+    const below = window.innerHeight - r.bottom > 200;
+    return below ? { position: "fixed", left, top: r.bottom + 4, width: w } : { position: "fixed", left, top: "auto", bottom: window.innerHeight - r.top + 4, width: w };
   }
 
   let toastTimer = null;
@@ -484,6 +496,14 @@
       return on;
     });
   }
+  function clearWatch() {
+    return op("watch.clear").then((r) => {
+      watchIds = new Set(); writeLS("goon-ui.watch", []);
+      watchListeners.forEach((f) => f(watchIds));
+      alertLine("Queue cleared");
+      return r;
+    });
+  }
   function useWatch() {
     const [s, set] = React.useState(watchIds);
     React.useEffect(() => {
@@ -514,7 +534,7 @@
     readLS, writeLS, isPhone, alertLine, rate, tabName: () => String(options.tabName || "").trim() || "Stash",
     fmt: { duration: fmtDuration, hours: fmtHours, size: fmtSize, age, cmToFtIn, date: fmtDate },
     sceneQueryText, lastNav: () => lastNav, entryKey: () => (window.history.state && window.history.state.key) || "", ui: { Stars, Modal, usePopover, QueryButton, QueueButton, InfoButton, Facts, Link },
-    watch: { toggle: toggleWatch, use: useWatch, has: (id) => watchIds.has(String(id)), ids: () => Array.from(watchIds), ready: () => watchReady },
+    watch: { toggle: toggleWatch, clear: clearWatch, use: useWatch, has: (id) => watchIds.has(String(id)), ids: () => Array.from(watchIds), ready: () => watchReady },
   });
   Object.defineProperty(G, "options", { get: () => options, configurable: true });
 })();
