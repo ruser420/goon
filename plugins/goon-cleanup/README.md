@@ -49,6 +49,12 @@ goes back to it.
 | Studios | Review, Coverart |
 | Tags | Review, Hierarchy, Coverart |
 
+**Query list** (in the sidebar of Performers, Studios and Tags › Review and Coverart, under the
+search box): a pull-down like Goon Browser's query list, showing only the `query_me.txt` lines
+with one identifier - performers **62**, studios **72**, tags **42** (named by your KEY line when
+there is one). Click a name to search for it (the view switches to All); **×** takes that
+identifier off the line (done - the line goes when nothing is left; a `.bak` is kept).
+
 Addresses look like `http://<your-stash>/cleanup/tags/review`.
 The Cleanup button (and `/cleanup`) opens the category and page you had open last (remembered
 in this browser; Tags › Review the first time).
@@ -225,6 +231,11 @@ Find and set performer images.
     and size. A source without one lists its **Near results**: click one to add its images.
   - **Previously used**: images this performer had before (✕ removes one, Clear all removes
     every one; the performer's current image is never touched).
+  - **Videos** chip (next to Web, on every Coverart page): pictures from this performer's /
+    studio's / tag's own scenes, 24 at a time (newest first, **Load more scenes**). Each scene's
+    screenshot is shown; per scene, **Preview** adds Stash's animated preview (when generated -
+    handy for tag GIFs) and **Frames** grabs 8 full-size stills from the video in the browser.
+    The scene name opens the scene in a new window.
 - Click an image: the current image and the new one show side by side -> **Save** (or Cancel).
   A web picture is downloaded by Cleanup (as a browser would, up to 20 MB) and handed to Stash,
   because some sites (GIF hosts especially) refuse Stash's own downloader with "http error 403".

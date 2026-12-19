@@ -227,6 +227,8 @@
       h("h4", null, "Tag Coverart"),
       h(window.Cleanup.Search, { className: "form-control form-control-sm", value: search, placeholder: "Search names & aliases…",
         onChange: (e) => setSearch(e.target.value) }),
+      h(window.Cleanup.QueryPick, { section: "tags", ident: "42", fallback: "",
+        onPick: (t) => { setSearch(t); pickView("all"); } }),
       h("label", { className: "cu-tags-label" }, "Quick views"),
       h("div", { className: "cu-tags-views" },
         VIEWS.map((v) => h("div", { key: v.id, className: "cu-tags-view" + (view === v.id ? " active" : "") },

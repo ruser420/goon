@@ -336,6 +336,56 @@
     }));
   }
 
+  // ------------------------------------------------- query list picker --
+  // A pull-down in a page's sidebar (like Goon Browser's "Search from query list"), showing only
+  // the query_me.txt lines of one type with one identifier (performer 62, studio 72, tag 42).
+  // Click a name -> onPick(name) (the page searches for it); × takes that identifier off the line
+  // (the line goes when nothing is left). The KEY line in query_me.txt names the identifier.
+  //   h(Cleanup.QueryPick, { section: "performers", ident: "62", fallback: "update performer card", onPick })
+  function QueryPick({ section, ident, fallback, onPick }) {
+    const [open, setOpen] = useState(false);
+    const [data, setData] = useState(null);      // { entries: [{ text, ids }], name }
+    const [err, setErr] = useState(null);
+    const [filter, setFilter] = useState("");
+    const [busy, setBusy] = useState("");
+    const ref = React.useRef(null);
+    const load = () => op(`${section}.query_entries`, { ident }).then((r) => { setData(r); setErr(null); }).catch((e) => setErr(e.message));
+    useEffect(() => { load(); }, [section, ident]);   // eslint-disable-line
+    useEffect(() => {
+      if (!open) return undefined;
+      const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+      document.addEventListener("mousedown", close);
+      return () => document.removeEventListener("mousedown", close);
+    }, [open]);
+    async function remove(t) {
+      setBusy(t);
+      try { await op(`${section}.query_set`, { name: t, ident, on: "false" }); await load(); }
+      catch (e) { setErr(e.message); }
+      setBusy("");
+    }
+    const list = data ? data.entries : [];
+    const f = filter.trim().toLowerCase();
+    const shown = f ? list.filter((x) => x.text.toLowerCase().includes(f)) : list;
+    const name = (data && data.name) || fallback || "";
+    return h("div", { className: "cu-qp", ref },
+      h("button", { type: "button", className: "btn btn-secondary btn-sm cu-qp-btn", title: `query_me.txt lines with ${ident}`,
+        onClick: () => { if (!open) load(); setOpen(!open); } },
+        h("span", { className: "cu-qp-label" }, `Query list · ${ident}${name ? " " + name : ""}`),
+        h("span", null, data ? `${list.length} ${open ? "▴" : "▾"}` : "…")),
+      open ? h("div", { className: "cu-qp-pop" },
+        list.length > 8 ? h(Search, { className: "form-control form-control-sm", value: filter, autoFocus: true, placeholder: "filter…",
+          onChange: (e) => setFilter(e.target.value) }) : null,
+        err ? h("div", { className: "cu-qp-err" }, err) : null,
+        h("div", { className: "cu-qp-list" },
+          shown.map((x) => h("div", { key: x.text, className: "cu-qp-item" },
+            h("button", { type: "button", className: "cu-qp-pick", title: `Search for "${x.text}"` + (x.ids.length > 1 ? ` (line has ${x.ids.join(" - ")})` : ""),
+              onClick: () => { onPick(x.text); setOpen(false); } }, x.text),
+            h("button", { type: "button", className: "cu-qp-x", disabled: busy === x.text,
+              title: `Done: take ${ident} off this line in query_me.txt (the line goes when nothing is left; a .bak is kept)`,
+              onClick: () => remove(x.text) }, busy === x.text ? "…" : "×"))),
+          !shown.length ? h("div", { className: "cu-qp-none" }, list.length ? "No matches." : `No lines with ${ident} in query_me.txt.`) : null)) : null);
+  }
+
   // ------------------------------------------------------- search box --
   // A text box with an × that clears it (shown while there's text). Same props as <input>, plus
   // onClear (default: onChange with an empty value). Margin classes (mt-1 ...) go on the wrapper.
@@ -414,18 +464,25 @@
   }
 
   // the browser tab says "Stash - Cleanup" while a Cleanup page is open (put back if Stash
-  // changes it; Stash's own title returns when you leave)
-  const TAB_TITLE = "Stash - Cleanup";
+  // changes it; Stash's own title returns when you leave). "Stash" follows Goon UI's "Name in the
+  // browser tab" setting when Goon UI is installed.
+  const tabTitle = () => (window.GoonUI && typeof window.GoonUI.tabName === "function" ? window.GoonUI.tabName() || "Stash" : "Stash") + " - Cleanup";
   function useTabTitle() {
     useEffect(() => {
       const before = document.title;
-      const set = () => { if (document.title !== TAB_TITLE) document.title = TAB_TITLE; };
+      let want = tabTitle();
+      const set = () => { if (document.title !== want) document.title = want; };
+      const renamed = () => { want = tabTitle(); set(); };
       set();
       const el = document.querySelector("head > title");
       const mo = el ? new MutationObserver(set) : null;
       if (mo) mo.observe(el, { childList: true, characterData: true, subtree: true });
-      const t = setInterval(set, 1000);   // Stash may replace the <title> element itself
-      return () => { if (mo) mo.disconnect(); clearInterval(t); if (document.title === TAB_TITLE) document.title = before; };
+      const t = setInterval(renamed, 1000);   // Stash may replace the <title> element itself
+      window.addEventListener("goon-ui-tabname", renamed);
+      return () => {
+        if (mo) mo.disconnect(); clearInterval(t); window.removeEventListener("goon-ui-tabname", renamed);
+        if (document.title === want) document.title = before;
+      };
     }, []);
   }
 
@@ -474,7 +531,7 @@
   // -------------------------------------------------------------- expose --
 
   window.Cleanup = {
-    HoverImg, Search,
+    HoverImg, Search, QueryPick,
     PLUGIN_ID, BASE, React, h,
     gql, op, getConfig, setConfig, navigate, usePath, Link, UnderConstruction, ErrorBoundary,
     NamePicker, searchNames, createTag, QueryButton, QueryOptions,

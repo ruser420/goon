@@ -95,12 +95,15 @@ The format is described in the repo README ("query_me.txt"). Rules for every plu
 - Identifiers back (user's choice, 2026-12-14; spec: project file cleanup/query-identifiers.md):
   performer 60 find scenes, 61 find new scenes, 62 update card; studio 70, 71, 72 (same);
   scene 80 lookup (86 dropped, user's choice 2026-12-14; old 86s are left as they are). A line with no identifier (written 2026-12-13)
-  counts as its type's lowest (60 / 70 / 80) and is written with it when a button changes it.
+  counts as its type's lowest (60 / 70 / 80 / 42) and is written with it when a button changes it.
+  tag 42 (user's choice, 2026-12-15): Goon Cleanup's Tags Review / Coverart "Query list" pull-down
+  shows `tag | NAME | 42` lines (and its x takes 42 off). Each Cleanup sidebar has one such
+  pull-down for one identifier: performers 62, studios 72, tags 42.
 - Quick **Query** (every list, all plugins) adds the lowest; "Queried ✓" when the line has it;
   clicking again takes just that number off. The options button (cards and detail pages only)
   ticks any identifier of the type.
 - Lines are only added or removed by a user action (a button), never automatically.
-- TYPEs in use: performer, studio (Cleanup and Goon UI), scene (Cleanup and Goon UI), browser
+- TYPEs in use: performer, studio (Cleanup and Goon UI), scene (Cleanup and Goon UI), tag (Cleanup), browser
   (Goon Browser's "Add search to query list": `browser | keywords`, no identifiers - other plugins
   leave these lines alone; user's choice 2026-12-15).
 

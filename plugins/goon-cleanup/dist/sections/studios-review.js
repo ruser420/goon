@@ -254,6 +254,8 @@
       h("h4", null, "Studio Review"),
       h(window.Cleanup.Search, { className: "form-control form-control-sm", value: search, placeholder: "Search names & aliases…",
         onChange: (e) => setSearch(e.target.value) }),
+      h(window.Cleanup.QueryPick, { section: "studios", ident: "72", fallback: "update studio card",
+        onPick: (t) => { setSearch(t); pickView("all"); } }),
       h("label", { className: "cu-studio-label" }, "Quick views"),
       h("div", { className: "cu-studio-views" },
         VIEWS.map((v) => h("div", { key: v.id, className: "cu-studio-view" + (view === v.id ? " active" : "") },

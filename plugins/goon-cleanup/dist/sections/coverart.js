@@ -99,6 +99,12 @@
       catch (e) { why = e.message; }
       try { await A.setImage(p.id, data || pick.url); }
       catch (e) { throw new Error(why ? `${why}. Stash couldn't get it either: ${e.message}` : e.message); }
+    } else if (/^\//.test(pick.url)) {
+      // a picture from Stash itself (scene screenshot / preview): Stash can't download its own
+      // relative address, so the browser reads it and hands it over as data
+      const r = await fetch(pick.url, { credentials: "include" });
+      if (!r.ok) throw new Error(`Couldn't read that picture (HTTP ${r.status})`);
+      await A.setImage(p.id, await blobToData(await r.blob()));
     } else {
       await A.setImage(p.id, pick.url);
     }
@@ -187,6 +193,110 @@
           h("button", { type: "button", className: "btn btn-primary", disabled: busy, onClick: save }, busy ? "Saving…" : "Save"))));
   }
 
+  // --------------------------------------------------------- Videos --
+  // Pictures from the item's own scenes: each scene's screenshot, its animated preview (Stash's
+  // preview .webp, when generated) and "Frames": 8 stills grabbed from the video in the browser
+  // (full size, at 10% ... 90% of the way through). 24 scenes at a time, newest first; Load more.
+  const VID_PAGE = 24;
+  const VID_FIELDS = "id title date paths { screenshot webp stream } files { basename duration width height }";
+  async function loadScenes(A, p, page) {
+    const crit = { value: [p.id], modifier: "INCLUDES" };
+    if (A.section !== "performers") crit.depth = 0;
+    const d = await window.Cleanup.gql(`query($f: FindFilterType, $sf: SceneFilterType) { findScenes(filter: $f, scene_filter: $sf) { count scenes { ${VID_FIELDS} } } }`,
+      { f: { page, per_page: VID_PAGE, sort: "created_at", direction: "DESC" }, sf: { [A.section]: crit } });
+    return d.findScenes;
+  }
+  // 8 frames from a scene's video, as data addresses (JPEG, at most 1920px wide)
+  function grabFrames(src, duration, n) {
+    return new Promise((resolve, reject) => {
+      const v = document.createElement("video");
+      v.muted = true; v.preload = "auto"; v.playsInline = true;
+      const out = [];
+      let i = 0;
+      const times = () => { const d = v.duration && isFinite(v.duration) ? v.duration : duration || 0; return Array.from({ length: n }, (_, k) => d * (k + 1) / (n + 1)); };
+      let ts = null;
+      const done = () => { v.removeAttribute("src"); v.load(); resolve(out); };
+      const fail = () => { v.removeAttribute("src"); try { v.load(); } catch (e) { /* gone */ } if (out.length) resolve(out); else reject(new Error("Couldn't read this video in the browser")); };
+      const timer = setTimeout(fail, 60000);
+      v.addEventListener("error", () => { clearTimeout(timer); fail(); });
+      v.addEventListener("loadedmetadata", () => { ts = times(); if (!ts.length || !ts[0]) { clearTimeout(timer); fail(); return; } v.currentTime = ts[0]; });
+      v.addEventListener("seeked", () => {
+        try {
+          const k = Math.min(1, 1920 / (v.videoWidth || 1920));
+          const c = document.createElement("canvas");
+          c.width = Math.round((v.videoWidth || 1280) * k); c.height = Math.round((v.videoHeight || 720) * k);
+          c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+          out.push({ t: ts[i], url: c.toDataURL("image/jpeg", 0.92) });
+        } catch (e) { /* skip this one */ }
+        i += 1;
+        if (i < ts.length) v.currentTime = ts[i]; else { clearTimeout(timer); done(); }
+      });
+      v.src = src;
+    });
+  }
+  const fmtTime = (t) => { t = Math.round(t || 0); const h2 = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), x = t % 60; return (h2 ? h2 + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
+
+  function Videos({ A, p, onPick }) {
+    const { useState, useEffect } = window.Cleanup.React;
+    const [state, setState] = useState({ status: "loading", scenes: [], count: 0, page: 1 });
+    const [extra, setExtra] = useState({});   // scene id -> { status, frames: [{t, url}], error }
+    useEffect(() => {
+      let alive = true;
+      loadScenes(A, p, 1).then((r) => { if (alive) setState({ status: "done", scenes: r.scenes, count: r.count, page: 1 }); })
+        .catch((e) => { if (alive) setState({ status: "error", scenes: [], count: 0, page: 1, error: e.message }); });
+      return () => { alive = false; };
+    }, [p.id]);
+    async function more() {
+      setState((x) => Object.assign({}, x, { status: "more" }));
+      try {
+        const r = await loadScenes(A, p, state.page + 1);
+        setState((x) => Object.assign({}, x, { status: "done", scenes: x.scenes.concat(r.scenes), page: x.page + 1 }));
+      } catch (e) { setState((x) => Object.assign({}, x, { status: "done", moreErr: e.message })); }
+    }
+    async function frames(sc) {
+      setExtra((m) => Object.assign({}, m, { [sc.id]: Object.assign({}, m[sc.id] || {}, { status: "loading", frames: [] }) }));
+      try {
+        const fr = await grabFrames(sc.paths.stream, (sc.files[0] || {}).duration, 8);
+        setExtra((m) => Object.assign({}, m, { [sc.id]: Object.assign({}, m[sc.id] || {}, { status: "done", frames: fr }) }));
+      } catch (e) { setExtra((m) => Object.assign({}, m, { [sc.id]: Object.assign({}, m[sc.id] || {}, { status: "error", frames: [], error: e.message }) })); }
+    }
+    const title = (sc) => sc.title || ((sc.files[0] || {}).basename) || "scene " + sc.id;
+    const tiles = [];
+    for (const sc of state.scenes) {
+      const nm = title(sc);
+      if (sc.paths.screenshot) tiles.push(h(Tile, { key: "s" + sc.id, url: sc.paths.screenshot, label: "Screenshot", title: nm, logo: A.logo,
+        onPick: () => onPick({ url: sc.paths.screenshot, source: `Screenshot of scene "${nm}" (id ${sc.id})` }) }));
+      const ex = extra[sc.id];
+      if (ex && ex.showWebp && sc.paths.webp) tiles.push(h(Tile, { key: "w" + sc.id, url: sc.paths.webp, label: "Preview", title: nm, logo: A.logo, still: A.still,
+        onPick: () => onPick({ url: sc.paths.webp, source: `Animated preview of scene "${nm}" (id ${sc.id})` }) }));
+      if (ex && ex.frames) ex.frames.forEach((fr, k) => tiles.push(h(Tile, { key: "f" + sc.id + "-" + k, url: fr.url, label: fmtTime(fr.t), title: nm, logo: A.logo,
+        onPick: () => onPick({ url: fr.url, source: `Frame at ${fmtTime(fr.t)} of scene "${nm}" (id ${sc.id})` }) })));
+    }
+    return h("div", { className: "cu-cov-web cu-cov-vids" },
+      h("div", { className: "cu-cov-webhead" }, h("h5", null, "From videos"),
+        h("span", { className: "cu-cov-muted cu-cov-small" }, state.status === "loading" ? "loading scenes…" : state.status === "error" ? ""
+          : `${plural(state.count, "scene")}${state.count > state.scenes.length ? `, ${state.scenes.length} shown` : ""}`)),
+      state.status === "error" ? h("div", { className: "cu-cov-err" }, state.error) : null,
+      state.status !== "loading" && !state.count && state.status !== "error" ? h("div", { className: "cu-cov-muted" }, `No scenes with this ${A.noun}.`) : null,
+      state.scenes.length ? h("div", { className: "cu-cov-vidlist" }, state.scenes.map((sc) => {
+        const ex = extra[sc.id] || {};
+        return h("div", { key: sc.id, className: "cu-cov-vidrow" },
+          h("a", { href: "/scenes/" + sc.id, target: "_blank", rel: "noreferrer", className: "cu-cov-vidname", title: "Open the scene in a new window" }, title(sc)),
+          sc.paths.webp ? h("button", { type: "button", className: "btn btn-sm btn-outline-secondary" + (ex.showWebp ? " active" : ""),
+            title: "Add the scene's animated preview to the pictures below",
+            onClick: () => setExtra((m) => Object.assign({}, m, { [sc.id]: Object.assign({}, m[sc.id] || {}, { showWebp: !(m[sc.id] || {}).showWebp }) })) }, "Preview") : null,
+          h("button", { type: "button", className: "btn btn-sm btn-outline-secondary", disabled: ex.status === "loading" || ex.status === "done",
+            title: "Grab 8 full-size frames from the video", onClick: () => frames(sc) },
+            ex.status === "loading" ? "Frames…" : ex.status === "done" ? `${ex.frames.length} frames` : "Frames"),
+          ex.status === "error" ? h("span", { className: "cu-cov-err cu-cov-small" }, ex.error) : null);
+      })) : null,
+      h("div", { className: "cu-cov-grid" + (A.logo ? " cu-cov-logos" : "") }, tiles),
+      state.scenes.length < state.count ? h("div", { className: "cu-cov-more" },
+        state.moreErr ? h("div", { className: "cu-cov-err mb-1" }, state.moreErr) : null,
+        h("button", { type: "button", className: "btn btn-sm btn-secondary", disabled: state.status === "more", onClick: more },
+          state.status === "more" ? "Loading more…" : "Load more scenes")) : null);
+  }
+
   // --------------------------------------------------------- Modify --
   // Takes the place of the page's sidebar + grid. Search box, Paste URL, Upload file; Web chip
   // (SearXNG, only when clicked - straight away when A.webOnly) with its own editable search;
@@ -212,6 +322,7 @@
     const [webEdit, setWebEdit] = useState("");
     const run = useRef(0);
     const webRun = useRef(0);
+    const [vids, setVids] = useState(false);       // the Videos panel is open
     const fileRef = useRef(null);
 
     useEffect(() => {
@@ -368,6 +479,9 @@
       onClick: () => loadWeb() },
       "Web ", !cfg ? "" : !cfg.searxngUrl ? "· set up in ⚙" : !web ? "· load" : web.status === "loading" ? "…"
         : web.status === "error" ? "failed" : `✓ ${webShown.length}`);
+    const vidChip = h("button", { key: "vids", type: "button", className: "cu-cov-src cu-cov-webchip cu-cov-src-" + (vids ? "ok" : "idle"),
+      title: `Screenshots, animated previews and frames from this ${A.noun}'s scenes`, onClick: () => setVids(!vids) },
+      "Videos ", vids ? "✓" : "· load");
     const pngBox = png == null ? null : h("label", { key: "png", className: "cu-cov-pngbox", title: "Web: only PNG files (logos with a transparent background)" },
       h("input", { type: "checkbox", checked: png, onChange: (e) => { setPng(e.target.checked); if (web) loadWeb({ png: e.target.checked }); } }), " PNG only");
     const gifBox = gif == null ? null : h("label", { key: "gif", className: "cu-cov-pngbox", title: "Web: only GIF files (animated); untick for GIFs and still images" },
@@ -403,7 +517,7 @@
           h("input", { type: "file", accept: "image/*", ref: fileRef, style: { display: "none" }, onChange: upload }),
           h("button", { type: "button", className: "btn btn-sm btn-secondary", onClick: () => fileRef.current && fileRef.current.click() }, "Upload file…"))),
 
-      h("div", { className: "cu-cov-status" }, webChip, pngBox, gifBox, status),
+      h("div", { className: "cu-cov-status" }, webChip, vidChip, pngBox, gifBox, status),
       webNeedsSetup ? h("div", { className: "cu-cov-muted mt-2" }, "Images come from web search only: set up your SearXNG server in ⚙ Settings › General.") : null,
 
       h("div", { className: "cu-cov-grid cu-cov-imgs" + (A.logo ? " cu-cov-logos" : "") },
@@ -435,6 +549,8 @@
             web.more ? "Loading more…" : "Load more")) : null,
         web.status === "done" && !webShown.length ? h("div", { className: "cu-cov-muted" },
           `No web images${minText ? ` big enough (at least ${minText}${png ? ", PNG" : ""}${gif ? ", GIF" : ""})` : png ? " (PNG)" : gif ? " (GIF)" : ""}. Try another search${png ? ", untick PNG only" : ""}${gif ? ", untick GIF only" : ""}${minText ? ", or lower the minimum in ⚙ Settings" : ""}.`) : null) : null,
+
+      vids ? h(Videos, { A, p, onPick: setPick }) : null,
 
       nearSources.length ? h("div", { className: "cu-cov-near" },
         h("h5", null, "Near results"),

@@ -48,7 +48,7 @@ studio | example-studio.com | 70
 scene | Jane Doe - Mary Roe -- Example Title | 80
 ```
 
-- **TYPE**: lowercase (`performer`, `studio`, `scene`).
+- **TYPE**: lowercase (`performer`, `studio`, `scene`, `tag`, `browser`).
 - **SEARCH TEXT**: what to search for.
 - **IDENTIFIERS**: what the search is for, in number order, joined with ` - `:
 
@@ -57,10 +57,11 @@ scene | Jane Doe - Mary Roe -- Example Title | 80
   | 60, 61, 62 | performer | find scenes, find new scenes, update performer card |
   | 70, 71, 72 | studio | find scenes, find new scenes, update studio card |
   | 80 | scene | scene lookup |
+  | 42 | tag | tag lines (Goon Cleanup's Tags query list) |
 
 - One line per TYPE + SEARCH TEXT (case ignored); adding another identifier adds it to the same
   line, and the line goes when its last identifier is taken off.
-- A line with no identifier (written 2026-12-13) counts as its type's lowest (60 / 70 / 80).
+- A line with no identifier (written 2026-12-13) counts as its type's lowest (60 / 70 / 80 / 42).
 - **Query** (everywhere) adds the type's lowest identifier; **Queried ✓** means the line has it,
   and clicking again takes just that one off. On cards and detail pages a **▾** beside it ticks
   any identifier of the type.

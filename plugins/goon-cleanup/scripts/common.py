@@ -95,7 +95,7 @@ class Context:
 # Lines only change when the user clicks a Query button. Shared format with Goon UI and Goon
 # Browser (the repo README, "query_me.txt").
 
-QUERY_IDS = {"performer": ["60", "61", "62"], "studio": ["70", "71", "72"], "scene": ["80"]}
+QUERY_IDS = {"performer": ["60", "61", "62"], "studio": ["70", "71", "72"], "scene": ["80"], "tag": ["42"]}
 QUERY_LOWEST = {k: v[0] for k, v in QUERY_IDS.items()}
 
 
@@ -224,6 +224,22 @@ def list_queries(kind, path=None):
     kind = str(kind).strip().lower()
     _, entries = _read_query_file(path or QUERY_FILE)
     return {e[1].lower(): _ids_of(e) for e in entries if e[0] == kind}
+
+
+def query_entries(kind, ident, path=None):
+    """The lines of one type that have one identifier (a line without any counts as its type's
+    lowest): [{"text": as written, "ids": [...]}], by name."""
+    kind = str(kind).strip().lower()
+    ident = str(ident or "").strip()
+    head, entries = _read_query_file(path or QUERY_FILE)
+    out = [{"text": e[1], "ids": _ids_of(e)} for e in entries if e[0] == kind and ident in _ids_of(e)]
+    name = ""                                  # the user's KEY line for it, e.g. "# 62 - update card"
+    for raw in head:
+        m = re.match(r"^#+\s*(\d+)\s*[-:=]\s*(.+)$", raw.strip())
+        if m and m.group(1) == ident:
+            name = m.group(2).strip()
+            break
+    return {"entries": sorted(out, key=lambda x: x["text"].lower()), "name": name}
 
 
 def query_set(kind, text, ident, on, section):

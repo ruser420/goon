@@ -94,3 +94,19 @@ html.cu-settings-on #settings-container > .tab-content { display: none; }
 .cu-search-x { position: absolute; right: .3rem; top: 50%; transform: translateY(-50%); background: transparent; border: 0;
   color: inherit; opacity: .55; font-size: 1.15rem; line-height: 1; padding: 0 .25rem; cursor: pointer; }
 .cu-search-x:hover { opacity: 1; }
+
+/* query list picker (Cleanup.QueryPick) - like Goon Browser's query pull-down */
+.cu-qp { position: relative; margin-top: .5rem; }
+.cu-qp-btn { width: 100%; display: flex; justify-content: space-between; gap: .5rem; text-align: left; }
+.cu-qp-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cu-qp-pop { position: absolute; left: 0; right: 0; top: calc(100% + 2px); z-index: 30; background: #30404d; border: 1px solid rgba(255,255,255,.15);
+  border-radius: 6px; padding: .4rem; box-shadow: 0 6px 18px rgba(0,0,0,.45); }
+.cu-qp-list { max-height: 280px; overflow-y: auto; margin-top: .3rem; }
+.cu-qp-item { display: flex; align-items: center; gap: .25rem; }
+.cu-qp-pick { flex: 1 1 auto; min-width: 0; text-align: left; background: transparent; border: 0; color: inherit; padding: .2rem .35rem;
+  border-radius: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cu-qp-pick:hover { background: rgba(255,255,255,.08); }
+.cu-qp-x { background: transparent; border: 0; color: inherit; opacity: .55; font-size: 1.05rem; line-height: 1; padding: 0 .35rem; }
+.cu-qp-x:hover { opacity: 1; color: #f08080; }
+.cu-qp-none, .cu-qp-err { padding: .3rem .35rem; font-size: .85rem; opacity: .75; }
+.cu-qp-err { color: #f08080; opacity: 1; }

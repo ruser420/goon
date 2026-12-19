@@ -107,3 +107,8 @@
 .cleanup-page a.cu-cov-mname:hover { text-decoration: underline; }
 .cleanup-page .cu-cov-mmore { margin-top: .2rem; }
 .cleanup-page .cu-cov-mdesc { margin-top: .2rem; white-space: pre-wrap; max-height: 6.5em; overflow-y: auto; max-width: 70ch; opacity: .9; }
+
+.cleanup-page .cu-cov-vidlist { display: flex; flex-direction: column; gap: .2rem; max-height: 220px; overflow-y: auto; margin-bottom: .6rem; }
+.cleanup-page .cu-cov-vidrow { display: flex; align-items: center; gap: .4rem; font-size: .85rem; }
+.cleanup-page .cu-cov-vidrow .btn { padding: 0 .45rem; font-size: .78rem; }
+.cleanup-page .cu-cov-vidname { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; }

@@ -239,6 +239,8 @@
       h("h4", null, "Performer Coverart"),
       h(window.Cleanup.Search, { className: "form-control form-control-sm", value: search, placeholder: "Search names & aliases…",
         onChange: (e) => setSearch(e.target.value) }),
+      h(window.Cleanup.QueryPick, { section: "performers", ident: "62", fallback: "update performer card",
+        onPick: (t) => { setSearch(t); pickView("all"); } }),
       h("label", { className: "cu-perf-label" }, "Quick views"),
       h("div", { className: "cu-perf-views" },
         VIEWS.map((v) => h("div", { key: v.id, className: "cu-perf-view" + (view === v.id ? " active" : "") },
