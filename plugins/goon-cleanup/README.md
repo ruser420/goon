@@ -54,6 +54,8 @@ search box): a pull-down like Goon Browser's query list, showing only the `query
 with one identifier - performers **62**, studios **72**, tags **42** (named by your KEY line when
 there is one). Click a name to search for it (the view switches to All); **×** takes that
 identifier off the line (done - the line goes when nothing is left; a `.bak` is kept).
+Tags have a quick **Query** button too (Tags › Review rows and Tags › Coverart cards): it adds
+`tag | NAME | 42` to `query_me.txt`; **Queried ✓** takes the 42 off again.
 
 Addresses look like `http://<your-stash>/cleanup/tags/review`.
 The Cleanup button (and `/cleanup`) opens the category and page you had open last (remembered

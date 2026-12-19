@@ -148,7 +148,7 @@
       label ? " " + label : null);
   }
 
-  function Row({ t, index, totals, groupStart, busy, onMerge, onKeep, onDelete }) {
+  function Row({ t, index, totals, groupStart, busy, onMerge, onKeep, onDelete, qIds, onQuery }) {
     const { useState } = window.Cleanup.React;
     const [info, setInfo] = useState(false);
     const [confirmDel, setConfirmDel] = useState(false);
@@ -167,6 +167,7 @@
           onClick: () => onMerge(t) }, "Modify"),
         h("button", { key: "d", type: "button", className: "btn btn-sm btn-outline-danger", disabled: busy,
           onClick: () => setConfirmDel(true) }, "Delete"),
+        onQuery ? h(window.Cleanup.QueryButton, { key: "q", ids: qIds || [], lowest: T.QUERY_LOWEST, onToggle: (ident, on) => onQuery(t, ident, on) }) : null,
       ];
 
     const row = h("tr", { className: (groupStart ? "cu-tags-groupstart " : "") + (t.kept ? "cu-tags-kept" : ""),
@@ -231,6 +232,7 @@
     const [note, setNote] = useState(null);
     const [mergeTag, setMergeTag] = useState(null);   // tag whose Merge panel is open
     const [busyIds, setBusyIds] = useState({});        // tags with a Keep change running
+    const [queries, toggleQuery] = T.useQueries();
     const touched = useRef(false);   // user changed the view before the saved default arrived
 
     // load: saved default view, tags, then scene stats (O's / plays) in the background
@@ -456,7 +458,7 @@
               h(Header, { label: "Img", k: "image", sort, setSort, className: "cu-tags-center" }),
               h("th", { title: "Best merge target (hover for more)" }, "Suggested"),
               h("th", null))),
-            h("tbody", null, visible.map((t, i) => h(Row, {
+            h("tbody", null, visible.map((t, i) => h(Row, { qIds: queries.get(T.queryKey(t.name)), onQuery: toggleQuery,
               key: t.id, t, index, totals, busy: !!busyIds[t.id], onMerge: setMergeTag, onKeep: toggleKeep, onDelete: deleteTag,
               groupStart: view === "dupes" && sort[0] === "group" && i > 0
                 && dupes.groupOf.get(t.id) !== dupes.groupOf.get(visible[i - 1].id),

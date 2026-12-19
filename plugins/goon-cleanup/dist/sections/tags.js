@@ -19,6 +19,23 @@
   T.plural = plural;
 
   // every tag, in the shape the pages use
+  // query_me.txt "tag | NAME | 42" lines (Query button on Review rows and Coverart cards)
+  T.QUERY_LOWEST = "42";
+  T.queryList = async () => new Map(Object.entries((await window.Cleanup.op("tags.query_list", {})) || {}));
+  T.querySet = async (name, ident, on) => ((await window.Cleanup.op("tags.query_set", { name, ident, on: on ? "true" : "false" })).ids || []);
+  T.queryKey = (name) => String(name).split(/\s+/).filter(Boolean).join(" ").toLowerCase();
+  // a page's query state: [Map name -> ids, toggle(tag, ident, on)]
+  T.useQueries = function useQueries() {
+    const { useState, useEffect } = window.Cleanup.React;
+    const [q, setQ] = useState(new Map());
+    useEffect(() => { let alive = true; T.queryList().then((m) => { if (alive) setQ(m); }).catch(() => {}); return () => { alive = false; }; }, []);
+    const toggle = async (t, ident, on) => {
+      const ids = await T.querySet(t.name, ident, on);
+      setQ((m) => { const n = new Map(m); if (ids.length) n.set(T.queryKey(t.name), ids); else n.delete(T.queryKey(t.name)); return n; });
+    };
+    return [q, toggle];
+  };
+
   T.loadTags = async function loadTags() {
     const gql = window.Cleanup.gql;
     const d = await gql(`{ findTags(filter: { per_page: -1 }) { tags {

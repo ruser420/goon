@@ -4,6 +4,7 @@ Called by backend.py for mode "tags.<action>".
 
   ping   health check
   log    add a line to the Cleanup log (common.LOG_FILE)   args: line
+  query_list     { text (lowercase): [identifiers] } of the tag lines in query_me.txt
   query_entries  the tag lines in query_me.txt with one identifier (42)   args: ident
   query_set      add / take off one identifier   args: name, ident (empty = 42), on
   cover_*  Coverart's saved earlier images (see common.py "Coverart history")
@@ -20,6 +21,8 @@ def handle(action, args, ctx):
             raise RuntimeError("Nothing to log")
         common.write_log("TAGS  " + line)
         return {"ok": True}
+    if action == "query_list":
+        return common.list_queries("tag")
     if action == "query_entries":
         return common.query_entries("tag", args.get("ident"))
     if action == "query_set":

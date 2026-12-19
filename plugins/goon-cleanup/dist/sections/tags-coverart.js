@@ -115,7 +115,7 @@
 
   // ------------------------------------------------------------ card --
 
-  function Card({ p, stats, hasHistory, onModify, onUndo }) {
+  function Card({ p, stats, hasHistory, onModify, onUndo, qIds, onQuery }) {
     const { useState } = window.Cleanup.React;
     const [info, setInfo] = useState(false);
     const muted = (t) => h("span", { className: "cu-tags-muted" }, t);
@@ -129,7 +129,9 @@
           h("button", { type: "button", className: "cu-tags-info" + (info ? " active" : ""), title: "Details", onClick: () => setInfo(!info) }, "ⓘ")),
         h("div", { className: "cu-cov-cardfoot" },
           h("span", { className: "cu-tags-muted cu-tags-small" }, plural(p.scenes, "scene")),
-          h("button", { type: "button", className: "btn btn-sm btn-outline-info", onClick: () => onModify(p) }, "Modify")),
+          h("span", { className: "cu-cov-footbtns" },
+            onQuery ? h(window.Cleanup.QueryButton, { ids: qIds || [], lowest: T.QUERY_LOWEST, onToggle: (ident, on) => onQuery(p, ident, on) }) : null,
+            h("button", { type: "button", className: "btn btn-sm btn-outline-info", onClick: () => onModify(p) }, "Modify"))),
         info ? h("div", { className: "cu-cov-info" },
           line("Aliases", p.aliases.join(", ")),
           line("Parent tags", p.parentNames.join(", ")),
@@ -147,6 +149,7 @@
   T.Coverart = function Coverart(props) {
     const C = window.Cleanup;
     const { useState, useEffect, useMemo, useRef } = C.React;
+    const [queries, toggleQuery] = T.useQueries();
     const [list, setList] = useState(null);
     const [error, setError] = useState(null);
     const [view, setView] = useState("none");
@@ -266,7 +269,7 @@
           (sort[0] === "plays" || sort[0] === "os") && !plays ? h("span", { className: "cu-tags-muted" }, " · loading plays and O's…") : null),
         note ? h("div", { key: "note", className: "alert alert-info py-1 cu-cov-note" }, note.text,
           note.undo ? h("button", { type: "button", className: "btn btn-sm btn-outline-light ml-2", onClick: () => undo(note.undo) }, "↶ Undo") : null) : null,
-        rows.length ? h("div", { key: "grid", className: "cu-cov-cards cu-cov-logocards" }, rows.slice(0, shown).map((p) => h(Card, { key: p.id, p, stats: plays,
+        rows.length ? h("div", { key: "grid", className: "cu-cov-cards cu-cov-logocards" }, rows.slice(0, shown).map((p) => h(Card, { key: p.id, p, stats: plays, qIds: queries.get(T.queryKey(p.name)), onQuery: toggleQuery,
           hasHistory: histIds.has(p.id), onModify: setModify, onUndo: undo })))
           : h("div", { key: "none", className: "cu-tags-muted mt-3" }, "No tags match."),
         rows.length > shown ? h("button", { key: "more", type: "button", className: "btn btn-secondary w-100 my-3",

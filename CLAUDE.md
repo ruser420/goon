@@ -98,7 +98,8 @@ The format is described in the repo README ("query_me.txt"). Rules for every plu
   counts as its type's lowest (60 / 70 / 80 / 42) and is written with it when a button changes it.
   tag 42 (user's choice, 2026-12-15): Goon Cleanup's Tags Review / Coverart "Query list" pull-down
   shows `tag | NAME | 42` lines (and its x takes 42 off). Each Cleanup sidebar has one such
-  pull-down for one identifier: performers 62, studios 72, tags 42.
+  pull-down for one identifier: performers 62, studios 72, tags 42. Cleanup's quick Query on
+  Tags Review rows and Tags Coverart cards adds 42 (user's choice, 2026-12-18).
 - Quick **Query** (every list, all plugins) adds the lowest; "Queried ✓" when the line has it;
   clicking again takes just that number off. The options button (cards and detail pages only)
   ticks any identifier of the type.
