@@ -105,6 +105,10 @@ OPTION_DEFAULTS = {
     "renameOnDownload": True,                 # move/rename with Goon Cleanup's Files settings
     "proxies": {},                            # site id -> proxy URL (Sites tab): that site's pages,
                                               # previews and downloads go through it (e.g. a VPN container)
+    "vpnUrl": "",                             # gluetun control server (Sites tab > VPN), e.g. http://gluetun:8000;
+                                              # its API key is kept in LOGINS_FILE ("vpn": {"apiKey"})
+    "vpnProxy": "",                           # gluetun's HTTP proxy, e.g. http://gluetun:8888: while the VPN
+    "vpnOn": False,                           # button is on (vpnOn), every site without its own proxy uses it
 }
 QUALITIES = ["best", "1080p", "720p", "480p"]
 LOGIN_RECHECK_SECONDS = 30 * 60
@@ -347,6 +351,12 @@ def _clean_options(data):
     px = data.get("proxies") if isinstance(data.get("proxies"), dict) else {}
     out["proxies"] = {str(k): str(v).strip() for k, v in px.items()
                       if re.match(r"^(https?|socks5h?)://\S+$", str(v or "").strip())}
+    vpn = str(data.get("vpnUrl") or "").strip().rstrip("/")
+    out["vpnUrl"] = vpn if re.match(r"^https?://\S+$", vpn) else ""
+    vp = str(data.get("vpnProxy") or "").strip()
+    out["vpnProxy"] = vp if re.match(r"^(https?|socks5h?)://\S+$", vp) else ""
+    if "vpnOn" in data:
+        out["vpnOn"] = str(data["vpnOn"]).lower() not in ("false", "0", "no", "")
     for k in ("markOrganized", "renameOnDownload"):
         if k in data:
             out[k] = str(data[k]).lower() not in ("false", "0", "no", "")
@@ -363,7 +373,7 @@ def get_options():
     status = login_status()
     sites = [{"id": s["id"], "name": s["name"], "needs_login": s["needs_login"],
               "login": status.get(s["id"], {"set": False, "username": ""})} for s in list_sites()]
-    return {**settings(), "qualities": QUALITIES, "sites": sites}
+    return {**settings(), "qualities": QUALITIES, "sites": sites, "vpnKeySet": bool(_vpn_key())}
 
 
 def save_options(values):
@@ -379,6 +389,88 @@ def save_options(values):
     return get_options()
 
 
+# -------------------------------------------------------------------- vpn --
+# The sidebar's VPN button talks to gluetun's control server (Sites tab > VPN).
+
+def _vpn_key():
+    v = _read_json(LOGINS_FILE).get("vpn")
+    return (v.get("apiKey") or "") if isinstance(v, dict) else ""
+
+
+def save_vpn_key(key):
+    """Save the control server's API key in the hidden logins file ("" = delete it)."""
+    data = _read_json(LOGINS_FILE)          # read fresh right before writing
+    key = (key or "").strip()
+    if key:
+        data["vpn"] = {"apiKey": key}
+    else:
+        data.pop("vpn", None)
+    _write_json(LOGINS_FILE, data, private=True)
+    log.info("VPN API key " + ("saved" if key else "deleted"))
+    return get_options()
+
+
+def _vpn_call(method, path, body=None):
+    import requests
+    base = settings().get("vpnUrl") or ""
+    if not base:
+        raise RuntimeError("No VPN control address set (Stash Settings > Goon Browser > Sites > VPN).")
+    headers = {"X-API-Key": _vpn_key()} if _vpn_key() else {}
+    try:
+        r = requests.request(method, base + path, json=body, headers=headers, timeout=15)
+    except requests.RequestException as e:
+        raise RuntimeError(f"Could not reach the VPN control server: {e}")
+    if r.status_code in (401, 403):
+        raise RuntimeError("The VPN control server refused the API key (Settings > Goon Browser > Sites > VPN).")
+    if r.status_code >= 400:
+        raise RuntimeError(f"VPN control server answered {r.status_code}: {r.text[:200]}")
+    try:
+        return r.json()
+    except ValueError:
+        return {}
+
+
+def vpn_status(with_ip=True):
+    """{"configured", "status" ("running"/"stopped"/...), "ip", "city", "country"}."""
+    st = settings()
+    if not st.get("vpnUrl"):
+        return {"configured": False}
+    out = {"configured": True, "on": bool(st.get("vpnOn")), "proxy": bool(st.get("vpnProxy")),
+           "status": str(_vpn_call("GET", "/v1/vpn/status").get("status") or "")}
+    if with_ip and out["status"] == "running":
+        try:
+            ip = _vpn_call("GET", "/v1/publicip/ip")
+            out.update({"ip": ip.get("public_ip") or "", "city": ip.get("city") or "",
+                        "country": ip.get("country") or ""})
+        except RuntimeError:
+            pass                                  # still connecting
+    return out
+
+
+def vpn_set(action):
+    """action: "on", "off" or "swap" (off, ~3 s, on = a new server)."""
+    if action in ("off", "swap"):
+        _vpn_call("PUT", "/v1/vpn/status", {"status": "stopped"})
+    if action == "swap":
+        time.sleep(3)
+    if action in ("on", "swap"):
+        _vpn_call("PUT", "/v1/vpn/status", {"status": "running"})
+    if action not in ("on", "off", "swap"):
+        raise RuntimeError(f"Unknown VPN action: {action}")
+    data = _read_json(OPTIONS_FILE)          # read fresh right before writing
+    data["vpnOn"] = action != "off"
+    _write_json(OPTIONS_FILE, _clean_options(data))
+    log.info(f"VPN {action}")
+    if action == "off":
+        return vpn_status(with_ip=False)
+    for _ in range(10):                           # wait for it to connect (up to ~20 s)
+        time.sleep(2)
+        st = vpn_status()
+        if st.get("status") == "running" and st.get("ip"):
+            return st
+    return vpn_status()
+
+
 def _site_name(site_id):
     try:
         return getattr(load_site(site_id), "INFO", {}).get("name") or site_id
@@ -387,8 +479,12 @@ def _site_name(site_id):
 
 
 def proxy_for(site_id):
-    """The proxy set for this site on the Sites tab ("" = none)."""
-    return (settings().get("proxies") or {}).get(site_id or "", "")
+    """The site's own proxy (Sites tab), else the VPN proxy while the VPN button is on, else ""."""
+    st = settings()
+    own = (st.get("proxies") or {}).get(site_id or "", "")
+    if own:
+        return own
+    return st["vpnProxy"] if st.get("vpnOn") and st.get("vpnProxy") else ""
 
 
 def get_session(site_id, force_login=False):

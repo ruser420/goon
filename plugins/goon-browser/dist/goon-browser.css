@@ -124,7 +124,8 @@
 .sb-qe-text { white-space: pre; overflow-x: auto; }
 
 /* Options (cog at the bottom of the sidebar) */
-.goon-browser .sb-cog-row { display: flex; justify-content: flex-end; margin-top: 0.75rem; }
+.goon-browser .sb-cog-row { display: flex; justify-content: flex-end; align-items: flex-start; gap: 0.5rem; margin-top: 0.75rem; }
+.goon-browser .sb-vpn { flex: 1; min-width: 0; }
 .goon-browser .sb-cog { position: relative; color: inherit; opacity: 0.7; padding: 0.2rem 0.4rem; }
 .goon-browser .sb-cog:hover, .goon-browser .sb-cog-on { opacity: 1; background: rgba(255,255,255,0.1); }
 .goon-browser .sb-cog-dot { position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: #dc3545; }

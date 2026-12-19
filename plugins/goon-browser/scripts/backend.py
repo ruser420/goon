@@ -11,6 +11,9 @@ Modes (quick, run as operations):
   options_save   save settings (values: {key: value}, only the keys given)
   login_save     save one site's login (site, username, password; empty password = keep)
   login_delete   delete one site's login (site)
+  vpn_status     the VPN (gluetun control server): {configured, status, ip, city, country}
+  vpn_set        action = on / off / swap (new server); answers like vpn_status
+  vpn_key_save   save the control server's API key in the hidden logins file (key; "" = delete)
   search     run a search on one site
   similar         videos the site lists as related to one (url, site)
   details    performers / tags / suggested tags / date for one video URL
@@ -149,6 +152,15 @@ def handle(args, conn):
     if mode == "login_delete":
         sitekit.delete_login(args.get("site") or "")
         return sitekit.get_options()
+
+    if mode == "vpn_status":
+        return sitekit.vpn_status()
+
+    if mode == "vpn_set":
+        return sitekit.vpn_set(args.get("action") or "")
+
+    if mode == "vpn_key_save":
+        return sitekit.save_vpn_key(args.get("key") or "")
 
     if mode == "search":
         return sitekit.search(args.get("site"), args.get("keywords", ""), args.get("performers", ""),

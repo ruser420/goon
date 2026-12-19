@@ -897,6 +897,47 @@
         : null);
   }
 
+  function VpnSettings({ options, saveValues, onChange, onError, onMessage }) {
+    const [url, setUrl] = useState(options.vpnUrl || "");
+    const [px, setPx] = useState(options.vpnProxy || "");
+    const [key, setKey] = useState("");
+    useEffect(() => { setUrl(options.vpnUrl || ""); setPx(options.vpnProxy || ""); }, [options.vpnUrl, options.vpnProxy]);
+    async function saveKey(k) {
+      try {
+        onChange(await op({ mode: "vpn_key_save", key: k }));
+        setKey(""); onError(null); onMessage(k ? "VPN API key saved." : "VPN API key deleted.");
+      } catch (e) { onError("Could not save the key: " + e.message); }
+    }
+    const field = (val, set, saved, name, ph, re) => h("input", { className: "form-control form-control-sm", value: val, autoComplete: "off",
+      placeholder: ph, onChange: (e) => set(e.target.value),
+      onBlur: () => {
+        const v = val.trim();
+        if (v === (saved || "")) return;
+        if (v && !re.test(v)) { onError("That doesn't look like an address, e.g. http://host:port"); return; }
+        saveValues({ [name]: v }, name === "vpnUrl" ? "VPN control address" : "VPN proxy");
+      },
+      onKeyDown: (e) => { if (e.key === "Enter") e.target.blur(); } });
+    return [
+      h("h6", { key: "vh", className: "mt-4" }, "VPN"),
+      h("small", { key: "vx", className: "sb-hint" }, "For a gluetun container next to Stash. Fill these in and a VPN button shows at the " +
+        "bottom of the Browser sidebar: on = every site goes through the VPN proxy (a site's own Proxy above still wins), " +
+        "off = sites go direct and the VPN is stopped. New server = reconnect to another random server."),
+      h("div", { key: "vf", className: "sb-opt-form" },
+        h("label", null, "Control address"),
+        field(url, setUrl, options.vpnUrl, "vpnUrl", "e.g. http://gluetun:8000", /^https?:\/\/\S+$/),
+        h("label", null, "API key"),
+        h("div", { className: "sb-row" },
+          h("input", { className: "form-control form-control-sm", type: "password", autoComplete: "new-password", value: key,
+            placeholder: options.vpnKeySet ? "Saved - type to change" : "X-API-Key of the control server (blank = none)",
+            onChange: (e) => setKey(e.target.value), onKeyDown: (e) => { if (e.key === "Enter" && key.trim()) saveKey(key.trim()); } }),
+          key.trim() ? h("button", { type: "button", className: "btn btn-primary btn-sm sb-opt-fit", onClick: () => saveKey(key.trim()) }, "Save") : null,
+          options.vpnKeySet && !key ? h("button", { type: "button", className: "btn btn-outline-danger btn-sm sb-opt-fit", onClick: () => saveKey("") }, "Delete") : null),
+        h("label", null, "Proxy"),
+        field(px, setPx, options.vpnProxy, "vpnProxy", "e.g. http://gluetun:8888", /^(https?|socks5h?):\/\/\S+$/),
+        h("span"), h("small", { className: "sb-hint m-0" }, "The key is kept in the hidden logins file and never sent back to this page.")),
+    ];
+  }
+
   const OPTION_TABS = [["general", "General"], ["sites", "Sites"]];
 
   function OptionsPanel({ options, tagIndex, onTagCreated, onChange, onClose, onError, onMessage }) {
@@ -1013,7 +1054,46 @@
           saveValues({ proxies: next }, s.name + " proxy");
         },
         onSave: saveLogin, onDelete: deleteLogin })),
+      h(VpnSettings, { key: "vpn", options, saveValues, onChange, onError, onMessage }),
       ] : null);
+  }
+
+  // The sidebar's VPN switch: gluetun's control server (Settings > Sites > VPN). While on, every
+  // site without its own proxy goes through the VPN proxy.
+  function VpnButton({ options }) {
+    const [st, setSt] = useState(null);
+    const [busy, setBusy] = useState("");
+    const [err, setErr] = useState("");
+    const url = options.vpnUrl || "";
+    useEffect(() => {
+      if (!url) return;
+      op({ mode: "vpn_status" }).then((r) => { setSt(r); setErr(""); }).catch((e) => setErr(e.message));
+    }, [url, options.vpnOn]);
+    if (!url) return null;
+    async function run(action, label) {
+      setBusy(label); setErr("");
+      try { setSt(await op({ mode: "vpn_set", action })); } catch (e) { setErr(e.message); }
+      setBusy("");
+    }
+    const running = st && st.status === "running";
+    const on = st && st.on;
+    let text = "VPN ...", cls = "btn-secondary", tip = "";
+    if (busy) text = busy;
+    else if (st && on && running) {
+      text = "VPN on" + (st.city ? " \u00b7 " + st.city : "");
+      cls = "btn-success";
+      tip = (st.ip ? st.ip + " " : "") + (st.country || "") + " - click to turn the VPN off (sites go direct)";
+    } else if (st && on) { text = "VPN down (" + (st.status || "?") + ")"; cls = "btn-danger"; tip = "Sites are blocked until it reconnects - click to turn it off, or New server"; }
+    else if (st) { text = "VPN off"; cls = "btn-outline-secondary"; tip = "Sites go direct - click to turn the VPN on for every site"; }
+    if (st && !st.proxy) tip = "No VPN proxy set in Settings > Goon Browser > Sites > VPN, so sites still go direct. " + tip;
+    return h("div", { className: "sb-vpn" },
+      h("div", { className: "sb-row" },
+        h("button", { type: "button", className: "btn btn-sm " + cls, disabled: !!busy || (!st && !err), title: tip,
+          onClick: () => run(on ? "off" : "on", on ? "Turning off..." : "Connecting...") }, text),
+        on ? h("button", { type: "button", className: "btn btn-sm btn-secondary sb-opt-fit", disabled: !!busy,
+          title: "Disconnect and connect again to a new random server",
+          onClick: () => run("swap", "New server...") }, "New server") : null),
+      err ? h("small", { className: "sb-hint text-danger" }, err) : null);
   }
 
   // ------------------------------------------------------------- page --
@@ -1637,6 +1717,7 @@
           h("button", { type: "button", className: "btn btn-outline-warning btn-sm w-100 mt-2", onClick: cleanup }, "Clean up downloads"),
           h("small", { className: "sb-hint" }, "Removes leftover partial downloads, and finished videos in the download folder that aren't in Stash (older than 1 hour)."),
           h("div", { className: "sb-cog-row" },
+            h(VpnButton, { options }),
             h("button", { type: "button", className: "btn btn-sm sb-cog", title: "Settings (Stash Settings > Goon Browser)",
               onClick: openSettings },
               h("svg", { xmlns: "http://www.w3.org/2000/svg", width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",

@@ -130,6 +130,17 @@ a site needs a login that isn't saved yet.
   an HTTP proxy (e.g. gluetun with HTTPPROXY=on, on the same docker network) and enter
   `http://<container name>:8888`. Leave out passwords if you can (the proxy is kept in
   options.json, not the hidden logins file). socks5 needs PySocks in the Stash container.
+- **VPN** (under the sites): for a gluetun container next to Stash. **Control address** is
+  gluetun's control server (e.g. `http://gluetun:8000`), **API key** its `X-API-Key` (kept in
+  the hidden logins file, never sent back to the page; blank = none), **Proxy** its HTTP proxy
+  (e.g. `http://gluetun:8888`). With a control address set, a **VPN** button shows at the
+  bottom of the Browser sidebar, next to the cog:
+  - **VPN off** (grey): click to start the VPN; every site then goes through the VPN proxy.
+  - **VPN on · City** (green, hover for the address): click to stop the VPN; sites go direct.
+  - **VPN down** (red): on, but the VPN isn't connected, so sites are blocked (the proxy never
+    falls back to your own address). Wait, click **New server**, or turn it off.
+  - **New server** (while on): disconnects and connects again to another random server.
+  A site's own Proxy above always wins over the VPN.
 
 ### Edit Skipped
 
