@@ -59,6 +59,8 @@ One page, `/browser`: search sidebar on the left, result cards on the right.
 - **Similar** (right of the title): replaces the results with the videos the site lists as
   related to that one (xvideos, eporner, pornzog read the site's own "related" list; any
   other site searches for the video's title). Search again to go back.
+- **Studio** (under Tags): pick one from your Stash (or **Add new studio to Stash**) for just
+  that video; it wins over Every download's studio, which is shown greyed when none is set.
 - Tags on a card are the site's tags. **Suggested** are extra site keywords; click to add.
   Site names in ALL CAPS (titles, performers, tags) are shown with normal capitals
   ("JANE DOE" -> "Jane Doe").
@@ -96,6 +98,10 @@ From the top:
   **Load more** keeps fetching (up to 5 pages) until something fits.
 - Opening the Browser runs the default search. With no keywords (or an empty **Search**) a
   site shows its own front page list, which changes daily (xvideos, eporner; pornzog: newest).
+  xvideos' front page shows only its "Adult content" part (its "Soft content" part is skipped).
+  Picking another **Site** runs the search again on that site (its front page with no keywords).
+  Opening `/browser?q=Jane Doe`, or a name put in the search box while the page opens (e.g.
+  Goon UI's performer **Browser** button), keeps that name and searches it instead of the default keywords.
 - **Search**, then **Set as default**: the Browser opens with everything in the sidebar as it
   is now - site, keywords, sort, tags, performers, length and Every download.
 - Query list (see below).

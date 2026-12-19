@@ -303,7 +303,7 @@
       title: r.title || "", description: "", date: null,
       // site names (all site tags incl. keywords) + your changes on this card
       srcTags: [], srcPerformers: [],
-      tagRemoved: [], tagAdded: [], perfRemoved: [], perfAdded: [],
+      tagRemoved: [], tagAdded: [], perfRemoved: [], perfAdded: [], studio: "",
       details: "pending",   // pending | loading | done | error
       detailsError: null,
       inLibrary: null,      // scene id if already in Stash
@@ -630,7 +630,7 @@
 
   // ------------------------------------------------------------- card --
 
-  function Card({ card, queriedPerformers, onQuery, onChange, onDownload, rules, tagIndex, perfIndex, onOpenPanel, onSimilar }) {
+  function Card({ card, queriedPerformers, onQuery, onChange, onDownload, rules, tagIndex, perfIndex, studioIndex, everyStudio, onNewStudio, onOpenPanel, onSimilar }) {
     const set = (patch) => onChange(card.url, patch);
     const P = splitNames(card, "performer", rules, perfIndex);
     const T = splitNames(card, "tag", rules, tagIndex);
@@ -706,6 +706,13 @@
         h(NamePicker, { index: tagIndex, placeholder: "add a tag", onPick: (v) => addHand(false, v),
           onNew: (v) => addHand(false, v), newLabel: "Add new tag" }),
 
+        h("label", { className: "sb-label" }, "Studio"),
+        h("div", { className: "sb-chips" },
+          card.studio ? h(PickChips, { items: [{ name: card.studio, mode: "" }], onRemove: () => set({ studio: "" }) })
+            : h("span", { className: "sb-none" }, everyStudio ? everyStudio + " (every download)" : "none")),
+        h(NamePicker, { index: studioIndex, placeholder: card.studio ? "change the studio" : "set a studio",
+          have: card.studio ? [card.studio] : [], onPick: (v) => set({ studio: v }),
+          onNew: async (v) => { const m = await onNewStudio(v); if (m) set({ studio: m }); }, newLabel: "Add new studio to Stash" }),
 
         h("label", { className: "sb-label" }, "Description"),
         h("textarea", { className: "form-control form-control-sm", rows: 2, value: card.description, placeholder: "none",
@@ -1028,7 +1035,9 @@
     const [options, setOptions] = useState({ detailsConcurrency: 4, sites: [], orientationTags: {} });   // all settings
     const [optionsLoaded, setOptionsLoaded] = useState(false);
     const [site, setSite] = useState("");
-    const [keywords, setKeywords] = useState("");
+    const [keywords, setKeywords] = useState(() => { try { return new URLSearchParams(window.location.search).get("q") || ""; } catch (e) { return ""; } });
+    const keywordsRef = useRef(keywords);
+    keywordsRef.current = keywords;
     const [incTags, setIncTags] = useState([]);       // search: with these tags (+)
     const [excTags, setExcTags] = useState([]);       // search: without these tags (-)
     const [incPerf, setIncPerf] = useState([]);
@@ -1143,7 +1152,7 @@
       const okSite = d.site === ALL || sites.some((s) => s.id === d.site);
       setSite(okSite ? d.site : (sites.some((s) => s.id === site) ? site : sites[0].id));
       const list = (x) => (Array.isArray(x) ? x.map(String) : []);
-      setKeywords(d.keywords || ""); setSort(d.sort || "");
+      setKeywords(keywordsRef.current.trim() ? keywordsRef.current : (d.keywords || "")); setSort(d.sort || "");
       setMinLen(d.minLen || ""); setMaxLen(d.maxLen || "");
       setIncTags(list(d.incTags)); setExcTags(list(d.excTags)); setIncPerf(list(d.incPerf)); setExcPerf(list(d.excPerf));
       setTagMode(d.tagMode === "-" ? "-" : "+"); setPerfMode(d.perfMode === "-" ? "-" : "+");
@@ -1428,6 +1437,11 @@
       }
     }
 
+    async function newStudio(n) {
+      try { const m = await createInStash("studio", n); refreshIndex(); return m; }
+      catch (e) { setError("Could not create the studio: " + e.message); return null; }
+    }
+
     // --- downloading ---
     async function download(card) {
       const { rules: rs, tagIndex: ti, perfIndex: pi } = indexRef.current;
@@ -1443,7 +1457,7 @@
         tags: tagList,
         description: card.description.trim() || null,
         date: card.date || null,
-        studio: everyStudio || null,
+        studio: card.studio || everyStudio || null,
       };
       updateCard(card.url, { jobStatus: "READY", jobProgress: 0, jobError: null, selected: false });
       try {
@@ -1513,7 +1527,7 @@
           h("h4", null, "Goon Browser"),
 
           h("label", { className: "sb-label" }, "Site"),
-          h("select", { className: "form-control form-control-sm", value: site, onChange: (e) => setSite(e.target.value) },
+          h("select", { className: "form-control form-control-sm", value: site, onChange: (e) => { autoSearch.current = true; setSite(e.target.value); } },
             sites.length ? [h("option", { key: ALL, value: ALL }, "All sites")].concat(sites.map((st) => h("option", { key: st.id, value: st.id }, st.name)))
               : h("option", { value: "" }, "No sites found")),
 
@@ -1671,7 +1685,7 @@
             + (loadingCount ? ` · loading details...` : "")) : null,
           h("div", { className: "sb-grid" },
             visible.map((c) => h(Card, { key: c.url, card: c, queriedPerformers, onQuery: setQueried, onChange: updateCard, onDownload: download, onSimilar: doSimilar,
-              rules, tagIndex, perfIndex, onOpenPanel: (url, kind) => setPanel({ url, kind }) }))),
+              rules, tagIndex, perfIndex, studioIndex, everyStudio, onNewStudio: newStudio, onOpenPanel: (url, kind) => setPanel({ url, kind }) }))),
           hasMore ? h("button", { type: "button", className: "btn btn-secondary w-100 my-3", disabled: busy, onClick: loadMore },
             busy ? "Loading..." : "Load more") : null
         )

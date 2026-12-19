@@ -172,12 +172,26 @@ def search(session, keywords, performers, tags, sort, page, log, orientation="")
 HOME_PATH = {"gay": "/gay", "trans": "/trans"}
 
 
+def _adult_part(page_html, log):
+    """The front page can open with a "Soft content" block before the "Adult content" one:
+    keep only the adult part (the whole page when there is no such heading)."""
+    adult = re.search(r">\s*Adult\s+content\s*<", page_html, re.I)
+    soft = re.search(r">\s*Soft\s+content\s*<", page_html, re.I)
+    if adult:
+        part = page_html[adult.end():]
+        later_soft = re.search(r">\s*Soft\s+content\s*<", part, re.I)
+        return part[:later_soft.start()] if later_soft else part
+    if soft:
+        log.warning("xvideos: 'Soft content' heading found but no 'Adult content' one - showing the whole page")
+    return page_html
+
+
 def home(session, page, log, orientation=""):
     """xvideos' front page (changes daily); more pages are /new/<n> (/gay/<n>, /trans/<n>)."""
     root = HOME_PATH.get(orientation, "")
     url = BASE + (root or "/") if page <= 1 else f"{BASE}{root or ''}/new/{page - 1}" if not root else f"{BASE}{root}/{page - 1}"
     page_html = session.get(url, timeout=30).text
-    results = _parse_listing(page_html)
+    results = _parse_listing(_adult_part(page_html, log))
     nxt = f"/new/{page}" if not root else f"{root}/{page}"
     return {"results": results, "has_more": bool(results) and nxt in page_html,
             "notes": ["xvideos front page (type keywords to search)."] if page <= 1 else []}
